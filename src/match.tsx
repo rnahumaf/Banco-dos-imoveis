@@ -4,12 +4,9 @@ import {
   ChevronRight,
   Clock3,
   Dices,
-  Gavel,
   History,
-  HousePlus,
   MapPin,
   X,
-  Signpost,
   ListOrdered,
   RotateCcw,
   Settings2,
@@ -21,7 +18,7 @@ import {
 import {
   board,
   colors,
-  cost,
+  tax,
   districts,
   holdings,
   money,
@@ -36,7 +33,8 @@ import { ruleText } from '../shared/api'
 import { Board, type MapHandle } from './board'
 import type { Cue } from './world/engine'
 import { animals, themes } from './world/layout'
-import { journeys, options, type Way, type Route } from '../shared/routes'
+import { Decision, EconomyBar, Portfolio, PropertyOps, stateOf } from './economy'
+import { journeys, type Way } from '../shared/routes'
 import './map.css'
 import { Modal, type Show } from './common'
 import { training } from './client'
@@ -85,46 +83,24 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
     finished = g.status === 'finished'
   const player = g.players[g.turn],
     me = g.players.find((p) => p.id === id)!
-  const mine = player.id === id && !finished,
-    buying = g.stage === 'buy'
-  const target = board[player.pos],
-    list = ranking(g),
+  const mine = player.id === id && !finished
+  const list = ranking(g),
     assets = holdings(g, id)
   const canImprove = mine && g.stage === 'roll' && !g.improved && !cue
-  const routes = g.stage === 'route' && g.last ? options(g.last) : []
-  const inspectedRoute = routes.find((route) => route.end === tile)
-  function choose(way: Way) {
-    setTile(null)
-    setHover(undefined)
-    move({ type: 'route', way })
-  }
-  function destination(route: Route) {
-    const journey = journeys[route.end]
-    const dest = journey?.to ?? route.end
-    const lot = g.lots[dest]
-    if (journey) return 'Viagem · ' + board[dest].name
-    if (lot) return lot.owner === player.id ? 'Seu imóvel' : 'Aluguel de ' + money(rent(g, dest))
-    if (board[dest].price) return 'Disponível · ' + money(board[dest].price)
-    return (
-      {
-        0: 'Complete uma volta',
-        6: 'Bônus de R$ 150',
-        12: 'Taxa de R$ 100',
-        18: 'Bônus de R$ 150',
-        28: 'Ganhe ou perca dinheiro',
-        34: 'Melhoria ou prêmio',
-      } as Record<number, string>
-    )[dest]
-  }
+  const turnPanel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (turnPanel.current) turnPanel.current.scrollTop = 0
+  }, [g.stage, g.turn, g.last?.path?.length])
   useEffect(() => {
     setTile(null)
     setHover(undefined)
-  }, [g.last?.n, g.stage])
+  }, [g.last?.n, g.last?.path?.length, g.stage])
   const info = tile === null ? null : board[tile]
   const owner = tile === null ? undefined : g.players.find((p) => p.id === g.lots[tile]?.owner)
   const winner = list[0]
   const pick = (i: number) => {
     setTile(i)
+    window.scrollTo({ top: 0, behavior: 'instant' })
     setAtlas(false)
     controls.current?.command('player', i)
     show(null)
@@ -145,6 +121,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
         cue={cue}
         onCue={onCue}
         hover={hover}
+        choose={mine && !busy ? (way) => move({ type: 'route', way }) : undefined}
         close={() => setTile(null)}
         list={() => setAtlas(true)}
         inspect={
@@ -168,40 +145,37 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                     Preço <b>{money(info.price)}</b> · Aluguel <b>{money(rent(g, tile))}</b>
                   </p>
                   <p>
-                    {owner ? owner.name + ' · Nível ' + (g.lots[tile].level + 1) : 'Disponível'} · Par com{' '}
+                    IPTU {money(tax(g, tile))} · Par com{' '}
                     {board.find((t, i) => i !== tile && t.group === info.group)?.name}
                   </p>
-                  {owner?.id === id && !finished && g.lots[tile].level < 2 && (
-                    <>
-                      <button
-                        className="green"
-                        disabled={!canImprove || busy || me.cash < cost(tile)}
-                        onClick={() => {
-                          move({ type: 'improve', tile })
+                  <p>
+                    {owner && owner.name + ' · '}
+                    {stateOf(g.lots[tile])}
+                  </p>
+                  {owner?.id === id &&
+                    !finished &&
+                    (canImprove || (mine && g.stage === 'manage' && tile === me.pos && !cue) ? (
+                      <PropertyOps
+                        g={g}
+                        busy={busy}
+                        move={(a) => {
+                          move(a)
                           modalClose()
                         }}
-                      >
-                        <HousePlus />
-                        Melhorar por {money(cost(tile))}
-                      </button>
-                      {!canImprove && <p>Uma melhoria por turno, antes de lançar os dados.</p>}
-                    </>
-                  )}
+                        tile={tile}
+                      />
+                    ) : (
+                      <p>Administre o imóvel antes de lançar os dados ou ao visitá-lo.</p>
+                    ))}
                 </>
               ) : (
                 <p>{journeys[tile]?.story ?? themes[tile]}</p>
-              )}
-              {inspectedRoute && mine && !cue && (
-                <button className="green" disabled={busy} onClick={() => choose(inspectedRoute.way)}>
-                  <Signpost />
-                  Seguir por {inspectedRoute.name}
-                </button>
               )}
             </section>
           )
         }
       />
-      <aside className="card game-panel">
+      <aside ref={turnPanel} className="card game-panel">
         <div className="stack turn">
           {cue ? (
             <div className="action-progress" aria-live="polite">
@@ -237,72 +211,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                 <h2>{turn}</h2>
                 {!demo && g.deadline && <Clock end={g.deadline} />}
               </div>
-              {routes.length && g.last ? (
-                <div className="route-picker">
-                  <strong>
-                    <Signpost />
-                    {g.last.dice.join(' + ')} nos dados ·{' '}
-                    {mine ? 'Escolha o caminho' : 'Escolhendo o caminho'}
-                  </strong>
-                  {routes.map((route) => (
-                    <button
-                      className={'path-' + route.way}
-                      key={route.way}
-                      disabled={!mine || busy}
-                      onPointerEnter={() => setHover(route.way)}
-                      onPointerLeave={() => setHover(undefined)}
-                      onFocus={() => setHover(route.way)}
-                      onBlur={() => setHover(undefined)}
-                      onClick={() => choose(route.way)}
-                    >
-                      <b>{route.way ? 'B' : 'A'}</b>
-                      <span>
-                        <small>{route.name}</small>
-                        {board[route.end].name}
-                        <em>{destination(route)}</em>
-                      </span>
-                      <ChevronRight />
-                    </button>
-                  ))}
-                </div>
-              ) : buying ? (
-                <div className="offering" style={{ borderLeftColor: districts[target.group] }}>
-                  <small>{target.city}</small>
-                  <h3>{target.name}</h3>
-                  <p>
-                    {money(target.price)} · Aluguel de {money(rent(g, player.pos))}
-                  </p>
-                </div>
-              ) : (
-                <p>
-                  {mine
-                    ? canImprove && assets.length
-                      ? 'Você pode melhorar um imóvel antes da jogada.'
-                      : 'Lance os dados para avançar no tabuleiro.'
-                    : demo
-                      ? 'O computador está jogando…'
-                      : 'A partida continua quando ' + player.name + ' jogar ou o prazo acabar.'}
-                </p>
-              )}
-              {mine &&
-                !routes.length &&
-                (!buying ? (
-                  <button className="gold roll" onClick={() => move({ type: 'roll' })} disabled={busy}>
-                    <Dices />
-                    Lançar dados
-                  </button>
-                ) : (
-                  <div className="split">
-                    <button className="gold" disabled={busy} onClick={() => move({ type: 'buy' })}>
-                      <Building2 />
-                      Comprar
-                    </button>
-                    <button className="ivory" disabled={busy} onClick={() => move({ type: 'pass' })}>
-                      <Gavel />
-                      Leiloar
-                    </button>
-                  </div>
-                ))}
+              <Decision {...{ g, move, busy, mine, demo }} preview={setHover} />
             </>
           )}
         </div>
@@ -320,6 +229,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
             Imóveis ({assets.length})<ChevronRight />
           </button>
         </div>
+        {!finished && <EconomyBar g={g} me={me} open={() => show('assets')} />}
         {!finished && (
           <button className="rule" onClick={() => show('rules')}>
             <Settings2 />
@@ -401,16 +311,14 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
       {panel === 'assets' && (
         <Modal close={modalClose} title="Meus imóveis">
           <div className="stack">
-            <p>
-              Patrimônio total de {money(worth(g, me))}, incluindo o saldo de {money(me.cash)}.
-            </p>
+            <Portfolio g={g} me={me} />
             {assets.length ? (
               <>
                 {!finished && (
                   <p>
                     {canImprove
-                      ? 'Escolha um imóvel para melhorar.'
-                      : 'Você pode fazer uma melhoria por turno, antes de lançar os dados.'}
+                      ? 'Escolha um imóvel para administrar.'
+                      : 'Você pode fazer uma operação antes de lançar os dados e outra ao visitar seu imóvel.'}
                   </p>
                 )}
                 {assets.map((i) => (
@@ -419,7 +327,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                     <div>
                       <b>{board[i].name}</b>
                       <p>
-                        Nível {g.lots[i].level + 1} · Aluguel de {money(rent(g, i))}
+                        {stateOf(g.lots[i])} · Aluguel {money(rent(g, i))} · IPTU {money(tax(g, i))}
                       </p>
                     </div>
                     <ChevronRight />

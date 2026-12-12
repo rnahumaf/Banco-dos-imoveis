@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
@@ -9,7 +9,11 @@ import {
   Plus,
   Shrink,
   Scan,
-  Tags,
+  Footprints,
+  Layers,
+  ArrowUpLeft,
+  ArrowUpRight,
+  CloudLightning,
   ChevronsRight,
   Plane,
   Sailboat,
@@ -17,8 +21,8 @@ import {
   PartyPopper,
   Dices,
 } from 'lucide-react'
-import { board, colors, money, type Room } from '../shared/game'
-import { exits, journeys, options, type Way } from '../shared/routes'
+import { board, colors, money, rent, tax, type Room } from '../shared/game'
+import { exits, journeys, directions, type Way } from '../shared/routes'
 import { stops } from './world/layout'
 import type { createMap, Cue } from './world/engine'
 import type { MapCommand } from './world/navigation'
@@ -30,6 +34,7 @@ export type BoardProps = {
   select: (i: number) => void
   cue: Cue
   onCue: (cue: Cue) => void
+  choose?: (w: Way) => void
   hover?: Way
   controls: { current: MapHandle | null }
   inspect: ReactNode
@@ -38,15 +43,34 @@ export type BoardProps = {
 }
 const engineModule = () => import('./world/engine')
 const xy = (i: number) => [((stops[i][0] + 17) * 100) / 34, ((stops[i][1] + 13) * 100) / 26]
-export function Board({ g, id, select, cue, onCue, hover, controls, inspect, list, close }: BoardProps) {
+export function Board({
+  g,
+  id,
+  select,
+  cue,
+  onCue,
+  hover,
+  choose,
+  controls,
+  inspect,
+  list,
+  close,
+}: BoardProps) {
   const canvas = useRef<HTMLCanvasElement>(null),
     stage = useRef<HTMLDivElement>(null)
   const engine = useRef<ReturnType<typeof createMap> | null>(null)
   const live = useRef(g)
   const [mode, setMode] = useState<'launch' | '3d' | 'flat'>('launch')
-  const [labels, setLabels] = useState(false)
+  const [xray, setXray] = useState(false)
+  const [metric, setMetric] = useState(0)
+  function view(aerial: boolean) {
+    close()
+    setXray(aerial)
+    engine.current?.nav.mode(aerial)
+  }
   const [expanded, setExpanded] = useState(false)
-  useEffect(() => {
+  // Oculta as decisões antes de pintar o primeiro quadro do deslocamento.
+  useLayoutEffect(() => {
     live.current = g
     engine.current?.update(g)
   }, [g])
@@ -99,7 +123,7 @@ export function Board({ g, id, select, cue, onCue, hover, controls, inspect, lis
     return () => window.removeEventListener('keydown', escape)
   }, [expanded])
   const actor = (cue && g.last ? g.players.find((p) => p.id === g.last?.id) : null) ?? g.players[g.turn]
-  const choices = g.stage === 'route' && g.last && !cue ? options(g.last) : []
+  const fork = g.stage === 'route' && !cue
   const trip = g.last?.travel !== undefined ? journeys[g.last.travel] : undefined
   const event = g.last?.event
   const flat = mode === 'flat'
@@ -117,7 +141,14 @@ export function Board({ g, id, select, cue, onCue, hover, controls, inspect, lis
     </button>
   )
   return (
-    <div className={'table' + (expanded ? ' fullscreen' : '') + (labels ? ' labels' : '')}>
+    <div
+      className={
+        'table' +
+        (expanded ? ' fullscreen' : '') +
+        (xray && mode === '3d' ? ' aerial' : ' chase') +
+        (fork ? ' branching' : '')
+      }
+    >
       <div className="map-frame">
         <div className="map-caption">
           <div>
@@ -130,17 +161,7 @@ export function Board({ g, id, select, cue, onCue, hover, controls, inspect, lis
             <button className="icon" aria-label="Casas do mapa" title="Casas do mapa" onClick={list}>
               <Map />
             </button>
-            {!flat && (
-              <button
-                className="icon"
-                aria-label="Nomes das casas"
-                title="Nomes das casas"
-                aria-pressed={labels}
-                onClick={() => setLabels(!labels)}
-              >
-                <Tags />
-              </button>
-            )}
+
             <button
               className="icon"
               title={expanded ? 'Voltar ao jogo' : 'Expandir mapa'}
@@ -151,6 +172,15 @@ export function Board({ g, id, select, cue, onCue, hover, controls, inspect, lis
             </button>
           </div>
         </div>
+        {xray && !flat && (
+          <div className="metrics">
+            {['Preço', 'Aluguel', 'IPTU'].map((name, i) => (
+              <button key={name} onClick={() => setMetric(i)} aria-pressed={metric === i}>
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
         <div
           ref={stage}
           tabIndex={0}
@@ -178,14 +208,16 @@ export function Board({ g, id, select, cue, onCue, hover, controls, inspect, lis
             </svg>
           )}
           {board.map((tile, i) => {
-            const choice = choices.find((option) => option.end === i)
+            const lot = g.lots[i],
+              owner = g.players.find((p) => p.id === lot?.owner)
+            const figure = [tile.price, rent(g, i), tax(g, i)][metric]
             const people = g.players.filter((p) => !p.out && p.pos === i)
             return (
               <button
                 key={i}
                 data-stop={i}
                 aria-label={tile.name}
-                className={'spot' + (choice ? ' path-' + choice.way : '') + (i === actor.pos ? ' here' : '')}
+                className={'spot' + (i === actor.pos ? ' here' : '')}
                 style={
                   flat
                     ? {
@@ -198,7 +230,15 @@ export function Board({ g, id, select, cue, onCue, hover, controls, inspect, lis
                 onClick={() => select(i)}
               >
                 {flat && <b>{i + 1}</b>}
-                {choice && <b className="pin">{choice.way ? 'B' : 'A'}</b>}
+                {xray && !flat && tile.price > 0 && (
+                  <b
+                    className={'price-tag' + (owner ? ' owned' : '')}
+                    style={{ borderColor: owner ? colors[owner.color] : undefined }}
+                  >
+                    {lot?.mortgage ? 'H ' : lot?.damage ? '! ' : ''}
+                    {figure}
+                  </b>
+                )}
                 <span>
                   {tile.short}
                   {tile.price > 0 && <em>{money(tile.price)}</em>}
@@ -206,6 +246,18 @@ export function Board({ g, id, select, cue, onCue, hover, controls, inspect, lis
               </button>
             )
           })}
+          {directions.map((d, i) => (
+            <button
+              key={i}
+              aria-label={'Seguir à ' + d.toLowerCase()}
+              data-fork={i}
+              disabled={!choose || !fork}
+              className={'road-choice path-' + i}
+              onClick={() => choose?.(i as Way)}
+            >
+              {i ? <ArrowUpRight /> : <ArrowUpLeft />}
+            </button>
+          ))}
           <div className="marker" style={{ backgroundColor: colors[actor.color] }} data-marker>
             {actor.name}
           </div>
@@ -214,10 +266,20 @@ export function Board({ g, id, select, cue, onCue, hover, controls, inspect, lis
           <div className="compact-warning">Mapa simplificado · WebGL indisponível</div>
         ) : (
           <div className="panels">
+            <div className="switch-camera">
+              <button aria-pressed={!xray} onClick={() => view(false)}>
+                <Footprints />
+                3ª pessoa
+              </button>
+              <button aria-pressed={xray} onClick={() => view(true)}>
+                <Layers />
+                Raio-X
+              </button>
+            </div>
             <div className="map-tools">
               {control('left', 'Girar à esquerda', <ChevronLeft />)}
               {control('out', 'Afastar', <Minus />)}
-              {control('fit', 'Visão geral', <Scan />)}
+              {control('fit', xray ? 'Visão geral' : 'Centralizar câmera', <Scan />)}
               {control('in', 'Aproximar', <Plus />)}
               {control('right', 'Girar à direita', <ChevronRight />)}
             </div>
@@ -228,7 +290,6 @@ export function Board({ g, id, select, cue, onCue, hover, controls, inspect, lis
               onClick={() => command('player')}
             >
               <Crosshair />
-              <span>Meu personagem</span>
             </button>
           </div>
         )}
@@ -240,7 +301,9 @@ export function Board({ g, id, select, cue, onCue, hover, controls, inspect, lis
         )}
         {(cue === 'travel' || cue === 'event') && event && (
           <div className="adventure" role="status">
-            {trip?.vehicle === 'boat' ? (
+            {event.disaster ? (
+              <CloudLightning />
+            ) : trip?.vehicle === 'boat' ? (
               <Sailboat />
             ) : trip?.vehicle === 'balloon' ? (
               <Balloon />
@@ -271,11 +334,7 @@ export function Board({ g, id, select, cue, onCue, hover, controls, inspect, lis
         )}
         {expanded && !inspect && !cue && g.players[g.turn].id === id && g.status === 'playing' && (
           <button className="back-choice gold" onClick={expand}>
-            {choices.length
-              ? 'Escolher caminho'
-              : g.stage === 'buy'
-                ? 'Comprar ou leiloar'
-                : 'Voltar ao turno'}
+            {fork ? 'Escolher direção' : g.stage === 'buy' ? 'Comprar ou leiloar' : 'Voltar ao turno'}
           </button>
         )}
       </div>

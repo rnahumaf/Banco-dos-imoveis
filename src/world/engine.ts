@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { board, colors, ranking, type Room } from '../../shared/game'
-import { journeys, options, type Trip, type Way } from '../../shared/routes'
+import { shoreline, hazards } from './ambience'
+import { journeys, exits, type Trip, type Way } from '../../shared/routes'
 import { chime } from '../client'
 import { character, balloon, boat, plane } from './characters'
 import { center, group, kit, pos, white, deep, sun, tau } from './model'
@@ -12,12 +13,18 @@ import { diceOverlay } from './dice'
 export type Cue = 'dice' | 'walk' | 'travel' | 'event' | null
 type Animation = { trip: Trip; start: number; dice: number; walk: number; flight: number; pause: number }
 const at = board.map((_, i) => center(i))
+const stepTime = 335
+const facing = at.map((point, i) => {
+  const forward = pos(0, 0, 0)
+  for (const n of exits(i)) forward.add(at[n].clone().sub(point).normalize())
+  return Math.atan2(forward.x, forward.z)
+})
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const ease = (t: number) => t * t * (3 - 2 * t)
 const offset = (i: number, ix: number, n: number) => {
   const point = center(i)
   if (n === 1) {
-    point.z += 0.366
+    point.z += 0.028
     return point
   }
   if (n <= 3) {
@@ -28,6 +35,9 @@ const offset = (i: number, ix: number, n: number) => {
     point.z += ix >= 3 ? 0.596 : -0.453
   }
   return point
+    .sub(at[i])
+    .applyAxisAngle(pos(0, 1, 0), facing[i] + Math.PI)
+    .add(at[i])
 }
 export function createMap(
   canvas: HTMLCanvasElement,
@@ -77,6 +87,8 @@ export function createMap(
     ]),
   }
   const animateTown = landscape(k, scene)
+  const coast = shoreline(k, scene),
+    weather = hazards(k, scene)
   const dice = diceOverlay(k)
   const vehicles = {
     balloon: k.batch(balloon(k, scene, 0, 0, 0, 0.882), false),
@@ -116,47 +128,47 @@ export function createMap(
     scene.add(outer)
   })
   const ownership = at.map((loc, i) => {
-    const flag = group(scene, loc.x - 0.63, loc.y + 0.06, loc.z - 0.3)
-    k.disc(flag, deep, 0, 0.635, 0, 0.047, 1.415)
-    k.bulb(flag, sun, 0, 1.376, 0, 0.086)
-    const cloth = k.box(flag, white, 0.327, 1.104, 0, 0.655, 0.4, 0.059)
-    const levels = [0, 1].map((n) => k.bulb(flag, sun, 0.2 + n * 0.271, 1.121, 0.047, 0.089))
-    const edge = k.ring(flag, white, 0.63, 0.047, 0.3, radius(i) * 0.989, 0.081)
-    return { flag, cloth, levels, edge }
-  })
-  const tracks = [0, 1].map((n) => {
-    const tint = n ? '#db46a1' : '#005ccd'
-    const track = group(scene)
-    const segments = Array.from({ length: 12 }, () => {
-      const leg = group(track)
-      k.box(leg, white, 0, 0, 0, 0.34, 0.066, 1)
-      k.box(leg, tint, 0, 0.064, 0, 0.206, 0.08, 1)
-      return leg
+    const flag = group(scene, loc.x, loc.y + 0.06, loc.z, 1, facing[i] + Math.PI)
+    const pole = group(flag, -0.91, 0, -0.22)
+    k.disc(pole, deep, 0, 0.635, 0, 0.047, 1.415)
+    k.bulb(pole, sun, 0, 1.376, 0, 0.086)
+    const cloth = k.box(pole, white, -0.327, 1.104, 0, 0.655, 0.4, 0.059)
+    const levels = [0, 1].map((n) => k.bulb(pole, sun, -0.2 - n * 0.271, 1.121, 0.047, 0.089))
+    const edge = k.ring(flag, white, 0, 0.047, 0, radius(i) * 0.989, 0.081)
+    const barrier = group(flag, 1.17, -0.24, 0.17, 1, -0.25)
+    for (const side of [-1, 1]) k.box(barrier, deep, 0.34 * side, 0.35, 0, 0.062, 0.74, 0.105)
+    const boards = [0.46, 0.79].map((h) => {
+      const rail = group(barrier, 0, h, 0.074)
+      k.box(rail, white, 0, 0, 0, 1.05, 0.22, 0.065)
+      for (const j of [-1, 0, 1])
+        k.box(rail, '#eb4625', 0.32 * j, 0, 0.04, 0.172, 0.224, 0.022).rotation.z = -0.42
+      return rail
     })
-    const target = group(track)
-    k.ring(target, white, 0, 0, 0, 1.124, 0.126)
-    k.ring(target, tint, 0, 0.099, 0, 1.127, 0.096)
-    return { track, segments, target }
+    return { flag, cloth, levels, edge, barrier, boards }
   })
-  let hover: Way | undefined,
-    preview: ReturnType<typeof options> = []
+  const signs = Array.from(stage.querySelectorAll<HTMLElement>('[data-fork]'))
+  const markers = [0, 1].map((n) => {
+    const g = group(scene)
+    for (const s of [-1, 1]) {
+      const m = k.box(g, white, s * 0.167, 0.02, 0, 0.24, 0.062, 0.621)
+      m.rotation.y = -s * 0.622
+      k.box(g, n ? '#dc2883' : '#005ce7', s * 0.167, 0.061, 0, 0.148, 0.04, 0.558).rotation.y = m.rotation.y
+    }
+    return g
+  })
+  let hover: Way | undefined
+  const anchors = markers.map(() => pos(0, 0, 0))
   function drawRoutes() {
-    tracks.forEach(({ track, segments, target }, n) => {
-      const route = preview[n]
-      track.visible = !!route && (hover === undefined || hover === n)
-      if (!track.visible) return
-      let prev = at[room.last!.from]
-      segments.forEach((leg, i) => {
-        leg.visible = i < route.path.length
-        if (!leg.visible) return
-        const next = at[route.path[i]]
-        leg.position.lerpVectors(prev, next, 0.5)
-        leg.position.y += 0.184 + n * 0.026
-        leg.lookAt(next.x, next.y + 0.184 + n * 0.026, next.z)
-        leg.scale.z = prev.distanceTo(next)
-        prev = next
-      })
-      target.position.copy(prev).y += 0.241
+    const i = room.players[room.turn].pos
+    markers.forEach((g, n) => {
+      g.visible = room.stage === 'route'
+      if (!g.visible) return
+      const delta = at[exits(i)[n]].clone().sub(at[i]).normalize()
+      g.position.copy(at[i]).addScaledVector(delta, i === 0 ? 1.77 : 1.46)
+      g.position.y -= 0.015
+      g.rotation.y = Math.atan2(delta.x, delta.z)
+      g.scale.setScalar(hover === n ? 1.31 : 0.93)
+      anchors[n].copy(g.position).y += 2.24
     })
   }
   let width = 1,
@@ -205,7 +217,7 @@ export function createMap(
     cue = value
     if (value === 'travel') chime('travel')
     if (value === 'event') {
-      const bad = (room.last?.event?.amount ?? 0) < 0
+      const bad = !!room.last?.event?.disaster || (room.last?.event?.amount ?? 0) < 0
       chime(bad ? 'loss' : 'bonus')
       if (!bad) cheer(room.players.find((p) => p.id === room.last?.id)?.pos ?? 0)
     }
@@ -215,35 +227,39 @@ export function createMap(
     const old = room
     room = next
     const last = next.last
-    const isNew = last && last.n !== old.last?.n
-    const moved = last && last.path && (isNew || !old.last?.path)
-    if (last && (isNew || moved)) {
-      nav.reset()
+    const isNew = !!last && last.n !== old.last?.n
+    const previous = isNew ? 0 : (old.last?.path?.length ?? 0)
+    const steps = last?.path?.slice(previous) ?? []
+    const disaster = last?.event?.disaster && (isNew || !old.last?.event?.disaster)
+    if (last && (isNew || steps.length || disaster)) {
+      if (!nav.aerial) nav.reset()
       if (!reduced.matches) {
+        const from = previous ? last.path![previous - 1] : last.from
         animation = {
-          trip: last,
+          trip: { ...last, from, path: steps },
           start: performance.now(),
-          dice: isNew ? 1130 : 0,
-          walk: moved ? last.path!.length * 208 : 0,
-          flight: last.travel !== undefined ? 2150 : 0,
-          pause: last.event ? 1250 : 0,
+          dice: isNew ? 1010 : 0,
+          walk: steps.length * stepTime,
+          flight: steps.length && last.travel !== undefined ? 2280 : 0,
+          pause: disaster ? 2350 : last.event ? 1550 : 0,
         }
-        setCue(isNew ? 'dice' : 'walk')
+        setCue(isNew ? 'dice' : steps.length ? 'walk' : 'event')
       }
     }
     if (next.status === 'finished' && old.status !== 'finished') cheer(ranking(next)[0].pos)
-    if (old.stage === 'buy' && next.stage === 'roll' && !moved) nav.reset()
-    preview = next.stage === 'route' && last ? options(last) : []
+    if (old.turn !== next.turn && !nav.aerial) nav.reset()
     hover = undefined
     drawRoutes()
     k.occupied(new Set(next.players.filter((p) => !p.out).map((p) => p.pos)))
     renderer.shadowMap.needsUpdate = true
-    ownership.forEach(({ flag, edge, cloth, levels }, i) => {
+    ownership.forEach(({ flag, edge, cloth, levels, barrier, boards }, i) => {
       const lot = next.lots[i],
         person = lot && next.players.find((p) => p.id === lot.owner)
       flag.visible = !!person
       if (!person) return
-      const color = colors[person.color]
+      barrier.visible = !!lot.damage
+      boards[1].visible = lot.damage === 2
+      const color = lot.mortgage ? '#7d7f88' : colors[person.color]
       for (const item of [edge, cloth]) {
         if (!item.userData.personal) {
           item.material = item.material.clone()
@@ -252,7 +268,11 @@ export function createMap(
         item.material.color.set(color)
       }
       levels.forEach((level, j) => (level.visible = j < lot.level))
-      if (lot.level !== old.lots[i]?.level && !reduced.matches) cheer(i)
+      if (
+        (lot.level !== old.lots[i]?.level || (lot.damage ?? 0) < (old.lots[i]?.damage ?? 0)) &&
+        !reduced.matches
+      )
+        cheer(i)
     })
   }
   update(room)
@@ -271,7 +291,7 @@ export function createMap(
   function skip() {
     animation = null
     setCue(null)
-    nav.reset()
+    if (!nav.aerial) nav.reset()
   }
   function tick(now: number) {
     frame = requestAnimationFrame(tick)
@@ -295,10 +315,6 @@ export function createMap(
       if (!follow || ms >= a.dice + a.walk + a.flight + a.pause) {
         animation = null
         step = -1
-        if (nav.follow) {
-          if (room.stage === 'buy') nav.focus(center(active.pos), 10.45)
-          else nav.reset()
-        }
         setCue(null)
       } else
         setCue(
@@ -312,7 +328,7 @@ export function createMap(
         )
     }
     const markerAt = pos(0, 0, 0)
-    const lastWalker = animation && cue !== 'dice' ? follow : null
+    const lastWalker = animation ? follow : null
     for (const p of room.players) {
       if (p.out && p !== lastWalker) continue
       const { outer, body, head, limbs, token } = pieces[p.color]
@@ -321,7 +337,7 @@ export function createMap(
       const rest = offset(p.pos, Math.max(0, ix), peers.length)
       token.position.copy(rest).y += 0.098
       const loc = rest.clone()
-      let yaw = nav.angle,
+      let yaw = facing[p.pos],
         hop = 0,
         walking = false,
         ride = false
@@ -332,11 +348,12 @@ export function createMap(
         const path = a.trip.path ?? []
         if (cue === 'dice' && a.walk) {
           loc.copy(at[a.trip.from])
+          yaw = facing[a.trip.from]
           token.position.copy(loc).y += 0.08
         }
         if (cue === 'walk' && path.length) {
           walking = true
-          const f = clamp((ms - a.dice) / 208, 0, path.length - 0.001)
+          const f = clamp((ms - a.dice) / stepTime, 0, path.length - 0.001)
           const i = Math.floor(f),
             t = f - i
           if (step !== i) {
@@ -346,10 +363,9 @@ export function createMap(
           const before = i ? at[path[i - 1]] : at[a.trip.from]
           const next = i === path.length - 1 && !a.flight ? rest : at[path[i]]
           loc.lerpVectors(before, next, ease(t))
-          hop = Math.sin(t * Math.PI) * 0.666
+          hop = Math.sin(t * Math.PI) * 0.478
           yaw = Math.atan2(next.x - before.x, next.z - before.z)
           token.position.copy(loc).y += 0.08
-          if (nav.follow) nav.focus(loc, 13.5)
         }
         if (cue === 'travel' && a.trip.travel !== undefined) {
           ride = true
@@ -376,11 +392,20 @@ export function createMap(
           vehicle.rotation.set(-0.14 * Math.cos(Math.PI * t), yaw, swing * 0.235, 'YXZ')
           loc.y += kind === 'plane' ? 0.641 : 0.31
           if (kind === 'balloon') loc.z += 0.393
-          else yaw = nav.angle
+          else yaw = vehicle.rotation.y
           scale = 0.67
-          if (nav.follow) nav.focus(loc, kind === 'balloon' ? 14 : kind === 'boat' ? 10 : 12)
+          nav.chase(loc, yaw, kind === 'balloon' ? 13 : 10.5, kind === 'balloon' ? 1.55 : 1, 0.65)
         }
-        if (cue === 'event' && nav.follow) nav.focus(loc, 10.1)
+      }
+      if (p === (lastWalker || active) && !ride) {
+        const together = peers.length > 1 && !animation
+        nav.chase(
+          together ? at[p.pos] : loc,
+          yaw,
+          walking ? 9.45 : together ? 9.23 : 8.35,
+          walking ? 1.13 : 1.16,
+          walking ? 1.02 : 0.77,
+        )
       }
       token.visible = !ride
       outer.visible = true
@@ -414,9 +439,15 @@ export function createMap(
         .add(pos(Math.sin(angle) * r, 0.2 + progress * (1 - progress) * (12 + (i % 9)), Math.cos(angle) * r))
       bit.rotation.set(angle + time * 4, angle, time * 5)
     })
-    if (!reduced.matches && !room.last && !nav.interacted && time < 3.5 && nav.follow) nav.intro(time)
     nav.tick(dt)
-    const detailed = nav.detail && !!(room.last || nav.interacted)
+    k.clearDistance.value = nav.nearScenery
+    coast.update(time, nav.aerial, nav.camera)
+    weather(
+      cue === 'event' ? a?.trip.event : undefined,
+      follow?.pos ?? 0,
+      a && a.pause ? clamp((ms - a.dice - a.walk - a.flight) / a.pause, 0, 1) : 0,
+    )
+    const detailed = nav.detail
     if (detailed !== wasDetailed) {
       stage.classList.toggle('detailed', detailed)
       wasDetailed = detailed
@@ -431,7 +462,13 @@ export function createMap(
       icons.forEach((icon, i) => align(icon, at[i]))
       lastView = view
     }
-    if (room.status === 'finished' || cue === 'dice' || cue === 'travel') label.hidden = true
+    signs.forEach((sign, i) => {
+      if (room.stage !== 'route' || cue || nav.aerial || !nav.follow) sign.hidden = true
+      else align(sign, anchors[i])
+      markers[i].visible = room.stage === 'route' && !cue
+    })
+    if (room.status === 'finished' || (!nav.aerial && nav.follow) || cue === 'dice' || cue === 'travel')
+      label.hidden = true
     else align(label, markerAt)
     renderer.setViewport(0, 0, width, height)
     renderer.clear()
@@ -457,6 +494,7 @@ export function createMap(
           edge.material.dispose()
         }
       }
+      coast.dispose()
       sea.material.dispose()
       sea.geometry.dispose()
       shadow.dispose()

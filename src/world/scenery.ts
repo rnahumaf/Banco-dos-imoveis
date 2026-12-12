@@ -6,6 +6,7 @@ import { islands, radius, stops } from './layout'
 import { center, deep, group, rose, sun, tau, white, type Kit, type Parent } from './model'
 import { property } from './properties'
 import { landmarks } from './town'
+import { avenue } from './ambience'
 
 function coast(k: Kit, g: Parent) {
   islands.forEach(({ y, outline, grass }, index) => {
@@ -294,9 +295,10 @@ export function landscape(k: Kit, scene: Parent) {
     rock(town, '#53848b', x, 0, z, s, s * 1.4, s)
     rock(town, '#9ab2a1', x + s * 0.89, 0, z + 0.12, 0.467 * s, 0.71 * s, 0.5 * s)
   }
+  avenue(k, town)
   landmarks(k, town)
   k.batch(terrain)
-  k.batch(town)
+  k.batch(town, true, true)
   const floating = [
     [-16.86, 3.9, -0.9],
     [16.446, -1.7, 1.1],

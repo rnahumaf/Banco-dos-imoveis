@@ -1,7 +1,21 @@
-import { journeys, paths, options, exits } from '../shared/routes'
+import { journeys, remaining, exits } from '../shared/routes'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { act, board, create, expire, HOUR, join, ranking, rent, view, worth } from '../shared/game'
+import {
+  act,
+  arrears,
+  bill,
+  board,
+  create,
+  expire,
+  HOUR,
+  join,
+  nextTaxRound,
+  ranking,
+  rent,
+  view,
+  worth,
+} from '../shared/game'
 
 const user = (id: string) => ({ id, name: 'Nome ' + id, email: id + '@example.invalid' })
 function setup(n = 3) {
@@ -23,46 +37,55 @@ test('lotação, exclusão, limites e privacidade', () => {
   assert.ok(!('rules' in a || 'blocked' in a || JSON.stringify(a).includes('@')))
   assert.throws(() => create('a', user('0'), { name: 'teste', hours: 169, rounds: 12 }))
 })
-test('todas as rotas seguem conexões reais e têm um destino por escolha', () => {
+test('todas as jogadas param apenas em cada bifurcação real, sem revelar o futuro', () => {
   const stops = new Set<number>()
-  for (let start = 0; start < board.length; start++) {
-    for (let n = 2; n <= 12; n++) {
-      const candidates = paths(start, n)
-      assert.equal(new Set(candidates.map((c) => c.end)).size, candidates.length)
-      for (const route of candidates) {
-        assert.equal(route.path.length, n)
+  for (let start = 0; start < board.length; start++)
+    for (let n = 2; n <= 12; n++)
+      for (const way of [0, 1] as const) {
+        const g = setup()
+        g.players[0].pos = start
+        act(g, '0', { type: 'start' }, 0)
+        const numbers = [Math.min(n - 1, 6) - 1, Math.max(n - 6, 1) - 1]
+        act(g, '0', { type: 'roll' }, 1, () => numbers.shift() ?? 0)
+        for (let j = 0; g.stage === 'route'; j++) {
+          assert.ok(j < 4)
+          const p = g.players[0]
+          assert.equal(exits(p.pos).length, 2)
+          const trip = g.last!
+          assert.ok(remaining(trip) > 0 && !trip.travel && !trip.event)
+          assert.equal(trip.path!.at(-1) ?? trip.from, p.pos)
+          const before = trip.path!.length,
+            next = exits(p.pos)[way]
+          act(g, '0', { type: 'route', way }, 2 + j)
+          assert.equal(trip.path![before], next)
+        }
         let prev = start
-        for (const i of route.path) {
-          assert.ok(exits(prev).includes(i) && board[i])
+        for (const i of g.last!.path!) {
+          assert.ok(exits(prev).includes(i))
           prev = i
         }
-        stops.add(route.end)
+        assert.equal(g.last!.path!.length, n)
+        stops.add(prev)
       }
-    }
-  }
   assert.equal(stops.size, 36)
 })
-test('bifurcação sobrevive à reconexão e exige ação válida do jogador sem renovar o prazo', () => {
+test('reconexão e segundo cruzamento não renovam prazo nem recalculam os dados', () => {
   const g = setup()
   act(g, '0', { type: 'start' }, 0)
-  act(g, '0', { type: 'roll' }, 1, () => 0)
-  const restored = JSON.parse(JSON.stringify(g)) as typeof g
-  assert.equal(restored.stage, 'route')
-  assert.deepEqual(
-    options(restored.last!).map((o) => o.end),
-    [2, 25],
-  )
-  assert.throws(() => act(restored, '1', { type: 'route', way: 0 }, 2))
-  assert.throws(() => act(restored, '0', { type: 'roll' }, 2))
-  assert.throws(() => act(restored, '0', { type: 'route', way: 8 as 0 }, 2))
-  act(restored, '0', { type: 'route', way: 1 }, 3)
-  assert.equal(restored.players[0].pos, 2)
-  assert.equal(restored.last?.travel, 25)
-  assert.deepEqual(restored.last?.path, [24, 25])
-  assert.equal(restored.deadline, 168 * HOUR)
-  assert.throws(() => act(restored, '0', { type: 'route', way: 0 }, 4))
-  act(restored, '0', { type: 'buy' }, 4)
-  assert.equal(restored.lots[2].owner, '0')
+  act(g, '0', { type: 'roll' }, 1, () => 5)
+  act(g, '0', { type: 'route', way: 1 }, 2)
+  const copy = structuredClone(g)
+  assert.equal(copy.stage, 'route')
+  assert.equal(copy.players[0].pos, 6)
+  assert.deepEqual(copy.last!.path, [24, 25, 26, 6])
+  assert.throws(() => act(copy, '1', { type: 'route', way: 0 }, 3))
+  assert.throws(() => act(copy, '0', { type: 'route', way: 7 as 0 }, 3))
+  act(copy, '0', { type: 'route', way: 0 }, 3)
+  assert.equal(copy.players[0].pos, 12)
+  assert.equal(copy.deadline, 168 * HOUR)
+  assert.equal(expire(copy, copy.deadline!), 1)
+  assert.equal(copy.players[0].pos, 14)
+  assert.equal(copy.turn, 1)
 })
 test('prazo vencido resolve caminho e compra respeitando preferência do jogador', () => {
   const g = setup()
@@ -76,20 +99,21 @@ test('prazo vencido resolve caminho e compra respeitando preferência do jogador
   assert.equal(g.turn, 1)
   assert.equal(g.deadline, 336 * HOUR)
 })
-test('viagem leva ao destino e cobra aluguel sem pagar uma volta fictícia', () => {
+test('viagens levam ao destino e permitem pagar o aluguel sem volta fictícia', () => {
   for (const [event, { to }] of Object.entries(journeys)) {
     const g = setup()
     act(g, '0', { type: 'start' }, 0)
     const from = Number(event)
-    const origin = board.findIndex((_, i) => paths(i, 2).some((r) => r.end === from))
+    const origin = board.findIndex((_, i) => exits(i).some((j) => exits(j).includes(from)))
     assert.ok(origin >= 0)
-    const way = paths(origin, 2).find((r) => r.end === from)!.way
     g.players[0].pos = origin
     g.lots[to] = { owner: '1', level: 1 }
     act(g, '0', { type: 'roll' }, 1, () => 0)
-    if (g.stage === 'route') act(g, '0', { type: 'route', way }, 2)
+    while (g.stage === 'route') act(g, '0', { type: 'route', way: from >= 24 ? 1 : 0 }, 2)
+    assert.equal(g.stage, 'rent')
     assert.equal(g.players[0].pos, to)
     assert.equal(g.last?.travel, from)
+    act(g, '0', { type: 'pay' }, 3)
     assert.equal(g.players[0].cash, 1800 - rent(g, to))
     assert.equal(g.turn, 1)
   }
@@ -157,8 +181,10 @@ test('aluguel de par, uma melhoria por turno e patrimônio', () => {
   assert.equal(worth(g, g.players[0]), before)
   act(g, '0', { type: 'roll' }, 2, () => 0)
   act(g, '0', { type: 'route', way: 0 }, 2)
+  act(g, '0', { type: 'pass' }, 2)
   act(g, '1', { type: 'roll' }, 3, () => 0)
   act(g, '1', { type: 'route', way: 0 }, 3)
+  act(g, '1', { type: 'pay' }, 4)
   assert.equal(g.players[1].cash, 1800 - 165)
   assert.equal(worth(g, g.players[0]), before + 165)
 })
@@ -194,17 +220,142 @@ test('partida desconectada completa todas as rodadas sem repetir o turno', () =>
   assert.equal(expire(g, Infinity), 0)
   assert.ok(ranking(g)[0].cash > 0)
 })
-test('venda compulsória, insolvência e fim antecipado', () => {
+test('visita, hipoteca, quitação e melhoria têm efeitos contábeis e limites', () => {
+  const g = setup()
+  act(g, '0', { type: 'start' }, 0)
+  g.lots[2] = { owner: '0', level: 0 }
+  g.lots[4] = { owner: '0', level: 0 }
+  act(g, '0', { type: 'roll' }, 1, () => 0)
+  act(g, '0', { type: 'route', way: 0 }, 2)
+  assert.equal(g.stage, 'manage')
+  assert.throws(() => act(g, '0', { type: 'mortgage', tile: 4 }, 3))
+  const before = worth(g, g.players[0])
+  act(g, '0', { type: 'mortgage', tile: 2 }, 3)
+  assert.equal(g.players[0].cash, 1910)
+  assert.equal(g.lots[2].mortgage, 121)
+  assert.equal(worth(g, g.players[0]), before - 11)
+  assert.equal(rent(g, 2), 0)
+  act(g, '1', { type: 'roll' }, 4, () => 0)
+  act(g, '1', { type: 'route', way: 0 }, 5)
+  assert.equal(g.turn, 2)
+  g.turn = 0
+  assert.throws(() => act(g, '0', { type: 'improve', tile: 2 }, 5))
+  assert.throws(() => act(g, '0', { type: 'mortgage', tile: 2 }, 5))
+  act(g, '0', { type: 'redeem', tile: 2 }, 6)
+  assert.equal(g.players[0].cash, 1789)
+  assert.equal(rent(g, 2), 55)
+  assert.throws(() => act(g, '0', { type: 'improve', tile: 2 }, 7))
+  g.players[0].pos = 0
+  act(g, '0', { type: 'roll' }, 8, () => 0)
+  act(g, '0', { type: 'route', way: 0 }, 9)
+  act(g, '0', { type: 'improve', tile: 2 }, 10)
+  assert.equal(g.lots[2].level, 1)
+  assert.equal(g.turn, 1)
+})
+test('inadimplência dispara os três eventos, reduz aluguel e gera dívida, até reparo e volta', () => {
+  for (let kind = 0; kind < 3; kind++) {
+    const g = setup()
+    act(g, '0', { type: 'start' }, 0)
+    g.lots[2] = { owner: '2', level: 0 }
+    for (const id of ['0', '1']) {
+      act(g, id, { type: 'roll' }, 1, () => 0)
+      act(g, id, { type: 'route', way: 0 }, 2)
+      assert.equal(g.stage, 'rent')
+      const amount = rent(g, 2)
+      act(g, id, { type: 'default' }, 3, () => kind)
+      assert.equal(g.last!.event?.disaster, ['flood', 'slide', 'wind'][kind])
+      assert.equal(g.players[Number(id)].debt, arrears(amount))
+      if (id === '0') assert.equal(rent(g, 2), 28)
+    }
+    assert.equal(rent(g, 2), 0)
+    assert.equal(g.lots[2].damage, 2)
+    act(g, '2', { type: 'repair', tile: 2 }, 4)
+    assert.equal(rent(g, 2), 28)
+    g.turn = 0
+    g.players[0].pos = 22
+    act(g, '0', { type: 'roll' }, 5, () => 0)
+    assert.equal(g.players[0].debt, 0)
+    assert.equal(g.players[0].cash, 2100 - 66)
+  }
+})
+test('prazo de aluguel, remoção do credor e reforma automática', () => {
+  const g = setup()
+  act(g, '0', { type: 'start' }, 0)
+  g.lots[2] = { owner: '2', level: 0 }
+  g.players[0].cash = 10
+  expire(g, g.deadline!, () => 0)
+  assert.equal(g.lots[2].damage, 1)
+  act(g, '1', { type: 'roll' }, g.deadline! - 1, () => 0)
+  act(g, '1', { type: 'route', way: 0 }, g.deadline! - 1)
+  act(g, '0', { type: 'kick', target: '2' }, g.deadline! - 1)
+  assert.equal(g.turn, 0)
+  assert.equal(g.stage, 'roll')
+  g.lots[4] = { owner: '0', level: 0 }
+  g.rules['0'].upgrade = true
+  g.players[0].cash = 600
+  expire(g, g.deadline!, () => 0)
+  assert.equal(g.lots[4].level, 1)
+})
+test('IPTU só no início do turno nas rodadas 3, 5… e insolvência não trava a partida', () => {
   const g = setup(2)
   act(g, '0', { type: 'start' }, 0)
-  g.lots[1] = { owner: '0', level: 0 }
-  g.lots[2] = { owner: '1', level: 2 }
-  g.players[0].cash = 5
-  act(g, '0', { type: 'roll' }, 10, () => 0)
-  act(g, '0', { type: 'route', way: 0 }, 10)
-  assert.equal(g.lots[1], undefined)
-  assert.equal(g.players[0].out, true)
-  assert.equal(g.players[1].cash, 1895)
+  g.lots[2] = { owner: '0', level: 1 }
+  g.lots[4] = { owner: '0', level: 0, mortgage: 121 }
+  g.turn = 1
+  g.players[1].pos = 4
+  act(g, '1', { type: 'roll' }, 1, () => 0)
+  assert.equal(g.round, 2)
+  assert.equal(g.players[0].cash, 1800)
+  g.turn = 1
+  g.players[1].pos = 4
+  act(g, '1', { type: 'roll' }, 2, () => 0)
+  assert.equal(g.players[0].cash, 1800 - 20 - 13)
+  assert.equal(g.round, 3)
+  assert.equal(nextTaxRound(g, g.players[0]), 5)
+  assert.equal(nextTaxRound(g, g.players[1]), 3)
+  assert.equal(bill(g, '0'), 33)
+  g.turn = 1
+  g.round = 4
+  g.players[1].pos = 4
+  g.players[0].cash = 0
+  act(g, '1', { type: 'roll' }, 3, () => 0)
+  assert.ok(!g.lots[4])
+  assert.ok(g.players[0].cash >= 0)
+  g.turn = 1
+  g.players[1].cash = 20
+  g.players[1].pos = 10
+  act(g, '1', { type: 'roll' }, 4, () => 0)
   assert.equal(g.status, 'finished')
-  assert.equal(ranking(g)[0].id, '1')
+})
+test('o IPTU elimina quem não tem como pagar e passa ao próximo sem cobrar duas vezes', () => {
+  const g = setup()
+  act(g, '0', { type: 'start' }, 0)
+  g.round = 2
+  g.turn = 2
+  g.players[2].pos = 4
+  g.players[0].cash = 0
+  g.lots[2] = { owner: '0', level: 0, mortgage: 121 }
+  g.lots[1] = { owner: '1', level: 0 }
+  act(g, '2', { type: 'roll' }, 1, () => 0)
+  assert.equal(g.turn, 1)
+  assert.equal(g.players[0].out, true)
+  assert.equal(g.players[1].cash, 1789)
+  assert.equal(expire(g, 2), 0)
+  assert.equal(g.players[1].cash, 1789)
+})
+test('passaporte dá um único bônus e o festival muda os aluguéis por ilha', () => {
+  const g = setup()
+  act(g, '0', { type: 'start' }, 0)
+  g.players[0].stamps = [1, 2, 3]
+  assert.equal(rent(g, 7), 75)
+  assert.equal(rent({ ...g, round: 3 }, 7), 60)
+  act(g, '0', { type: 'roll' }, 1, () => 0)
+  act(g, '0', { type: 'route', way: 0 }, 2)
+  assert.equal(g.players[0].cash, 2040)
+  assert.equal(g.players[0].stamps!.length, 4)
+  g.players[0].pos = 0
+  g.stage = 'roll'
+  act(g, '0', { type: 'roll' }, 3, () => 0)
+  act(g, '0', { type: 'route', way: 0 }, 4)
+  assert.equal(g.players[0].cash, 2040)
 })

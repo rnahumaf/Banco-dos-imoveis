@@ -1,5 +1,4 @@
-import { options, journeys } from '../shared/routes'
-import { act, create, join, view, type Action, type Game, type Room } from '../shared/game'
+import { act, rent, operations, create, join, view, type Action, type Game, type Room } from '../shared/game'
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -26,7 +25,7 @@ export async function api<T = void>(endpoint: string, data: object = {}): Promis
   return value as T
 }
 export const training = 'treino'
-const demoKey = 'bdi:treino:v1'
+const demoKey = 'bdi:treino:v3'
 let demo: Game
 export function practice(fresh = false) {
   const saved = localStorage.getItem(demoKey)
@@ -52,14 +51,13 @@ export function playDemo(action?: Action) {
   const player = demo.players[demo.turn]
   const id = action ? training : player.id
   let bot: Action = demo.stage === 'roll' ? { type: 'roll' } : { type: player.cash > 550 ? 'buy' : 'pass' }
-  if (demo.stage === 'route' && demo.last) {
-    const choices = options(demo.last)
-    const values = choices.map(({ end }) => {
-      const tile = journeys[end]?.to ?? end
-      const lot = demo.lots[tile]
-      return lot ? (lot.owner === id ? 0 : -2) : tile === 12 ? -1 : Math.random()
-    })
-    bot = { type: 'route', way: values[0] >= values[1] ? 0 : 1 }
+  if (demo.stage === 'route') bot = { type: 'route', way: Math.random() < 0.5 ? 0 : 1 }
+  if (demo.stage === 'rent') bot = { type: player.cash >= rent(demo, player.pos) ? 'pay' : 'default' }
+  if (demo.stage === 'manage') {
+    const op = operations(demo, player.pos).find(
+      (op) => op.type !== 'mortgage' && player.cash - op.price > 400,
+    )
+    bot = op ? { type: op.type, tile: player.pos } : { type: 'pass' }
   }
   demo.deadline = Date.now() + 7 * 86400000
   act(demo, id, action ?? bot, Date.now())

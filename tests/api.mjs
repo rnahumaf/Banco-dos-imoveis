@@ -61,11 +61,17 @@ g = await get()
 assert.equal(g.last.n, 1)
 assert.equal(g.stage, 'route')
 assert.equal((await b.post('room', { code })).last.n, g.last.n)
-let limit = 55
+let limit = 100
 while (g.status === 'playing' && limit--) {
   const active = g.players[g.turn].id === a.id ? a : b
   g = await cmd(
-    g.stage === 'route' ? { type: 'route', way: g.turn % 2 } : { type: g.stage === 'roll' ? 'roll' : 'buy' },
+    g.stage === 'route'
+      ? { type: 'route', way: g.turn % 2 }
+      : g.stage === 'rent'
+        ? { type: 'default' }
+        : g.stage === 'manage'
+          ? { type: 'pass' }
+          : { type: g.stage },
     active,
   )
 }

@@ -1,4 +1,4 @@
-# Banco dos Imóveis V2
+# Banco dos Imóveis V3
 
 [Jogue no navegador](https://bancodosimoveis.pages.dev). [O treino em 3D](https://bancodosimoveis.pages.dev/treino) funciona sem conta e fica salvo no navegador. As partidas online exigem cadastro com e-mail e senha.
 
@@ -7,23 +7,28 @@
 1. Selecione **Criar sala**. Escolha o prazo de cada turno e o número de rodadas.
 2. Copie o link ou use **Convidar**. Para mandar convites por e-mail, confirme seu endereço no perfil. Quem abrir o link pode entrar com uma conta existente ou criar uma.
 3. Inicie a partida quando todos entrarem. Cada sala aceita de duas a seis pessoas. Quem criou a sala pode remover um participante e impedir seu retorno.
-4. Em **Regras automáticas**, defina o lance máximo, a reserva de caixa, a rota preferida e a compra por prazo vencido. Só você vê seus limites. O botão **Como jogar** explica os aluguéis, os leilões, as dívidas e a pontuação.
+4. Em **Regras automáticas**, defina o lance máximo, a reserva de caixa, a direção preferida e as opções de compra e reforma por prazo vencido. Só você vê seus limites. O botão **Como jogar** explica os aluguéis, os leilões, as dívidas e a pontuação.
 5. Abra **Minhas salas** para retomar o jogo. O perfil guarda os resultados, as pessoas com quem você jogou e os amigos que marcou com estrela.
 
 Cada link contém o código de acesso de uma sala privada. Compartilhe-o apenas com os convidados. As partidas não têm valor monetário real.
 
 ## Explorar o arquipélago
 
-O mapa tem 36 casas e quatro bifurcações. Depois de lançar os dados, compare os destinos A e B da primeira bifurcação e escolha por onde seguir. Se passar por outra bifurcação na mesma jogada, o personagem segue pela via principal. Você pode fechar o jogo e tomar a decisão mais tarde, dentro do prazo do turno.
+A câmera em **3ª pessoa** segue o personagem. Arraste para girar e inclinar, aproxime com a roda do mouse ou com dois dedos e use **Centralizar câmera** para retomar o acompanhamento. O botão **Raio-X** abre uma vista de cima com filtros de preço, aluguel e IPTU. A borda colorida indica o proprietário, H indica hipoteca e ! indica dano. Toque em uma casa para abrir a ficha. No teclado, use as setas com o foco no mapa, Q e E para girar, + e − para o zoom e 0 para centralizar.
 
-Seis casas levam você a outro ponto do mapa de barco, balão ou avião. Ao desembarcar, você pode comprar o imóvel, leiloá-lo ou pagar aluguel. A viagem não dá o bônus de volta. Na Mina de Ouro, você pode encontrar uma pepita ou pagar por reparos. Na Festa da Colheita, você ganha uma melhoria ou recebe R$ 180.
+O mapa tem 36 casas e quatro bifurcações. O personagem anda até o próximo cruzamento. Se ainda restarem passos, escolha esquerda ou direita. O servidor registra só o trecho percorrido e pede outra escolha se houver novo cruzamento. É possível fechar e retomar o jogo entre essas decisões. O prazo continua o mesmo.
 
-- Arraste o mapa para navegar. Use a roda do mouse, o gesto de pinça ou os botões de zoom para ver de perto.
-- Gire a câmera com os botões laterais. No computador, arraste com o botão direito para girar e inclinar a câmera.
-- Toque em uma casa para consultar o preço e o aluguel ou ver o efeito de um evento. Selecione um jogador no painel para localizar o personagem.
-- Use **Visão geral** para voltar ao mapa inteiro. Com o foco no mapa, use as setas para deslocar a câmera, Q e E para girar, + e − para o zoom e 0 para voltar à visão geral.
+Seis casas oferecem viagens de barco, balão ou avião. O transporte deixa você em outro imóvel sem pagar bônus de volta. Na Mina de Ouro, você pode encontrar uma pepita ou ter despesas. A Festa da Colheita dá uma melhoria ou R$ 180. O festival itinerante aumenta o aluguel da ilha em 25% por duas rodadas. Terminar uma jogada em cada uma das quatro ilhas completa o passaporte e rende R$ 240 uma vez.
 
-A cena 3D usa Three.js e WebGL 2. Em dispositivos sem esse recurso, o jogo oferece um mapa simplificado com as mesmas decisões. Para reduzir as animações, ative a preferência de movimento reduzido do dispositivo.
+O navegador carrega o módulo 3D ao abrir a partida. Se o dispositivo não tiver WebGL 2, o mapa simplificado mantém as mesmas decisões. Para reduzir animações, ative a preferência de movimento reduzido do aparelho.
+
+## Administrar os imóveis
+
+- **IPTU** custa 6% do preço com melhorias e vence no início do seu turno nas rodadas 3, 5, 7 e assim por diante, inclusive para imóveis danificados ou hipotecados.
+- **Visita** ao próprio imóvel permite uma operação, além daquela disponível antes de lançar os dados. Também é possível manter tudo como está. Cada uma das duas melhorias custa metade do preço original.
+- **Hipoteca** libera metade do valor do imóvel, incluindo melhorias e descontando danos. O aluguel fica suspenso até a quitação com 10% de juros. O saldo a quitar reduz o patrimônio. Se a falta de dinheiro para impostos ou eventos exigir a venda de um imóvel hipotecado, o banco retoma a propriedade sem liberar novo crédito.
+- **Aluguel em aberto** causa alagamento, vendaval ou deslizamento. O visitante assume uma dívida de 120% do aluguel, abatida do patrimônio e paga com os bônus de volta. O primeiro dano reduz o aluguel pela metade. O segundo interdita o imóvel. Cada reparo custa 15% do preço original e remove um dano.
+- **Prazo vencido** aciona a direção salva em cada bifurcação. O jogo paga aluguel se o saldo permitir. Se faltar dinheiro, aplica a inadimplência. Compras e reformas automáticas respeitam a reserva. O jogo não faz hipotecas sozinho.
 
 ## Desenvolvimento
 
@@ -48,8 +53,12 @@ O projeto usa o Cloudflare Pages, o D1 `bancodosimoveis-db` e o Worker agendado 
 
 O Git local usa `.githooks`. O gancho `post-commit` compila a versão registrada, aplica migrações, publica o Worker e envia o site ao Pages. Quando há alterações locais fora do commit, a rotina usa uma extração temporária do Git. O gancho `pre-push` tenta publicar o commit atual se ele ainda não tiver sido enviado. O registro da última publicação fica em `.git/bdi-published`. O fluxo funciona sem repositório remoto.
 
-Em outra máquina, faça login no Wrangler com acesso a Pages, D1 e scripts de Workers. Execute `npm run hooks` para ativar a rotina neste repositório. Se uma publicação falhar, consulte a saída do Wrangler e use `npm run deploy` para reenviar o commit atual. O comando publica no ambiente de produção.
+Para publicar uma instalação independente, crie o projeto Pages e o banco D1 em sua própria conta. Ajuste o nome, o ID do banco e o Worker nos dois arquivos de configuração do Wrangler. Atualize também o nome do projeto em `scripts/publish.mjs`, o domínio em `shared/api.ts` e o remetente em `server/mail.ts`. Faça login no Wrangler com acesso a Pages, D1 e scripts de Workers. Execute `npm run hooks` para ativar a rotina neste repositório. Se uma publicação falhar, consulte a saída do Wrangler e use `npm run deploy` para reenviar o commit atual. O comando publica no ambiente de produção.
 
 O Pages lê `RESEND_API_KEY` dos segredos de produção. Para trocar a chave, use `npx wrangler pages secret put RESEND_API_KEY --project-name bancodosimoveis`. O remetente é `jogo@rodrigonahum.com.br`. O site usa links de confirmação e recuperação de uso único, válidos por 30 minutos. O código fixa o domínio de produção em `shared/api.ts` para os links enviados por e-mail.
+
+## Licença
+
+O projeto é distribuído sob a [licença MIT](LICENSE).
 
 As fontes Nunito e Lilita One e os ícones Lucide são servidos pelo próprio site. As licenças das dependências da interface acompanham a publicação em [licencas.txt](public/licencas.txt).

@@ -22,6 +22,22 @@ export function group(parent: Parent, x = 0, y = 0, z = 0, scale = 1, yaw = 0) {
 export function kit() {
   const geos = new Map<string, T.BufferGeometry>()
   const whiteMat = new T.MeshLambertMaterial()
+  // Abre uma linha de visão até o peão sem ocultar o chão e os detalhes laterais.
+  const streets = whiteMat.clone()
+  const clearDistance = { value: 0 }
+  streets.onBeforeCompile = (shader) => {
+    shader.uniforms.clearDistance = clearDistance
+    shader.fragmentShader =
+      'uniform float clearDistance;\n' +
+      shader.fragmentShader.replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+      if(clearDistance>0.0 && vViewPosition.z<clearDistance) {
+        float d=length(vViewPosition.xy/vec2(.95,1.55));
+        if (vViewPosition.z<clearDistance-1.6 || d<1.06) discard;
+      }`,
+      )
+  }
   const mats = new Map<string, T.MeshLambertMaterial>()
   const instanced: T.InstancedMesh[] = []
   const props: { batch: T.InstancedMesh; index: number; tile: number; matrix: T.Matrix4 }[] = []
@@ -137,7 +153,7 @@ export function kit() {
     return m
   }
   // Uma chamada de desenho por geometria compartilhada, mesmo em bairros com centenas de peças.
-  function batch(g: T.Group, shadows = true) {
+  function batch(g: T.Group, shadows = true, street = false) {
     g.updateWorldMatrix(true, true)
     const inverse = g.matrixWorld.clone().invert()
     const sets = new Map<T.BufferGeometry, T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>[]>()
@@ -148,7 +164,7 @@ export function kit() {
     })
     const start = instanced.length
     for (const [geo, items] of sets) {
-      const pack = new T.InstancedMesh(geo, whiteMat, items.length)
+      const pack = new T.InstancedMesh(geo, street ? streets : whiteMat, items.length)
       items.forEach((m, i) => {
         const matrix = m.matrixWorld.clone().premultiply(inverse)
         pack.setMatrixAt(i, matrix)
@@ -175,8 +191,9 @@ export function kit() {
     for (const geo of geos.values()) geo.dispose()
     for (const mat of mats.values()) mat.dispose()
     for (const pack of instanced) pack.dispose()
+    streets.dispose()
     whiteMat.dispose()
   }
-  return { occupied, geometry, part, box, bulb, rock, disc, ring, line, batch, dispose }
+  return { clearDistance, occupied, geometry, part, box, bulb, rock, disc, ring, line, batch, dispose }
 }
 export type Kit = ReturnType<typeof kit>

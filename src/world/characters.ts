@@ -96,6 +96,20 @@ export function character(k: Kit, parent: Parent, color: number) {
   bulb(body, accent, 0.31, 0.67, 0.214, 0.116, 0.113, 0.107)
   bulb(body, accent, 0.405, 0.534, 0.229, 0.08, 0.176, 0.062).rotation.z = 0.56
   bulb(body, sun, 0, 0.66, 0.395, 0.077, 0.083, 0.035)
+  // Mochila de viagem com fivelas, bolso e emblema, visível na câmera de acompanhamento.
+  if (!turtle) {
+    for (const side of [-1, 1]) {
+      k.box(body, '#562c22', side * 0.177, 0.51, -0.275, 0.052, 0.478, 0.076)
+      k.box(body, sun, side * 0.177, 0.608, -0.431, 0.067, 0.076, 0.051)
+    }
+    bulb(body, '#623524', 0, 0.473, -0.303, 0.322, 0.282, 0.168)
+    bulb(body, accent, 0, 0.456, -0.337, 0.303, 0.251, 0.158)
+    k.box(body, white, 0, 0.413, -0.48, 0.303, 0.159, 0.063)
+    k.box(body, '#208e68', 0, 0.417, -0.515, 0.186, 0.116, 0.022)
+    k.box(body, sun, 0, 0.419, -0.527, 0.085, 0.081, 0.021).rotation.z = 0.78
+    bulb(body, '#173f93', 0, 0.418, -0.541, 0.032)
+    k.disc(body, '#fdda6c', 0, 0.68, -0.372, 0.067, 0.516).rotation.z = Math.PI / 2
+  }
   // Os membros ficam separados para a passada. O restante do modelo acompanha a cabeça.
   k.batch(head, false)
   const torso = group(body)

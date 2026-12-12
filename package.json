@@ -1,6 +1,6 @@
 {
   "name": "banco-dos-imoveis",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "scripts": {
     "dev": "vite",
     "local": "wrangler pages dev dist --port 8788 --ip 127.0.0.1",
@@ -34,5 +34,6 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "wrangler": "^4.173.1"
-  }
+  },
+  "license": "MIT"
 }

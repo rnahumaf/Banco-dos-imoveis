@@ -1,10 +1,4 @@
 export const forks = [0, 6, 12, 18]
-export const routeNames = [
-  ['Baía dos Fortes', 'Rios da Amazônia'],
-  ['Costa do Sol', 'Serra do Ouro'],
-  ['Caminho das Artes', 'Estrada do Cerrado'],
-  ['Avenida Atlântica', 'Vale do Café'],
-]
 export type Way = 0 | 1
 export const journeys: Record<number, { to: number; vehicle: 'balloon' | 'plane' | 'boat'; story: string }> =
   {
@@ -21,26 +15,6 @@ export function exits(i: number): number[] {
   const outer = (i + 1) % 24
   return forks.includes(i) ? [outer, 24 + (i / 6) * 3] : [outer]
 }
-export type Route = { way: Way; name: string; path: number[]; end: number }
-// A primeira bifurcação do lançamento permite escolher. As seguintes mantêm a via principal.
-export function paths(from: number, steps: number): Route[] {
-  function trace(way: Way) {
-    let pos = from,
-      fork = -1
-    const path: number[] = []
-    for (let n = 0; n < steps; n++) {
-      const next = exits(pos)
-      if (next.length === 2 && fork < 0) {
-        fork = forks.indexOf(pos)
-        pos = next[way]
-      } else pos = next[0]
-      path.push(pos)
-    }
-    return { way, name: routeNames[fork]?.[way] ?? '', path, end: pos }
-  }
-  const first = trace(0)
-  return first.name ? [first, trace(1)] : [first]
-}
 export type Trip = {
   id: string
   dice: number[]
@@ -48,8 +22,8 @@ export type Trip = {
   n: number
   path?: number[]
   travel?: number
-  event?: { title: string; detail: string; amount?: number }
+  event?: { title: string; detail: string; amount?: number; disaster?: 'flood' | 'slide' | 'wind' }
 }
-export function options(last: Trip) {
-  return paths(last.from, last.dice[0] + last.dice[1])
-}
+
+export const directions = ['Esquerda', 'Direita'] as const
+export const remaining = (trip: Trip) => trip.dice[0] + trip.dice[1] - (trip.path?.length ?? 0)

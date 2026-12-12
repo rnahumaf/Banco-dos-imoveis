@@ -5,6 +5,7 @@ import {
   Signpost,
   Plane,
   BookOpen,
+  Building2,
   Check,
   ChevronRight,
   CirclePlus,
@@ -461,6 +462,7 @@ export function Settings({
       bid: Number(data.get('bid')),
       reserve: Number(data.get('reserve')),
       buy: data.has('buy'),
+      upgrade: data.has('upgrade'),
       way: data.get('way') === '1' ? 1 : 0,
     })
   }
@@ -484,17 +486,21 @@ export function Settings({
       <label>
         Caminho quando o prazo acabar
         <select name="way" defaultValue={settings.way ?? 0}>
-          <option value="0">Via principal</option>
-          <option value="1">Atalho pelo interior</option>
+          <option value="0">Esquerda · Via principal</option>
+          <option value="1">Direita · Atalho</option>
         </select>
       </label>
       <label className="check">
         <input type="checkbox" name="buy" defaultChecked={settings.buy} />
         Comprar se o prazo acabar e sobrar a reserva
       </label>
+      <label className="check">
+        <input type="checkbox" name="upgrade" defaultChecked={settings.upgrade} />
+        Reparar ou melhorar ao voltar ao imóvel se sobrar a reserva
+      </label>
       <p>
-        Se o prazo acabar, o jogo lança os dados por você. Se não comprar, os demais disputam o imóvel em
-        leilão.
+        Se o prazo acabar, o jogo segue a direção salva a cada bifurcação. O aluguel sai do saldo, mesmo se
+        consumir a reserva. Se faltar dinheiro, ocorre um desastre. Hipotecas exigem sua decisão.
       </p>
       <button className="green" disabled={busy}>
         <Settings2 />
@@ -518,7 +524,7 @@ export function Guide({ close }: { close: () => void }) {
     [
       Signpost,
       'Escolha o caminho',
-      'Na primeira bifurcação de cada jogada, compare os dois destinos e escolha uma rota. Se passar por outra bifurcação na mesma jogada, você segue pela via principal. Nas regras automáticas, escolha o caminho para quando o prazo acabar.',
+      'O personagem para em cada bifurcação enquanto houver passos. Escolha esquerda ou direita. Você descobre a casa de chegada durante o percurso. O prazo do turno vale para todas as paradas.',
     ],
     [
       Plane,
@@ -528,12 +534,27 @@ export function Guide({ close }: { close: () => void }) {
     [
       Map,
       'Explore o mapa',
-      'Arraste para navegar, use a roda do mouse ou dois dedos para aproximar e gire com as setas da câmera. Toque em uma casa para conhecê-la ou no nome de um jogador para encontrá-lo.',
+      'Na terceira pessoa, arraste para olhar em volta. Use a roda do mouse ou dois dedos para ajustar a distância. Em Raio-X, arraste para navegar e alterne entre preços, aluguéis e IPTU. A cor indica o dono. Toque na casa para ver detalhes.',
     ],
     [
       Coins,
       'Invista no seu patrimônio',
-      'Antes de lançar os dados, melhore um imóvel por metade do preço, até duas vezes por imóvel. Cada melhoria soma um aluguel básico. O par da mesma cor rende 50% a mais. Toque nas casas para consultar os valores.',
+      'Faça uma operação antes de lançar os dados e outra se cair no seu imóvel. Cada melhoria custa metade do preço e soma um aluguel básico. São duas por imóvel. O par ativo rende 50% a mais. A hipoteca libera metade do valor e suspende o aluguel até a quitação com 10% de juros.',
+    ],
+    [
+      Coins,
+      'Reserve dinheiro para o IPTU',
+      'A partir da terceira rodada, o jogo cobra 6% do preço com melhorias no início do seu turno a cada duas rodadas. O imposto também vale para imóveis hipotecados ou danificados.',
+    ],
+    [
+      Building2,
+      'Evite os desastres',
+      'Se não pagar, você assume uma dívida de 120% do aluguel, descontada dos bônus de volta e do patrimônio até a quitação. Um alagamento, deslizamento ou vendaval reduz o aluguel pela metade. Dois danos interditam o imóvel. Cada reparo custa 15% do preço original.',
+    ],
+    [
+      Map,
+      'Complete o passaporte',
+      'Termine uma jogada em cada uma das quatro ilhas para ganhar R$ 240 uma vez. A cada duas rodadas o festival muda de ilha. Na ilha em festa os aluguéis sobem 25%.',
     ],
     [
       Gavel,
@@ -548,7 +569,7 @@ export function Guide({ close }: { close: () => void }) {
     [
       Trophy,
       'Vença a partida',
-      'Ganha quem somar mais dinheiro e imóveis, incluindo melhorias. Em caso de empate, vale o maior saldo e depois a ordem de entrada. Dívidas vendem os imóveis mais baratos pela metade do valor. Quem não conseguir pagar sai da disputa. Se sobrar uma pessoa, ela vence.',
+      'Vence o maior patrimônio, com melhorias e descontos por danos, dívidas e hipotecas. Em caso de empate, vale o maior saldo e depois a ordem de entrada. Na falta de dinheiro para impostos ou eventos, o jogo vende os imóveis mais baratos pela metade do valor. O banco retoma os hipotecados sem pagar um novo crédito. Quem não conseguir pagar sai da disputa. Se sobrar uma pessoa, ela vence.',
     ],
   ] as const
   return (

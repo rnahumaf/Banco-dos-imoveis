@@ -71,6 +71,11 @@ try {
   await b.locator('.map-stage:not(.launch)').waitFor()
   assert.equal(await b.locator('canvas').count(), 1)
   assert.equal(await b.locator('[data-stop]').count(), 36)
+  assert.equal(await button(b, '3ª pessoa').getAttribute('aria-pressed'), 'true')
+  await click(b, 'Raio-X')
+  assert.equal(await b.locator('.price-tag').count(), 24)
+  await click(b, 'IPTU')
+  assert.equal(await button(b, 'Teatro Amazonas').locator('.price-tag').textContent(), '13')
   await click(b, 'Expandir mapa')
   await click(b, 'Visão geral')
   await b.waitForFunction(() => document.querySelectorAll('[data-stop]:not([hidden])').length === 36)
@@ -82,9 +87,11 @@ try {
   const info = await dialog(b, 'Teatro Amazonas').boundingBox()
   assert.ok(info.y >= stage.y + stage.height - 1, 'A ficha cobre o mapa no celular')
   await click(b, 'Fechar')
+  await click(b, '3ª pessoa')
   await b.getByRole('button', { name: /Regras automáticas/ }).click()
   await b.getByRole('spinbutton').fill('615')
   await b.getByLabel('Caminho quando o prazo acabar').selectOption('1')
+  await b.getByLabel(/Reparar ou melhorar/).check()
   await click(b, 'Salvar regras')
   await visible(b, 'Regras salvas para esta partida.')
   await b.reload()
@@ -92,6 +99,7 @@ try {
   await visible(a, 'Lance de até 80% · Reserva de R$ 300')
   await b.getByRole('button', { name: /Regras automáticas/ }).click()
   assert.equal(await b.getByLabel('Caminho quando o prazo acabar').inputValue(), '1')
+  assert.ok(await b.getByLabel(/Reparar ou melhorar/).isChecked())
   await click(b, 'Fechar')
   // A mudança de preferências atualiza a versão observada pelo primeiro navegador.
   await a.reload()
@@ -103,19 +111,41 @@ try {
   await a.locator('.route-picker button').first().waitFor()
   assert.equal(await a.locator('.route-picker').textContent(), routeText)
   await b.locator('.route-picker button:disabled').first().waitFor()
-  await a.locator('.route-picker button').first().click()
-  await Promise.race([
-    button(a, 'Comprar').waitFor(),
-    a.getByText('Vez de Marcelo', { exact: true }).waitFor(),
-  ])
-  if (await button(a, 'Comprar').isVisible()) await click(a, 'Comprar')
-  await visible(a, 'Vez de Marcelo')
+  async function finishTurn(p, waitFor, way, trade) {
+    for (let n = 0; n < 4; n++) {
+      await button(p, 'Esquerda').waitFor()
+      assert.deepEqual(await p.locator('.route-picker button').allTextContents(), ['Esquerda', 'Direita'])
+      assert.equal(await p.locator('.spot.path-0,.spot.path-1,.spot .pin').count(), 0)
+      const applied = p.waitForResponse((res) => res.url() === base + '/api/act')
+      if (way === 1) await click(p, 'Seguir à direita')
+      else await click(p, 'Esquerda')
+      const response = await applied
+      assert.ok(response.ok())
+      const state = await response.json()
+      if (state.stage === 'route') {
+        const steps = state.last.dice[0] + state.last.dice[1] - state.last.path.length
+        await p
+          .locator('.route-picker strong')
+          .filter({ hasText: '· ' + steps + ' passo' })
+          .waitFor()
+        continue
+      }
+      if (state.stage === 'roll') break
+      if (state.stage === 'rent') await p.locator('.turn .delinquency').waitFor()
+      if (state.stage === 'buy') await button(p, trade).waitFor()
+      if (state.stage === 'manage') await button(p, 'Manter como está').waitFor()
+      if (await button(p, trade).isVisible()) await click(p, trade)
+      else if (await p.locator('.turn .delinquency').isVisible()) await click(p, 'Não pagar')
+      else if (await button(p, 'Manter como está').isVisible()) await click(p, 'Manter como está')
+      break
+    }
+    await visible(p, waitFor)
+  }
+  await finishTurn(a, 'Vez de Marcelo', 0, 'Comprar')
   await visible(b, 'Sua vez')
   await click(b, 'Lançar dados')
-  await b.locator('.spot.path-1').click()
-  await b.getByRole('button', { name: /Seguir por/ }).click()
-  await Promise.race([button(b, 'Leiloar').waitFor(), b.getByText('Vez de Joana', { exact: true }).waitFor()])
-  if (await button(b, 'Leiloar').isVisible()) await click(b, 'Leiloar')
+  await b.locator('.route-picker button').first().waitFor()
+  await finishTurn(b, 'Vez de Joana', 1, 'Leiloar')
   await visible(b, 'Vez de Joana')
   await visible(a, 'Sua vez')
   await a.reload()
