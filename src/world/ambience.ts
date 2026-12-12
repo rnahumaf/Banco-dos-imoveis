@@ -1,7 +1,8 @@
 import * as T from 'three'
-import { group, deep, sun, white, rose, tau, center, type Kit, type Parent } from './model'
+import { group, deep, sun, white, rose, tau, center, pos, type Kit, type Parent } from './model'
 import type { Trip } from '../../shared/routes'
-import { stops, ground } from './layout'
+import { worldScale, islands } from './layout'
+import { links, type Lots } from './streets'
 
 // As montanhas e o céu ficam fora do caminho jogável.
 export function shoreline(k: Kit, scene: T.Scene) {
@@ -30,8 +31,8 @@ export function shoreline(k: Kit, scene: T.Scene) {
     clouds = group(scene)
   for (let i = 0; i < 38; i++) {
     const a = (i * tau) / 38,
-      r = 46 + Math.sin(12 * i) * 5,
-      h = 3.6 + Math.cos(i * 1.46) * 2
+      r = 77 + Math.sin(12 * i) * 6,
+      h = 6.8 + Math.cos(i * 1.46) * 4
     const x = r * Math.cos(a),
       z = r * Math.sin(a)
     rock(ridge, i % 3 ? '#3b93a2' : '#4faca0', x, -1, z, 7, h + 1.7, 6, 1)
@@ -77,9 +78,9 @@ export function shoreline(k: Kit, scene: T.Scene) {
     update(t: number, aerial: boolean, camera: T.Camera) {
       sky.position.copy(camera.position)
       clouds.rotation.y = t * 0.004
-      ridge.visible = clouds.visible = !aerial
-      fog.near = aerial ? 200 : 11
-      fog.far = aerial ? 279 : 69
+      sky.visible = ridge.visible = clouds.visible = !aerial
+      fog.near = aerial ? 430 : 17
+      fog.far = aerial ? 530 : 94
       birds.forEach((fn) => fn(t))
     },
     dispose() {
@@ -88,19 +89,9 @@ export function shoreline(k: Kit, scene: T.Scene) {
     },
   }
 }
-export function avenue(k: Kit, root: Parent) {
+export function avenue(k: Kit, root: Parent, lots: Lots) {
   const { box, line, rock, disc, bulb } = k
   const shades = ['#119f9c', rose, '#f09814', '#7155c9']
-  for (let i = 0; i < stops.length; i++) {
-    const [x, z, area] = stops[i]
-    const a = i * 1.57 + 0.37
-    const g = group(root, x + Math.cos(a) * 1.18, ground(i) + 0.025, z + Math.sin(a) * 1.18)
-    for (let n = 0; n < 4; n++) {
-      const s = n * 0.112
-      rock(g, '#42863d', s, 0.079, 0, 0.056, 0.136, 0.059).rotation.z = 1 - n * 0.51
-      rock(g, n % 2 ? white : shades[area], s, 0.177 + 0.037 * Math.sin(n * 2), 0, 0.062)
-    }
-  }
   for (const [x, y, z, a] of [
     [-2.96, 0, 10.27, 0.1],
     [-8.87, 0, 6.39, -0.21],
@@ -111,7 +102,9 @@ export function avenue(k: Kit, root: Parent) {
     [11.65, 3, 3.19, 0.4],
     [5.25, 3, 6.04, -0.45],
   ]) {
-    const g = group(root, x, [0.62, 1.05, 1.39, 0.79][y], z, 0.87, a)
+    const near = lots.nearest(pos(x * worldScale, islands[y].y, z * worldScale), 1.245, y, 5.65, 'feira')
+    if (!near) continue
+    const g = group(root, near.x, near.y, near.z, 1.22, a)
     box(g, '#b9592e', 0, 0.314, 0, 1.34, 0.58, 0.657)
     box(g, '#ffe697', 0, 0.64, 0, 1.422, 0.077, 0.693)
     for (const side of [-1, 1]) disc(g, '#724329', side * 0.57, 0.98, 0, 0.04, 1.14)
@@ -131,33 +124,49 @@ export function avenue(k: Kit, root: Parent) {
         )
     }
   }
-  for (const [i, heading] of [
-    [0, -2.055],
-    [6, 3.05],
-    [12, 0.92],
-    [18, -0.17],
-  ]) {
-    const a = center(i)
-    const b = group(root, a.x, a.y, a.z, 1, heading)
-    for (const s of [-1, 1]) {
-      disc(b, '#975325', s * 1.55, 1.37, 1.87, 0.041, 3.22)
-      bulb(b, sun, s * 1.55, 3, 1.87, 0.112)
+  // Os mastros ficam do lado de fora da calçada, com vão livre por cima da pista.
+  for (const road of links) {
+    if (road.bridge || road.i % 3 === 1) continue
+    const d = road.length * 0.55
+    const sites = [-1, 1].map((s) => road.point(d, s * 2.46))
+    if (!sites.every((p) => lots.free(p, 0.156))) continue
+    const p = road.point(d)
+    const portal = group(root, p.x, p.y, p.z, 1, road.heading)
+    for (const site of sites) {
+      lots.mark(site, 0.156, 'mastro')
+      disc(root, '#975325', site.x, site.y + 1.82, site.z, 0.058, 4.04)
+      bulb(root, sun, site.x, site.y + 3.88, site.z, 0.128)
     }
-    for (let n = 0; n < 13; n++) {
-      const x = (n - 6) * 0.228
-      const h = 2.586 + x * x * 0.134
+    for (let n = 0; n < 15; n++) {
+      const x = (n - 7) * 0.328
+      const h = 3.31 + x * x * 0.086
       line(
-        b,
+        portal,
         deep,
-        [x - 0.136, 2.586 + (x - 0.136) ** 2 * 0.134, 1.87],
-        [x + 0.134, 2.586 + (x + 0.134) ** 2 * 0.134, 1.87],
-        0.015,
+        [x - 0.164, 3.31 + (x - 0.164) ** 2 * 0.086, 0],
+        [x + 0.164, 3.31 + (x + 0.164) ** 2 * 0.086, 0],
+        0.016,
       )
-      const flag = disc(b, [rose, sun, '#168ac2', '#29ad69'][n % 4], x, h - 0.156, 1.87, 0.139, 0.302, 3.4, 3)
-      flag.scale.x = 0.04
-      flag.scale.z = 0.008
+      const flag = disc(portal, [rose, sun, '#168ac2', '#29ad69'][n % 4], x, h - 0.197, 0, 0.18, 0.39, 3.4, 3)
+      flag.scale.x = 0.056
+      flag.scale.z = 0.012
     }
   }
+  for (const road of links)
+    for (const s of [-1, 1])
+      for (let d = 2.5; d < road.length - 2; d += 0.65) {
+        if (road.bridge) continue
+        const p = road.point(d, s * 2.54, -0.134)
+        if (!lots.free(p, 0.255)) continue
+        lots.mark(p, 0.255, 'flores')
+        const area = road.i % 4
+        const g = group(root, p.x, p.y, p.z, 1, road.heading)
+        for (let n = 0; n < 4; n++) {
+          const s = (n - 1.5) * 0.1
+          rock(g, '#42863d', s, 0.079, 0, 0.056, 0.136, 0.059).rotation.z = 1 - n * 0.51
+          rock(g, n % 2 ? white : shades[area], s, 0.177 + 0.037 * Math.sin(n * 2), 0, 0.062)
+        }
+      }
 }
 
 export function hazards(k: Kit, root: Parent) {

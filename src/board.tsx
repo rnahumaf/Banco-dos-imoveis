@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
+  ChevronDown,
+  Check,
   ChevronLeft,
   ChevronRight,
   Crosshair,
@@ -11,8 +13,6 @@ import {
   Scan,
   Footprints,
   Layers,
-  ArrowUpLeft,
-  ArrowUpRight,
   CloudLightning,
   ChevronsRight,
   Plane,
@@ -21,9 +21,10 @@ import {
   PartyPopper,
   Dices,
 } from 'lucide-react'
-import { board, colors, money, rent, tax, type Room } from '../shared/game'
+import { board, colors, money, type Room } from '../shared/game'
 import { exits, journeys, directions, type Way } from '../shared/routes'
-import { stops } from './world/layout'
+import { filters, highlights, type Filter } from './xray'
+import { stops, worldScale } from './world/layout'
 import type { createMap, Cue } from './world/engine'
 import type { MapCommand } from './world/navigation'
 
@@ -42,7 +43,10 @@ export type BoardProps = {
   close: () => void
 }
 const engineModule = () => import('./world/engine')
-const xy = (i: number) => [((stops[i][0] + 17) * 100) / 34, ((stops[i][1] + 13) * 100) / 26]
+const xy = (i: number) => [
+  ((stops[i][0] / worldScale + 17) * 100) / 34,
+  ((stops[i][1] / worldScale + 13) * 100) / 26,
+]
 export function Board({
   g,
   id,
@@ -62,10 +66,44 @@ export function Board({
   const live = useRef(g)
   const [mode, setMode] = useState<'launch' | '3d' | 'flat'>('launch')
   const [xray, setXray] = useState(false)
-  const [metric, setMetric] = useState(0)
+  const [metric, setMetric] = useState<Filter>('Preço')
+  const [more, setMore] = useState(false)
+  const menu = useRef<HTMLDivElement>(null)
+  const values = useMemo(() => highlights(g, id, metric), [g, id, metric])
+  const matches = values.filter(Boolean)
+  const accent = matches[0]?.color ?? '#155550'
+  function selectMetric(filter: Filter) {
+    setMetric(filter)
+    setMore(false)
+    close()
+  }
+  const amount = ['Preço', 'Aluguel', 'IPTU', 'À venda', 'Hipotecas'].includes(metric)
+  const shade = (color: string) => 'color-mix(in srgb, ' + color + ' 82%, black)'
+  useLayoutEffect(() => {
+    const map = engine.current
+    if (!map) return
+    if (map.nav.aerial !== xray) map.nav.mode(xray)
+    map.highlight(xray ? values.map((v) => v?.color ?? null) : null, xray && metric === 'Jogadores')
+  }, [values, metric, xray, mode])
+  useEffect(() => {
+    if (!more) return
+    const dismiss = (e: PointerEvent) => {
+      if (!menu.current?.contains(e.target as Node)) setMore(false)
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMore(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('keydown', key)
+    }
+  }, [more])
   function view(aerial: boolean) {
     close()
     setXray(aerial)
+    setMore(false)
     engine.current?.nav.mode(aerial)
   }
   const [expanded, setExpanded] = useState(false)
@@ -173,12 +211,56 @@ export function Board({
           </div>
         </div>
         {xray && !flat && (
-          <div className="metrics">
-            {['Preço', 'Aluguel', 'IPTU'].map((name, i) => (
-              <button key={name} onClick={() => setMetric(i)} aria-pressed={metric === i}>
+          <div
+            ref={menu}
+            className={'metrics' + (filters.indexOf(metric) > 2 ? ' extra' : '')}
+            role="group"
+            aria-label="Realces do Raio-X"
+          >
+            {filters.slice(0, 3).map((name) => (
+              <button
+                key={name}
+                onClick={() => selectMetric(name)}
+                aria-pressed={metric === name}
+                style={metric === name ? { background: accent } : undefined}
+              >
                 {name}
               </button>
             ))}
+            <button
+              className="more-layers"
+              onClick={() => setMore(!more)}
+              aria-expanded={more}
+              aria-label="Mais realces"
+              aria-pressed={filters.indexOf(metric) > 2}
+              style={filters.indexOf(metric) > 2 ? { background: shade(accent) } : undefined}
+            >
+              {filters.indexOf(metric) > 2 ? metric : 'Mais'}
+              <ChevronDown />
+            </button>
+            {more && (
+              <div className="layer-list">
+                <strong>Realçar no mapa</strong>
+                {filters.map((name) => (
+                  <button key={name} aria-pressed={metric === name} onClick={() => selectMetric(name)}>
+                    {name}
+                    {metric === name && <Check />}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!more && (
+              <div className="keyline" aria-live="polite">
+                {amount && <span>Valores em R$</span>}
+                {matches.length > 0 && metric === 'Danos' && <span>! Dano · !! Interdição</span>}
+                <span>
+                  {matches.length
+                    ? matches.length + (matches.length === 1 ? ' casa' : ' casas')
+                    : 'Nenhuma casa'}{' '}
+                  · {metric}
+                </span>
+              </div>
+            )}
           </div>
         )}
         <div
@@ -208,15 +290,16 @@ export function Board({
             </svg>
           )}
           {board.map((tile, i) => {
-            const lot = g.lots[i],
-              owner = g.players.find((p) => p.id === lot?.owner)
-            const figure = [tile.price, rent(g, i), tax(g, i)][metric]
+            const focus = values[i]
             const people = g.players.filter((p) => !p.out && p.pos === i)
             return (
               <button
                 key={i}
                 data-stop={i}
                 aria-label={tile.name}
+                aria-description={
+                  xray && !flat && focus ? focus.detail + (amount ? ' · R$ ' + focus.caption : '') : undefined
+                }
                 className={'spot' + (i === actor.pos ? ' here' : '')}
                 style={
                   flat
@@ -230,18 +313,21 @@ export function Board({
                 onClick={() => select(i)}
               >
                 {flat && <b>{i + 1}</b>}
-                {xray && !flat && tile.price > 0 && (
+                {xray && !flat && focus && (
                   <b
-                    className={'price-tag' + (owner ? ' owned' : '')}
-                    style={{ borderColor: owner ? colors[owner.color] : undefined }}
+                    className="price-tag"
+                    style={{
+                      background: ['Donos', 'Meus imóveis', 'Jogadores'].includes(metric)
+                        ? shade(focus.color)
+                        : focus.color,
+                    }}
                   >
-                    {lot?.mortgage ? 'H ' : lot?.damage ? '! ' : ''}
-                    {figure}
+                    {focus.caption}
                   </b>
                 )}
                 <span>
                   {tile.short}
-                  {tile.price > 0 && <em>{money(tile.price)}</em>}
+                  {xray && focus ? <em>{focus.detail}</em> : tile.price > 0 && <em>{money(tile.price)}</em>}
                 </span>
               </button>
             )
@@ -253,10 +339,12 @@ export function Board({
               data-fork={i}
               disabled={!choose || !fork}
               className={'road-choice path-' + i}
+              onFocus={() => engine.current?.preview(i as Way)}
+              onBlur={() => engine.current?.preview(undefined)}
+              onPointerEnter={() => engine.current?.preview(i as Way)}
+              onPointerLeave={() => engine.current?.preview(undefined)}
               onClick={() => choose?.(i as Way)}
-            >
-              {i ? <ArrowUpRight /> : <ArrowUpLeft />}
-            </button>
+            />
           ))}
           <div className="marker" style={{ backgroundColor: colors[actor.color] }} data-marker>
             {actor.name}

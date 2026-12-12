@@ -700,6 +700,7 @@ button.back-choice:active {
   border-radius: 16px;
 }
 .metrics button {
+  transition: none;
   min-height: 33px;
   font-size: 13px;
 }
@@ -726,18 +727,6 @@ button.back-choice:active {
   box-shadow: 0 2px 4px #072b4657;
   white-space: nowrap;
 }
-.price-tag.owned {
-  background: #113f4f;
-  color: #fffbe8;
-  border-width: 3px;
-}
-.aerial .marker {
-  translate: 0 -27px;
-  font-size: 12px;
-}
-.aerial .map-stage .spot.here .price-tag {
-  z-index: 2;
-}
 .branching.chase .map-stage:not(.flat) .spot {
   pointer-events: none;
   outline: 0;
@@ -757,32 +746,19 @@ button.back-choice:active {
   display: none;
 }
 .branching.chase .map-stage:not(.flat, .launch, .moving) .road-choice:not([hidden]) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   position: absolute;
-  top: 0;
   left: 0;
-  color: white;
+  top: 0;
   z-index: 1;
-  background: var(--path);
-  border: 3px solid #fffff2;
-  padding: 5px;
-  width: 52px;
-  min-height: 52px;
-  border-radius: 50%;
-  box-shadow:
-    0 4px 0 #132b499c,
-    0 7px 17px #071b3a55;
-  transition: filter 0.1s;
-}
-.road-choice:hover {
-  filter: brightness(1.15);
-}
-.road-choice svg {
-  width: 30px;
-  height: 30px;
-  stroke-width: 3;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  transition: none;
+  opacity: 0;
 }
 .route-picker button {
   color: white;
@@ -974,18 +950,6 @@ button.back-choice:active {
     border-width: 1px;
     border-radius: 6px;
   }
-  .aerial .price-tag.owned {
-    border-width: 2px;
-  }
-  .aerial .map-stage button.spot {
-    width: 24px;
-    height: 23px;
-  }
-  .aerial .marker {
-    font-size: 10px;
-    padding: 3px 5px;
-    translate: 0 -21px;
-  }
   .map-caption > div:first-child {
     max-width: calc(100% - 98px);
   }
@@ -1017,14 +981,6 @@ button.back-choice:active {
   .panels .locate svg {
     width: 18px;
   }
-  .branching.chase .map-stage:not(.flat, .launch, .moving) .road-choice:not([hidden]) {
-    width: 42px;
-    min-height: 42px;
-  }
-  .road-choice svg {
-    width: 25px;
-    height: 25px;
-  }
   .operations button,
   .inspect .operations button {
     font-size: 14px;
@@ -1040,5 +996,134 @@ button.back-choice:active {
   }
   .economy span > b {
     font-size: 11px;
+  }
+}
+.aerial .spot em {
+  color: #eaf0ef;
+}
+.aerial .price-tag {
+  color: white;
+  border-color: #fff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 1px #0004;
+  box-shadow: 0 2px 5px #132f5080;
+}
+.aerial .metrics {
+  z-index: 4;
+}
+.metrics .more-layers {
+  gap: 2px;
+}
+.metrics .lucide {
+  height: 16px;
+  width: 16px;
+}
+.layer-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(100% + 7px);
+  width: min(306px, calc(100vw - 24px));
+  padding: 10px;
+  background: #fffef6;
+  border-radius: 17px;
+  box-shadow: 0 12px 32px #05283650;
+  gap: 3px;
+  max-height: calc(100dvh - 155px);
+  overflow: auto;
+}
+.layer-list strong {
+  grid-column: 1/-1;
+  padding: 4px 10px 7px;
+  font-size: 15px;
+}
+.metrics .layer-list button {
+  font-size: 14px;
+  min-height: 38px;
+  justify-content: space-between;
+  padding: 8px 10px;
+}
+.keyline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 8px);
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 850;
+  color: #fff;
+  background: #172f39ee;
+  padding: 4px 12px;
+  border-radius: 18px;
+  pointer-events: none;
+}
+.keyline span + span {
+  border-left: 1px solid #ffffff4c;
+  padding-left: 10px;
+}
+@media (max-width: 1210px) {
+  .aerial .map-caption > div:first-child {
+    display: none;
+  }
+  .aerial .map-caption {
+    justify-content: end;
+  }
+  .aerial .metrics {
+    left: 12px;
+    transform: none;
+  }
+  .aerial .layer-list,
+  .aerial .keyline {
+    left: 0;
+    transform: none;
+  }
+}
+@media (max-width: 610px) {
+  .aerial .metrics {
+    gap: 0;
+  }
+  .aerial .metrics button:not(.layer-list button) {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  .aerial .keyline {
+    font-size: 11px;
+    top: calc(100% + 5px);
+    gap: 6px;
+  }
+  .aerial .layer-list {
+    gap: 2px;
+  }
+  .aerial .layer-list button {
+    min-height: 36px;
+  }
+  .aerial .map-stage.detailed button.spot {
+    width: 37px;
+    height: 37px;
+  }
+}
+@media (max-width: 440px) {
+  .aerial .metrics.extra > button:not(.more-layers) {
+    display: none;
+  }
+  .aerial .metrics .more-layers {
+    min-width: 48px;
+  }
+}
+@media (max-width: 350px) {
+  .aerial .metrics button:not(.layer-list button) {
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+  .aerial .metrics .more-layers {
+    min-width: 42px;
+  }
+  .aerial .metrics:not(.extra) .more-layers svg {
+    display: none;
   }
 }

@@ -84,8 +84,9 @@ export function character(k: Kit, parent: Parent, color: number) {
     bulb(head, ink, x, 0.048, z, 0.052, 0.078, 0.042)
     bulb(head, '#ffffff', x - 0.015, 0.078, z + 0.033, 0.019, 0.026, 0.011)
     if (!bird) bulb(head, '#f68170', side * 0.31, -0.072, 0.334, 0.062, 0.034, 0.024)
-    const foot = group(body, side * 0.165, 0.27, 0),
+    const foot = group(outer, side * 0.165, 0.282, 0),
       arm = group(body, side * 0.324, 0.617, 0)
+    bulb(foot, bird ? sun : coat, 0, -0.028, -0.026, 0.118, 0.172, 0.139)
     bulb(foot, bird ? sun : color === 0 ? '#955029' : coat, 0, -0.155, 0.047, 0.152, 0.126, 0.198)
     bulb(arm, bird ? '#1950af' : coat, side * 0.061, -0.149, 0.024, 0.109, 0.22, 0.147).rotation.z =
       side * 0.36

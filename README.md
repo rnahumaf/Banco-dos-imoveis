@@ -1,4 +1,4 @@
-# Banco dos Imóveis V3
+# Banco dos Imóveis V4
 
 [Jogue no navegador](https://bancodosimoveis.pages.dev). [O treino em 3D](https://bancodosimoveis.pages.dev/treino) funciona sem conta e fica salvo no navegador. As partidas online exigem cadastro com e-mail e senha.
 
@@ -14,9 +14,11 @@ Cada link contém o código de acesso de uma sala privada. Compartilhe-o apenas 
 
 ## Explorar o arquipélago
 
-A câmera em **3ª pessoa** segue o personagem. Arraste para girar e inclinar, aproxime com a roda do mouse ou com dois dedos e use **Centralizar câmera** para retomar o acompanhamento. O botão **Raio-X** abre uma vista de cima com filtros de preço, aluguel e IPTU. A borda colorida indica o proprietário, H indica hipoteca e ! indica dano. Toque em uma casa para abrir a ficha. No teclado, use as setas com o foco no mapa, Q e E para girar, + e − para o zoom e 0 para centralizar.
+A câmera em **3ª pessoa** segue o personagem. Arraste para girar e inclinar, aproxime com a roda do mouse ou com dois dedos e use **Centralizar câmera** para retomar o acompanhamento. No teclado, use as setas com o foco no mapa, Q e E para girar, + e − para o zoom e 0 para centralizar.
 
-O mapa tem 36 casas e quatro bifurcações. O personagem anda até o próximo cruzamento. Se ainda restarem passos, escolha esquerda ou direita. O servidor registra só o trecho percorrido e pede outra escolha se houver novo cruzamento. É possível fechar e retomar o jogo entre essas decisões. O prazo continua o mesmo.
+No **Raio-X**, escolha **Preço**, **Aluguel** ou **IPTU** para comparar valores. Abra **Mais** para localizar imóveis à venda, seus imóveis, donos, danos, hipotecas, o festival da vez, viagens, eventos ou jogadores. Só as casas que correspondem ao realce ficam coloridas. Toque em uma casa para abrir a ficha.
+
+O mapa tem 36 casas e quatro bifurcações. O personagem anda pelo centro da pista e os demais aguardam nas laterais das praças. Se ainda restarem passos em uma bifurcação, toque na seta pintada no chão ou escolha **Esquerda** ou **Direita** no painel. O servidor registra só o trecho percorrido e pede outra escolha se houver novo cruzamento. É possível fechar e retomar o jogo entre essas decisões. O prazo continua o mesmo.
 
 Seis casas oferecem viagens de barco, balão ou avião. O transporte deixa você em outro imóvel sem pagar bônus de volta. Na Mina de Ouro, você pode encontrar uma pepita ou ter despesas. A Festa da Colheita dá uma melhoria ou R$ 180. O festival itinerante aumenta o aluguel da ilha em 25% por duas rodadas. Terminar uma jogada em cada uma das quatro ilhas completa o passaporte e rende R$ 240 uma vez.
 
@@ -43,7 +45,7 @@ npm run local
 
 Abra [a versão local](http://127.0.0.1:8788). Para recarregamento automático do frontend, mantenha o Pages aberto e execute `npm run dev -- --host 127.0.0.1` em outro terminal. A API funciona sem chave local de e-mail para partidas, contas e convites internos.
 
-- `npm test` verifica o motor de regras e os prazos com relógio simulado.
+- `npm test` verifica as regras, os prazos com relógio simulado, o espaço de circulação, as setas nas bifurcações e os filtros do Raio-X.
 - `npm run test:api` usa o Pages local para testar sete contas, a disputa entre ações simultâneas e o histórico.
 - `npm run test:ui` usa dois contextos isolados do Chrome contra o Pages local. Os testes de integração criam dados fictícios no D1 local.
 

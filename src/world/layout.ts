@@ -1,7 +1,7 @@
-import { board } from '../../shared/game'
+export const worldScale = 2.5
 
 // x e z no plano do mar, depois a ilha. As posições da primeira edição conservam o mesmo índice.
-export const stops = [
+const plan = [
   [0, 9.5, 0],
   [-3.5, 9.5, 0],
   [-6.6, 8.35, 0],
@@ -39,9 +39,10 @@ export const stops = [
   [5.55, 2.15, 3],
   [3.1, 4.65, 3],
 ]
+export const stops = plan.map(([x, z, area]) => [x * worldScale, z * worldScale, area])
 export const islands = [
   {
-    y: 0.62,
+    y: 0.82,
     grass: '#8bd34b',
     outline: [
       [1.25, 10.7],
@@ -76,7 +77,7 @@ export const islands = [
     ],
   },
   {
-    y: 1.39,
+    y: 1.18,
     grass: '#85c950',
     outline: [
       [-3.8, -10.75],
@@ -95,7 +96,7 @@ export const islands = [
     ],
   },
   {
-    y: 0.79,
+    y: 1,
     grass: '#94d855',
     outline: [
       [11, -2.95],
@@ -124,10 +125,9 @@ export const islands = [
       [0.2, 3.4],
     ],
   },
-]
+].map((island) => ({ ...island, outline: island.outline.map(([x, z]) => [x * worldScale, z * worldScale]) }))
 export const ground = (i: number) => islands[stops[i][2]].y
 
-export const radius = (i: number) => (i === 0 ? 1.54 : board[i].kind === 'property' ? 0.86 : 1.01)
 export const animals = ['Capivara', 'Arara-azul', 'Onça-pintada', 'Tartaruga', 'Mico', 'Boto-cor-de-rosa']
 export const themes: Record<number, string> = {
   0: 'Ganhe R$ 300 a cada volta pelo arquipélago.',

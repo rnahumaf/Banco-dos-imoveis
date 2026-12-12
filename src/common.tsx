@@ -524,7 +524,7 @@ export function Guide({ close }: { close: () => void }) {
     [
       Signpost,
       'Escolha o caminho',
-      'O personagem para em cada bifurcação enquanto houver passos. Escolha esquerda ou direita. Você descobre a casa de chegada durante o percurso. O prazo do turno vale para todas as paradas.',
+      'O personagem para em cada bifurcação enquanto houver passos. Toque na seta pintada na pista ou escolha a direção no painel. Você descobre a casa de chegada durante o percurso. O prazo do turno vale para todas as paradas.',
     ],
     [
       Plane,
@@ -534,7 +534,7 @@ export function Guide({ close }: { close: () => void }) {
     [
       Map,
       'Explore o mapa',
-      'Na terceira pessoa, arraste para olhar em volta. Use a roda do mouse ou dois dedos para ajustar a distância. Em Raio-X, arraste para navegar e alterne entre preços, aluguéis e IPTU. A cor indica o dono. Toque na casa para ver detalhes.',
+      'Na terceira pessoa, arraste para olhar em volta. Use a roda do mouse ou dois dedos para ajustar a distância. No Raio-X, escolha um realce. Só as casas correspondentes ficam coloridas. Abra Mais para encontrar jogadores, viagens, imóveis à venda e outros destaques. Toque na casa para ver detalhes.',
     ],
     [
       Coins,

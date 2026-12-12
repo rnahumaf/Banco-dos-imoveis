@@ -1,14 +1,16 @@
 import * as T from 'three'
+import { worldScale } from './layout'
 import { center, pos } from './model'
 export type MapCommand = 'in' | 'out' | 'left' | 'right' | 'fit' | 'player'
 export const clamp = T.MathUtils.clamp
 export class Navigation {
-  camera = new T.PerspectiveCamera(33, 1, 0.14, 300)
+  camera = new T.PerspectiveCamera(37, 1, 0.18, 625)
   private look = pos(0, 1, 0.1)
   private current = this.look.clone()
   private yaw = 0
   private bearing = 0
   private pitch = 0
+  private chasePitch = 0.39
   private angleOffset = 0
   private tilt = 0
   private width = 0
@@ -122,7 +124,8 @@ export class Navigation {
     const f = 2 * Math.tan((this.camera.fov * Math.PI) / 360)
     const tall = viewH > 1.19 * w
     this.home = tall ? Math.PI / 2 : 0
-    this.fitDistance = Math.min(150, Math.max(tall ? 37 : 28.2, ((tall ? 28.5 : 37) * viewH) / w) / f)
+    this.fitDistance =
+      worldScale * Math.min(156, Math.max(tall ? 37 : 28.2, ((tall ? 29 : 38) * viewH) / w) / f)
     if (this.aerial && this.follow) this.reset()
     this.canvasWidth = c.width
     this.canvasHeight = c.height
@@ -142,15 +145,15 @@ export class Navigation {
     const c = Math.cos(this.bearing),
       s = Math.sin(this.bearing)
     const z = dy / Math.max(0.42, Math.sin(this.pitch))
-    this.look.x = clamp(this.look.x - d * (c * dx + s * z), -16, 16)
-    this.look.z = clamp(this.look.z - d * (c * z - s * dx), -12, 12)
+    this.look.x = clamp(this.look.x - d * (c * dx + s * z), -16 * worldScale, 16 * worldScale)
+    this.look.z = clamp(this.look.z - d * (c * z - s * dx), -12 * worldScale, 12 * worldScale)
   }
   command(type: MapCommand, i?: number) {
     if (type === 'fit') this.reset()
     if (type === 'player' && i !== undefined) {
       this.follow = false
       this.look.copy(center(i)).y += 0.72
-      this.target = this.aerial ? 12.5 : 8.3
+      this.target = this.aerial ? 19 : 10.2
       this.zoom = 1
       this.tilt = 0
     }
@@ -172,10 +175,11 @@ export class Navigation {
       this.target = this.fitDistance
     }
   }
-  chase(loc: T.Vector3, heading: number, range = 8.6, rise = 1.07, lead = 0.82) {
+  chase(loc: T.Vector3, heading: number, range = 8.6, rise = 1.07, lead = 0.82, pitch = 0.39) {
     if (!this.follow || this.aerial) return
     this.look.copy(loc).add(pos(Math.sin(heading) * lead, rise, Math.cos(heading) * lead))
     this.yaw = heading + Math.PI
+    this.chasePitch = pitch
     this.target = range * Math.max(1, Math.min(1.75, (this.height - 120) / this.width))
   }
   project(v: T.Vector3) {
@@ -191,7 +195,7 @@ export class Navigation {
     return this.distance < 23
   }
   get nearScenery() {
-    return !this.aerial && this.follow ? Math.max(0, this.distance - 1.46) : 0
+    return !this.aerial && this.follow ? Math.max(0, this.distance - 1.87) : 0
   }
   get angle() {
     return this.bearing
@@ -205,7 +209,7 @@ export class Navigation {
       Math.atan2(Math.sin(delta), Math.cos(delta)) *
       (this.limited || !this.distance ? 1 : 1 - Math.exp(-dt * (this.touches.size ? 20 : 7)))
     this.distance += (this.target / this.zoom - this.distance) * amount
-    const angle = (this.aerial ? 1.408 : this.follow ? 0.216 : 0.42) + this.tilt
+    const angle = (this.aerial ? 1.408 : this.follow ? this.chasePitch : 0.5) + this.tilt
     this.pitch += (angle - this.pitch) * amount
     const planar = this.distance * Math.cos(this.pitch)
     this.camera.position

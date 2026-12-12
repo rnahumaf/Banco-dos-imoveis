@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { stops, ground } from './layout'
-export const center = (i: number) => pos(stops[i][0], ground(i) + 0.31, stops[i][1])
+export const center = (i: number) => pos(stops[i][0], ground(i) + 0.16, stops[i][1])
 export type Parent = T.Object3D
 export type Point = [number, number, number]
 export const tau = Math.PI * 2
@@ -40,12 +40,32 @@ export function kit() {
   }
   const mats = new Map<string, T.MeshLambertMaterial>()
   const instanced: T.InstancedMesh[] = []
-  const props: { batch: T.InstancedMesh; index: number; tile: number; matrix: T.Matrix4 }[] = []
-  function occupied(stops: Set<number>) {
-    const small = new T.Matrix4().makeScale(0, 0, 0)
-    for (const { batch, index, tile, matrix } of props) {
-      batch.setMatrixAt(index, stops.has(tile) ? small : matrix)
-      batch.instanceMatrix.needsUpdate = true
+  const palettes: { pack: T.InstancedMesh; source: Float32Array; tiles: Int16Array }[] = []
+  const muted = { value: 0 }
+  // Atualiza apenas as cores das instâncias ao mudar de realce. A malha permanece a mesma.
+  function highlight(colors: (string | null)[] | null) {
+    muted.value = colors ? 1 : 0
+    const accents = colors?.map((c) => (c ? new T.Color(c) : null))
+    const base = new T.Color()
+    const fade = (color: T.Color) => {
+      const l = 0.032 + 0.49 * (color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722)
+      return color.setRGB(l * 0.92, l, l * 1.025)
+    }
+    for (const { pack, source, tiles } of palettes) {
+      for (let i = 0; i < pack.count; i++) {
+        base.fromArray(source, i * 3)
+        if (accents) {
+          const accent = accents[tiles[i]]
+          if (accent) base.lerp(accent, 0.76).multiplyScalar(1.3)
+          else fade(base)
+        }
+        pack.setColorAt(i, base)
+      }
+      pack.instanceColor!.needsUpdate = true
+    }
+    for (const [original, mat] of mats) {
+      mat.color.set(original)
+      if (accents) fade(mat.color)
     }
   }
   function geometry(key: string, make: () => T.BufferGeometry) {
@@ -165,19 +185,21 @@ export function kit() {
     const start = instanced.length
     for (const [geo, items] of sets) {
       const pack = new T.InstancedMesh(geo, street ? streets : whiteMat, items.length)
+      const tiles = new Int16Array(items.length).fill(-1)
       items.forEach((m, i) => {
         const matrix = m.matrixWorld.clone().premultiply(inverse)
         pack.setMatrixAt(i, matrix)
         let obj: Parent | null = m
         while (obj && obj !== g) {
-          if (obj.userData.building !== undefined) {
-            props.push({ batch: pack, index: i, tile: obj.userData.building, matrix })
+          if (obj.userData.tile !== undefined) {
+            tiles[i] = obj.userData.tile
             break
           }
           obj = obj.parent
         }
         pack.setColorAt(i, m.material.color)
       })
+      palettes.push({ pack, tiles, source: Float32Array.from(pack.instanceColor!.array) })
       pack.castShadow = shadows
       pack.receiveShadow = shadows
       pack.computeBoundingSphere()
@@ -194,6 +216,20 @@ export function kit() {
     streets.dispose()
     whiteMat.dispose()
   }
-  return { clearDistance, occupied, geometry, part, box, bulb, rock, disc, ring, line, batch, dispose }
+  return {
+    clearDistance,
+    muted,
+    highlight,
+    geometry,
+    part,
+    box,
+    bulb,
+    rock,
+    disc,
+    ring,
+    line,
+    batch,
+    dispose,
+  }
 }
 export type Kit = ReturnType<typeof kit>
