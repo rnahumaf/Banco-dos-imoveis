@@ -7,6 +7,7 @@ import { character, balloon, boat, plane } from './characters'
 import { group, kit, pos, white, deep, sun, tau } from './model'
 import { worldScale } from './layout'
 import { addresses, nodes as at, link, facing, waiting } from './streets'
+import { padHeight } from './seals'
 import { floorArrow } from './paving'
 import { landscape, ocean } from './scenery'
 import { Navigation, clamp } from './navigation'
@@ -255,6 +256,7 @@ export function createMap(
     if (key === paletteKey) return
     paletteKey = key
     k.highlight(colors)
+    city.highlight(colors)
     actors.highlight(people ? null : colors)
     light.color.set(colors ? '#ffffff' : '#fff2d6')
     sky.color.set(colors ? '#ffffff' : '#fffcf5')
@@ -345,7 +347,7 @@ export function createMap(
       const slot = Math.max(0, peers.indexOf(p))
       const rest = lead ? at[p.pos] : waiting[p.pos][slot]
       const loc = rest.clone()
-      loc.y += lead ? 0.066 : 0.029
+      loc.y += padHeight
       let yaw = lead ? facing[p.pos] : Math.atan2(at[p.pos].x - loc.x, at[p.pos].z - loc.z)
       let stridePhase = 0,
         walking = false,
@@ -357,7 +359,7 @@ export function createMap(
         if (cue === 'dice' && a.walk) {
           loc.copy(at[a.trip.from])
           yaw = facing[a.trip.from]
-          loc.y += 0.066
+          loc.y += padHeight
         }
         if (cue === 'walk' && path.length) {
           walking = true
@@ -373,7 +375,7 @@ export function createMap(
           const along = t * road.length
           loc.copy(road.point(along))
           const near = Math.min(along, road.length - along)
-          loc.y += 0.065 * clamp((2.7 - near) / 1.35, 0, 1)
+          loc.y += padHeight * clamp((3.1 - near) / 0.24, 0, 1)
           const incoming = i ? link(i === 1 ? a.trip.from : path[i - 2], from).heading : facing[from]
           const outgoing = i + 1 < path.length ? link(path[i], path[i + 1]).heading : facing[path[i]]
           const turn = (a: number, b: number, t: number) =>

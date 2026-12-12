@@ -1,10 +1,11 @@
 import * as T from 'three'
-import { board, districts } from '../../shared/game'
+import { board } from '../../shared/game'
+import { places } from '../places'
 import { journeys } from '../../shared/routes'
 import { balloon, boat, plane } from './characters'
 import { islands, worldScale } from './layout'
 import { addresses, blocks, links, clearance, along } from './streets'
-import { pavement } from './paving'
+import { pavement, type SurfaceTexture } from './paving'
 import { pos, deep, group, rose, tau, white, type Kit, type Parent } from './model'
 import { property } from './properties'
 import { landmarks } from './town'
@@ -76,9 +77,9 @@ function buildings(k: Kit, parent: Parent) {
       base = group(parent, site.pos.x, site.pos.y, site.pos.z, 1, site.yaw)
     base.userData.tile = i
     const { disc, box } = k
-    disc(base, '#bb8751', 0, -0.94, 0, 1.46, 1.85)
+    disc(base, '#bb8751', 0, -0.94, 0, 1.423, 1.85)
     disc(base, '#fff1c6', 0, 0.001, 0, 1.46, 0.083)
-    disc(base, districts[tile.group] ?? (journeys[i] ? '#7451bc' : '#e78724'), 0, 0.056, 0, 1.33, 0.081)
+    disc(base, places[i].tint, 0, 0.056, 0, 1.33, 0.081)
     disc(base, '#ffedc9', 0, 0.104, 0, 1.196, 0.036)
     const g = group(base, 0, 0.11, 0, 1.43)
     if (tile.kind === 'property') {
@@ -100,7 +101,7 @@ function buildings(k: Kit, parent: Parent) {
         box(bank, white, 0, 0.875, 0, 1.5, 0.183, 0.797)
         disc(bank, deep, 0, 1.08, 0, 0.994, 0.886, 0.306, 4).rotation.y = Math.PI * 0.25
       } else {
-        for (let n = 0; n < 3; n++) coin(k, g, 0.102 + n * 0.152, 0.485)
+        for (let n = 0; n < 3; n++) coin(k, g, 0.098 + n * 0.173, 0.485)
         if (i === 34)
           for (let n = 0; n < 4; n++)
             k.bulb(g, '#d94021', Math.sin((n * tau) / 4) * 0.29, 0.592, Math.cos((n * tau) / 4) * 0.22, 0.159)
@@ -114,18 +115,21 @@ function buildings(k: Kit, parent: Parent) {
   }
 }
 function coin(k: Kit, g: Parent, h: number, r: number) {
-  k.disc(g, '#e08008', 0, h, 0, r, 0.154)
-  k.disc(g, '#ffce16', 0, h + 0.061, 0, r, 0.099)
-  k.ring(g, '#fff383', 0, h + 0.113, 0, r * 0.784, 0.047)
-  k.box(g, '#fff089', 0, h + 0.111, 0, 0.146, 0.034, 0.431)
+  // Borda, face e relevo ocupam raios e alturas diferentes, inclusive no verso.
+  k.disc(g, '#e89409', 0, h, 0, r, 0.118, 1, 40)
+  for (const side of [-1, 1]) {
+    k.disc(g, '#ffcb15', 0, h + side * 0.058, 0, r * 0.946, 0.026, 1, 40)
+    k.ring(g, '#fff18a', 0, h + side * 0.071, 0, r * 0.8, 0.035)
+    k.box(g, '#fff089', 0, h + side * 0.073, 0, 0.114, 0.022, 0.427)
+  }
 }
 
-export function landscape(k: Kit, scene: Parent, texture?: (bridge: boolean) => T.Texture) {
+export function landscape(k: Kit, scene: Parent, texture?: SurfaceTexture) {
   const terrain = group(scene),
     town = group(scene)
   coast(k, terrain)
   const lots = blocks()
-  const dispose = pavement(k, scene, terrain, lots, texture)
+  const { dispose, highlight } = pavement(k, scene, terrain, lots, texture)
   buildings(k, town)
   landmarks(k, town, lots)
   avenue(k, town, lots)
@@ -226,6 +230,7 @@ export function landscape(k: Kit, scene: Parent, texture?: (bridge: boolean) => 
   k.batch(car, false)
   return {
     dispose,
+    highlight,
     lots,
     town,
     animate(time: number) {

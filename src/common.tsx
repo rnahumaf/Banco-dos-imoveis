@@ -27,7 +27,18 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
-import { bids, duration, lengths, periods, type Options, type Rules } from '../shared/game'
+import {
+  bids,
+  duration,
+  lengths,
+  periods,
+  money,
+  shortcutFare,
+  strollReward,
+  festivalReward,
+  type Options,
+  type Rules,
+} from '../shared/game'
 import { cleanCode, codePattern, prettyCode, link } from '../shared/api'
 import { chime } from './client'
 
@@ -486,8 +497,8 @@ export function Settings({
       <label>
         Caminho quando o prazo acabar
         <select name="way" defaultValue={settings.way ?? 0}>
-          <option value="0">Esquerda · Via principal</option>
-          <option value="1">Direita · Atalho</option>
+          <option value="0">Esquerda · Via principal grátis</option>
+          <option value="1">Direita · Atalho por {money(shortcutFare)}</option>
         </select>
       </label>
       <label className="check">
@@ -499,8 +510,9 @@ export function Settings({
         Reparar ou melhorar ao voltar ao imóvel se sobrar a reserva
       </label>
       <p>
-        Se o prazo acabar, o jogo segue a direção salva a cada bifurcação. O aluguel sai do saldo, mesmo se
-        consumir a reserva. Se faltar dinheiro, ocorre um desastre. Hipotecas exigem sua decisão.
+        Se o prazo acabar antes do lançamento, o jogo usa dois dados. A direção salva vale a cada bifurcação.
+        O aluguel sai do saldo, mesmo se consumir a reserva. Se faltar dinheiro, ocorre um desastre. Hipotecas
+        exigem sua decisão.
       </p>
       <button className="green" disabled={busy}>
         <Settings2 />
@@ -519,12 +531,12 @@ export function Guide({ close }: { close: () => void }) {
     [
       Dices,
       'Lance os dados',
-      'Você começa com R$ 1.800 e ganha R$ 300 por volta. Compre o imóvel onde parar ou abra um leilão. Se houver dono, pague aluguel. Casas especiais dão bônus ou cobram taxas.',
+      `Comece com R$ 1.800. Use dois dados para avançar de 2 a 12 casas ou escolha Passeio para ganhar ${money(strollReward)} e andar de 1 a 6 casas. Se o imóvel estiver livre, compre ou abra um leilão. Se tiver dono, confira o aluguel.`,
     ],
     [
       Signpost,
       'Escolha o caminho',
-      'O personagem para em cada bifurcação enquanto houver passos. Toque na seta pintada na pista ou escolha a direção no painel. Você descobre a casa de chegada durante o percurso. O prazo do turno vale para todas as paradas.',
+      `A seta azul indica a via principal, com seis casas até a próxima bifurcação. A rosa leva pelo atalho, com quatro casas e tarifa de ${money(shortcutFare)} por uso. Cada volta rende R$ 300. O que faltar para pagar a tarifa sai dos próximos bônus de volta. O prazo vale para o turno inteiro.`,
     ],
     [
       Plane,
@@ -534,7 +546,7 @@ export function Guide({ close }: { close: () => void }) {
     [
       Map,
       'Explore o mapa',
-      'Na terceira pessoa, arraste para olhar em volta. Use a roda do mouse ou dois dedos para ajustar a distância. No Raio-X, escolha um realce. Só as casas correspondentes ficam coloridas. Abra Mais para encontrar jogadores, viagens, imóveis à venda e outros destaques. Toque na casa para ver detalhes.',
+      'Arraste para olhar em volta. Use a roda do mouse ou dois dedos para ajustar a distância. Em Legenda, confira as cores e as letras dos pares. No Raio-X, os números mostram onde cada pessoa está. Toque na lista de jogadores para localizar alguém ou em Mais para mudar o realce.',
     ],
     [
       Coins,
@@ -549,12 +561,12 @@ export function Guide({ close }: { close: () => void }) {
     [
       Building2,
       'Evite os desastres',
-      'Se não pagar, você assume uma dívida de 120% do aluguel, descontada dos bônus de volta e do patrimônio até a quitação. Um alagamento, deslizamento ou vendaval reduz o aluguel pela metade. Dois danos interditam o imóvel. Cada reparo custa 15% do preço original.',
+      'Se você não pagar, o seguro cobre o aluguel do dono. Você deve 120% do aluguel mais o custo de um reparo. A dívida reduz seu patrimônio e sai dos bônus de volta. O primeiro dano corta o aluguel pela metade. O segundo interdita o imóvel. O dono pode reparar cada dano por 15% do preço original.',
     ],
     [
       Map,
       'Complete o passaporte',
-      'Termine uma jogada em cada uma das quatro ilhas para ganhar R$ 240 uma vez. A cada duas rodadas o festival muda de ilha. Na ilha em festa os aluguéis sobem 25%.',
+      `Termine uma jogada em cada ilha e ganhe R$ 240 ao completar o passaporte. O festival muda de ilha a cada duas rodadas. Na ilha em festa os aluguéis sobem 25%. Ganhe ${money(festivalReward)} na primeira visita de cada edição. Vale a casa de chegada, inclusive após uma viagem.`,
     ],
     [
       Gavel,

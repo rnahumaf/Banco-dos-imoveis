@@ -72,7 +72,7 @@ export function landmarks(k: Kit, world: Parent, lots: Lots) {
       box(g, ['#ffad18', '#11afb3', '#fa6a8d', '#89c0f9', '#ffd069'][j % 5], 0, 0.716, 0, 0.934, 1.412, 1.071)
       box(g, white, 0, 0.742, 0.551, 0.939, 0.06, 0.101)
       box(g, white, 0, 0.363, 0.566, 0.324, 0.701, 0.068)
-      box(g, deep, 0, 0.333, 0.601, 0.246, 0.641, 0.064)
+      box(g, deep, 0, 0.344, 0.601, 0.246, 0.641, 0.064)
       for (const dir of [-1, 1]) {
         box(g, white, dir * 0.213, 1.041, 0.556, 0.298, 0.422, 0.034)
         box(g, deep, dir * 0.213, 1.041, 0.578, 0.203, 0.328, 0.044)
@@ -93,7 +93,7 @@ export function landmarks(k: Kit, world: Parent, lots: Lots) {
     disc(beach, [sun, '#ef4f44', '#14bdd2'][i], x, 1.213, z, 0.642, 0.431, 0.2, 8)
     ring(beach, white, x, 1.017, z, 0.615, 0.041)
     box(beach, white, x + 0.743, 0.138, z, 0.342, 0.116, 0.846)
-    box(beach, '#f06530', x + 0.743, 0.207, z, 0.123, 0.035, 0.846)
+    box(beach, '#f06530', x + 0.743, 0.207, z, 0.123, 0.035, 0.816)
   }
   // Torre do relógio e estufa no alto da serra.
   const tower = block(1, -7.384, -4.128, 1.1, 0.277, 0.69)

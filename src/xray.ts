@@ -1,5 +1,18 @@
-import { board, colors, festival, islandNames, regionOf, rent, tax, type Room } from '../shared/game'
+import {
+  board,
+  colors,
+  festival,
+  festivalReward,
+  money,
+  wonFestival,
+  islandNames,
+  regionOf,
+  rent,
+  tax,
+  type Room,
+} from '../shared/game'
 import { journeys } from '../shared/routes'
+import { places } from './places'
 
 export const filters = [
   'Preço',
@@ -19,6 +32,8 @@ export type Filter = (typeof filters)[number]
 export type Highlight = { color: string; caption: string; detail: string }
 
 export function highlights(room: Room, user: string, filter: Filter) {
+  const visitor = room.players.find((p) => p.id === user)
+  const prize = visitor && !visitor.out && room.status !== 'finished' && !wonFestival(visitor, room.round)
   return board.map<Highlight | null>((tile, i) => {
     const lot = room.lots[i],
       owner = room.players.find((p) => p.id === lot?.owner)
@@ -29,7 +44,7 @@ export function highlights(room: Room, user: string, filter: Filter) {
       return here.length
         ? tag(
             colors[here[0].color],
-            here.length > 1 ? String(here.length) : here[0].name.slice(0, 2).toUpperCase(),
+            here.map((p) => String(p.color + 1)).join(' · '),
             here.map((p) => p.name).join(', '),
           )
         : null
@@ -39,9 +54,21 @@ export function highlights(room: Room, user: string, filter: Filter) {
         ? tag('#7b3ec0', { plane: 'Voo', boat: 'Mar', balloon: 'Ar' }[journeys[i].vehicle], tile.name)
         : null
     if (filter === 'Eventos')
-      return !tile.price && i !== 0 && !journeys[i]
-        ? tag('#ae3e0b', tile.kind === 'tax' ? '−' : i === 28 ? '?' : '+', tile.name)
+      return !tile.price && i !== 0 && !journeys[i] ? tag('#ae3e0b', places[i].symbol, tile.name) : null
+    if (filter === 'Festival') {
+      const destination = journeys[i]?.to ?? i
+      if (regionOf(destination) !== festival(room.round)) return null
+      const label = 'Festival em ' + islandNames[festival(room.round)]
+      if (tile.price)
+        return tag(
+          '#ab3066',
+          '+25%',
+          label + ' · aluguel +25%' + (prize ? ' · visita +' + money(festivalReward) : ''),
+        )
+      return prize
+        ? tag('#ab3066', '+' + festivalReward, label + ' · visita +' + money(festivalReward))
         : null
+    }
     if (!tile.price) return null
     switch (filter) {
       case 'À venda':
@@ -49,7 +76,7 @@ export function highlights(room: Room, user: string, filter: Filter) {
       case 'Meus imóveis':
         return owner?.id === user ? tag(owned, 'N' + (lot.level + 1), 'Nível ' + (lot.level + 1)) : null
       case 'Donos':
-        return owner ? tag(owned, owner.name.slice(0, 2).toUpperCase(), owner.name) : null
+        return owner ? tag(owned, String(owner.color + 1), owner.name) : null
       case 'Danos':
         return lot?.damage
           ? tag(
@@ -60,10 +87,6 @@ export function highlights(room: Room, user: string, filter: Filter) {
           : null
       case 'Hipotecas':
         return lot?.mortgage ? tag('#8045ad', String(lot.mortgage), 'Quitação') : null
-      case 'Festival':
-        return regionOf(i) === festival(room.round)
-          ? tag('#b03970', '+25%', 'Festival em ' + islandNames[festival(room.round)])
-          : null
       case 'Preço':
         return tag('#00796a', String(tile.price), 'Preço')
       case 'Aluguel':

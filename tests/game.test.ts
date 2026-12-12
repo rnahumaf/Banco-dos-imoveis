@@ -9,6 +9,12 @@ import {
   create,
   expire,
   HOUR,
+  regionOf,
+  festivalReward,
+  festival,
+  shortcutFare,
+  strollReward,
+  repairCost,
   join,
   nextTaxRound,
   ranking,
@@ -94,7 +100,7 @@ test('prazo vencido resolve caminho e compra respeitando preferência do jogador
   act(g, '0', { type: 'roll' }, 36, () => 1)
   assert.equal(expire(g, 168 * HOUR), 1)
   assert.equal(g.players[0].pos, 6)
-  assert.equal(g.players[0].cash, 1950)
+  assert.equal(g.players[0].cash, 1800 + 150 + festivalReward - shortcutFare)
   assert.equal(g.last?.n, 1)
   assert.equal(g.turn, 1)
   assert.equal(g.deadline, 336 * HOUR)
@@ -114,7 +120,9 @@ test('viagens levam ao destino e permitem pagar o aluguel sem volta fictícia', 
     assert.equal(g.players[0].pos, to)
     assert.equal(g.last?.travel, from)
     act(g, '0', { type: 'pay' }, 3)
-    assert.equal(g.players[0].cash, 1800 - rent(g, to))
+    const charge = from >= 24 ? shortcutFare : 0
+    const reward = regionOf(to) === festival(g.round) ? festivalReward : 0
+    assert.equal(g.players[0].cash, 1800 - charge + reward - rent(g, to))
     assert.equal(g.turn, 1)
   }
 })
@@ -127,7 +135,7 @@ test('mina, colheita e volta pelas rotas internas', () => {
   g.lots[19] = { owner: '1', level: 0 }
   act(g, '0', { type: 'roll' }, 1, () => 0)
   act(g, '0', { type: 'route', way: 1 }, 2, () => 0)
-  assert.equal(g.players[0].cash, 1720)
+  assert.equal(g.players[0].cash, 1800 - shortcutFare + festivalReward - 80)
   act(g, '1', { type: 'roll' }, 3, () => 0)
   act(g, '1', { type: 'route', way: 1 }, 4)
   assert.equal(g.lots[19].level, 1)
@@ -264,7 +272,7 @@ test('inadimplência dispara os três eventos, reduz aluguel e gera dívida, at�
       const amount = rent(g, 2)
       act(g, id, { type: 'default' }, 3, () => kind)
       assert.equal(g.last!.event?.disaster, ['flood', 'slide', 'wind'][kind])
-      assert.equal(g.players[Number(id)].debt, arrears(amount))
+      assert.equal(g.players[Number(id)].debt, arrears(amount, 2))
       if (id === '0') assert.equal(rent(g, 2), 28)
     }
     assert.equal(rent(g, 2), 0)
@@ -275,7 +283,7 @@ test('inadimplência dispara os três eventos, reduz aluguel e gera dívida, at�
     g.players[0].pos = 22
     act(g, '0', { type: 'roll' }, 5, () => 0)
     assert.equal(g.players[0].debt, 0)
-    assert.equal(g.players[0].cash, 2100 - 66)
+    assert.equal(g.players[0].cash, 2100 - 66 - repairCost(2))
   }
 })
 test('prazo de aluguel, remoção do credor e reforma automática', () => {
@@ -358,4 +366,84 @@ test('passaporte dá um único bônus e o festival muda os aluguéis por ilha', 
   act(g, '0', { type: 'roll' }, 3, () => 0)
   act(g, '0', { type: 'route', way: 0 }, 4)
   assert.equal(g.players[0].cash, 2040)
+})
+
+test('Passeio usa um único dado e só paga na rolagem válida, mesmo com desconexão', () => {
+  const g = setup()
+  act(g, '0', { type: 'start' }, 0)
+  for (const dice of [-1, 0, 3, 1.5, '1', null]) {
+    assert.throws(() => act(g, '0', { type: 'roll', dice: dice as 1 }, 1))
+  }
+  assert.equal(g.players[0].cash, 1800)
+  act(g, '0', { type: 'roll', dice: 1 }, 1, () => 0)
+  assert.equal(g.players[0].cash, 1800 + strollReward)
+  assert.equal(g.stage, 'route')
+  assert.equal(remaining(g.last!), 1)
+  assert.deepEqual(g.last?.dice, [1])
+  assert.throws(() => act(g, '0', { type: 'roll', dice: 1 }, 1))
+  const saved: typeof g = JSON.parse(JSON.stringify(g))
+  expire(saved, saved.deadline!, () => 5)
+  assert.equal(saved.players[0].pos, 1)
+  assert.equal(saved.players[0].cash, 1800 + strollReward - board[1].price)
+  assert.equal(saved.turn, 1)
+  expire(saved, saved.deadline!, () => 2)
+  assert.equal(saved.last!.dice.length, 2)
+})
+
+test('Atalho desconta a tarifa uma vez por escolha e carrega o restante até a volta', () => {
+  const g = setup()
+  act(g, '0', { type: 'start' }, 0)
+  const p = g.players[0]
+  p.cash = 10
+  act(g, '0', { type: 'roll' }, 1, () => 5)
+  act(g, '0', { type: 'route', way: 1 }, 2)
+  assert.equal(p.pos, 6)
+  assert.equal(p.cash, 0)
+  assert.equal(p.debt, shortcutFare - 10)
+  assert.equal(worth(g, p), 10 - shortcutFare)
+  g.rules['0'].way = 1
+  expire(g, g.deadline!, () => 0)
+  assert.equal(p.pos, 18)
+  assert.equal(p.debt, shortcutFare * 3 - 10)
+  assert.equal(p.cash, 150)
+  g.turn = 0
+  p.pos = 22
+  act(g, '0', { type: 'roll' }, g.deadline! - 1, () => 0)
+  assert.equal(p.debt, 0)
+  assert.equal(p.cash, 150 + 300 - 3 * shortcutFare + 10)
+})
+
+test('O seguro paga uma vez ao dono e o visitante deve a multa e o reparo', () => {
+  const g = setup()
+  act(g, '0', { type: 'start' }, 0)
+  g.lots[2] = { owner: '1', level: 0 }
+  const price = rent(g, 2)
+  act(g, '0', { type: 'roll' }, 1, () => 0)
+  act(g, '0', { type: 'route', way: 0 }, 2)
+  act(g, '0', { type: 'default' }, 3, () => 1)
+  assert.equal(g.players[1].cash, 1800 + price)
+  assert.equal(g.players[0].debt, Math.round(price * 1.2) + repairCost(2))
+  assert.throws(() => act(g, '0', { type: 'default' }, 4))
+  assert.equal(g.players[1].cash, 1800 + price)
+})
+
+test('O festival paga na chegada uma vez por edição, inclusive após viagem', () => {
+  const g = setup()
+  act(g, '0', { type: 'start' }, 0)
+  const p = g.players[0]
+  function visit(round: number) {
+    g.turn = 0
+    g.round = round
+    g.stage = 'roll'
+    p.pos = 1
+    const before = p.cash
+    act(g, '0', { type: 'roll' }, 1, () => 0)
+    assert.equal(g.last?.travel, 3)
+    assert.equal(p.pos, 10)
+    return p.cash - before
+  }
+  assert.equal(visit(1), festivalReward)
+  assert.equal(visit(2), 0)
+  assert.equal(visit(3), 0)
+  assert.equal(visit(9), festivalReward)
 })

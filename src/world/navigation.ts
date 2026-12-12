@@ -4,7 +4,7 @@ import { center, pos } from './model'
 export type MapCommand = 'in' | 'out' | 'left' | 'right' | 'fit' | 'player'
 export const clamp = T.MathUtils.clamp
 export class Navigation {
-  camera = new T.PerspectiveCamera(37, 1, 0.18, 625)
+  camera = new T.PerspectiveCamera(37, 1, 0.48, 625)
   private look = pos(0, 1, 0.1)
   private current = this.look.clone()
   private yaw = 0
@@ -211,6 +211,12 @@ export class Navigation {
     this.distance += (this.target / this.zoom - this.distance) * amount
     const angle = (this.aerial ? 1.408 : this.follow ? this.chasePitch : 0.5) + this.tilt
     this.pitch += (angle - this.pitch) * amount
+    // Mantém precisão de profundidade no panorama sem recortar a câmera próxima.
+    const near = Math.max(0.48, Math.floor(this.distance * 0.06))
+    if (near !== this.camera.near) {
+      this.camera.near = near
+      this.camera.updateProjectionMatrix()
+    }
     const planar = this.distance * Math.cos(this.pitch)
     this.camera.position
       .set(

@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ChevronDown,
+  MapPin,
+  X,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -24,6 +26,7 @@ import {
 import { board, colors, money, type Room } from '../shared/game'
 import { exits, journeys, directions, type Way } from '../shared/routes'
 import { filters, highlights, type Filter } from './xray'
+import { places } from './places'
 import { stops, worldScale } from './world/layout'
 import type { createMap, Cue } from './world/engine'
 import type { MapCommand } from './world/navigation'
@@ -68,12 +71,17 @@ export function Board({
   const [xray, setXray] = useState(false)
   const [metric, setMetric] = useState<Filter>('Preço')
   const [more, setMore] = useState(false)
+  const [roster, setRoster] = useState(false)
+  const traveling = g.players.filter((p) => !p.out)
+  const who = (p: Room['players'][number]) =>
+    p.id === id ? (g.code === 'treino' ? 'Você' : p.name + ' (você)') : p.name
   const menu = useRef<HTMLDivElement>(null)
   const values = useMemo(() => highlights(g, id, metric), [g, id, metric])
   const matches = values.filter(Boolean)
   const accent = matches[0]?.color ?? '#155550'
   function selectMetric(filter: Filter) {
     setMetric(filter)
+    setRoster(false)
     setMore(false)
     close()
   }
@@ -86,12 +94,16 @@ export function Board({
     map.highlight(xray ? values.map((v) => v?.color ?? null) : null, xray && metric === 'Jogadores')
   }, [values, metric, xray, mode])
   useEffect(() => {
-    if (!more) return
+    if (!more && !roster) return
+    const hide = () => {
+      setMore(false)
+      setRoster(false)
+    }
     const dismiss = (e: PointerEvent) => {
-      if (!menu.current?.contains(e.target as Node)) setMore(false)
+      if (!menu.current?.contains(e.target as Node)) hide()
     }
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMore(false)
+      if (e.key === 'Escape') hide()
     }
     document.addEventListener('pointerdown', dismiss)
     document.addEventListener('keydown', key)
@@ -99,10 +111,11 @@ export function Board({
       document.removeEventListener('pointerdown', dismiss)
       document.removeEventListener('keydown', key)
     }
-  }, [more])
+  }, [more, roster])
   function view(aerial: boolean) {
     close()
     setXray(aerial)
+    setRoster(false)
     setMore(false)
     engine.current?.nav.mode(aerial)
   }
@@ -155,11 +168,11 @@ export function Board({
   useEffect(() => {
     if (!expanded) return
     const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setExpanded(false)
+      if (e.key === 'Escape' && !more && !roster) setExpanded(false)
     }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [expanded])
+  }, [expanded, more, roster])
   const actor = (cue && g.last ? g.players.find((p) => p.id === g.last?.id) : null) ?? g.players[g.turn]
   const fork = g.stage === 'route' && !cue
   const trip = g.last?.travel !== undefined ? journeys[g.last.travel] : undefined
@@ -191,13 +204,20 @@ export function Board({
         <div className="map-caption">
           <div>
             <small>
-              {g.code === 'treino' ? 'Treino local' : 'Sala privada'} · Rodada {g.round}/{g.rounds}
+              <span>{g.code === 'treino' ? 'Treino local' : 'Sala privada'} · </span>Rodada {g.round}/
+              {g.rounds}
             </small>
             <h2>{g.name}</h2>
           </div>
           <div className="map-tools">
-            <button className="icon" aria-label="Casas do mapa" title="Casas do mapa" onClick={list}>
+            <button
+              className={!xray ? 'map-key' : 'icon'}
+              aria-label="Casas do mapa"
+              title="Legenda e casas do mapa"
+              onClick={list}
+            >
               <Map />
+              {!xray && 'Legenda'}
             </button>
 
             <button
@@ -229,7 +249,10 @@ export function Board({
             ))}
             <button
               className="more-layers"
-              onClick={() => setMore(!more)}
+              onClick={() => {
+                setMore(!more)
+                setRoster(false)
+              }}
               aria-expanded={more}
               aria-label="Mais realces"
               aria-pressed={filters.indexOf(metric) > 2}
@@ -249,7 +272,38 @@ export function Board({
                 ))}
               </div>
             )}
-            {!more && (
+            {roster && (
+              <div className="layer-list where" aria-label="Localizar jogadores" role="group">
+                <header className="spread">
+                  <b>Posições no mapa</b>
+                  <button aria-label="Fechar posições" onClick={() => setRoster(false)}>
+                    <X />
+                  </button>
+                </header>
+                {traveling.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => {
+                      setRoster(false)
+                      close()
+                      engine.current?.nav.command('player', p.pos)
+                    }}
+                  >
+                    <b className="pin-id" style={{ background: shade(colors[p.color]) }}>
+                      {p.color + 1}
+                    </b>
+                    <span>
+                      <strong>{who(p)}</strong>
+                      <em>
+                        {board[p.pos].name} · Casa {p.pos + 1}
+                      </em>
+                    </span>
+                    <Crosshair />
+                  </button>
+                ))}
+              </div>
+            )}
+            {!more && !roster && (
               <div className="keyline" aria-live="polite">
                 {amount && <span>Valores em R$</span>}
                 {matches.length > 0 && metric === 'Danos' && <span>! Dano · !! Interdição</span>}
@@ -259,6 +313,14 @@ export function Board({
                     : 'Nenhuma casa'}{' '}
                   · {metric}
                 </span>
+                <button
+                  className="locate-list"
+                  aria-label="Posições dos jogadores"
+                  onClick={() => setRoster(true)}
+                >
+                  <MapPin />
+                  {traveling.length} {traveling.length === 1 ? 'jogador' : 'jogadores'}
+                </button>
               </div>
             )}
           </div>
@@ -291,16 +353,23 @@ export function Board({
           )}
           {board.map((tile, i) => {
             const focus = values[i]
-            const people = g.players.filter((p) => !p.out && p.pos === i)
+            const people = traveling.filter((p) => p.pos === i)
+            const names = people.map((p) => p.color + 1 + ' · ' + who(p)).join(', ')
+            const pin = people.length > 0 && xray && !flat
+            const desc = [
+              xray ? focus?.detail : places[i].info,
+              amount && xray && focus ? 'R$ ' + focus.caption : '',
+              names,
+            ]
+              .filter(Boolean)
+              .join(' · ')
             return (
               <button
                 key={i}
                 data-stop={i}
                 aria-label={tile.name}
-                aria-description={
-                  xray && !flat && focus ? focus.detail + (amount ? ' · R$ ' + focus.caption : '') : undefined
-                }
-                className={'spot' + (i === actor.pos ? ' here' : '')}
+                aria-description={desc || undefined}
+                className={'spot' + (i === actor.pos ? ' here' : '') + (pin ? ' occupied' : '')}
                 style={
                   flat
                     ? {
@@ -313,7 +382,29 @@ export function Board({
                 onClick={() => select(i)}
               >
                 {flat && <b>{i + 1}</b>}
-                {xray && !flat && focus && (
+                {pin && (
+                  <div
+                    className={
+                      'map-people' +
+                      (metric === 'Jogadores' ? ' spotlight' : focus ? ' raised' : '') +
+                      (people.length > 3 ? ' many' : '')
+                    }
+                    aria-hidden="true"
+                  >
+                    {people.map((p) => (
+                      <b
+                        key={p.id}
+                        title={who(p)}
+                        data-person={p.color + 1}
+                        className={'pin-id' + (p.id === id ? ' self' : '')}
+                        style={metric === 'Jogadores' ? { background: shade(colors[p.color]) } : undefined}
+                      >
+                        {p.color + 1}
+                      </b>
+                    ))}
+                  </div>
+                )}
+                {xray && !flat && metric !== 'Jogadores' && focus && (
                   <b
                     className="price-tag"
                     style={{
@@ -327,7 +418,14 @@ export function Board({
                 )}
                 <span>
                   {tile.short}
-                  {xray && focus ? <em>{focus.detail}</em> : tile.price > 0 && <em>{money(tile.price)}</em>}
+                  {!xray && (
+                    <em>
+                      {places[i].symbol} · {places[i].name}
+                      {tile.price ? ' · ' + money(tile.price) : ''}
+                    </em>
+                  )}
+                  {xray && focus && metric !== 'Jogadores' && <em>{focus.detail}</em>}
+                  {names && <em>{names}</em>}
                 </span>
               </button>
             )
@@ -417,10 +515,10 @@ export function Board({
         {cue === 'dice' && (
           <div className="rolling">
             <Dices />
-            {actor.name} · Rolando os dados
+            {actor.name} · {g.last?.dice.length === 1 ? 'Rolando o dado' : 'Rolando os dados'}
           </div>
         )}
-        {expanded && !inspect && !cue && g.players[g.turn].id === id && g.status === 'playing' && (
+        {expanded && !xray && !inspect && !cue && g.players[g.turn].id === id && g.status === 'playing' && (
           <button className="back-choice gold" onClick={expand}>
             {fork ? 'Escolher direção' : g.stage === 'buy' ? 'Comprar ou leiloar' : 'Voltar ao turno'}
           </button>

@@ -1,11 +1,14 @@
 import * as T from 'three'
-import { board, districts } from '../../shared/game'
-import { forks, journeys } from '../../shared/routes'
+import { plazas, sealTexture } from './seals'
+import { forks } from '../../shared/routes'
 import { group, white, sun, type Kit, type Parent } from './model'
 import { halfWidth, plaza, links, nodes, clearance, arrowDistance, type Street, type Lots } from './streets'
 
 // Uma estampa contínua para cada material, com juntas, ladrilhos e o calçadão em ondas.
-function pavingTexture(bridge: boolean) {
+export type SurfaceTexture = (type: 'bridge' | 'street' | 'seals') => T.Texture
+function pavingTexture(type: Parameters<SurfaceTexture>[0]) {
+  if (type === 'seals') return sealTexture()
+  const bridge = type === 'bridge'
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 512
   const ctx = canvas.getContext('2d')!
@@ -83,10 +86,10 @@ export function pavement(
   scene: Parent,
   trim: Parent,
   lots: Lots,
-  texture: (bridge: boolean) => T.Texture = pavingTexture,
+  texture: SurfaceTexture = pavingTexture,
 ) {
   const surfaces = [false, true].map((bridge) => {
-    const map = texture(bridge)
+    const map = texture(bridge ? 'bridge' : 'street')
     const mat = new T.MeshLambertMaterial({ map, side: T.DoubleSide })
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.muted = k.muted
@@ -197,33 +200,15 @@ export function pavement(
       map.dispose()
     }
   })
-  // As praças e os símbolos são rasos e contínuos com o pavimento.
-  for (const [i, loc] of nodes.entries()) {
-    const pad = group(trim, loc.x, loc.y, loc.z)
-    const color =
-      districts[board[i].group] ??
-      (i === 0 ? '#078777' : journeys[i] ? '#7556c2' : i === 12 ? '#dc5e3d' : '#d98222')
-    k.disc(pad, '#b47f54', 0, -0.122, 0, plaza, 0.255, 1, 64)
-    k.disc(pad, '#f2d8ae', 0, 0.008, 0, plaza - 0.021, 0.012, 1, 64)
-    k.disc(pad, '#ffedc8', 0, 0.015, 0, plaza - 0.19, 0.011, 1, 64)
-    k.disc(pad, '#e9c188', 0, 0.022, 0, plaza - 0.26, 0.01, 1, 64)
-    const inset = group(pad)
-    inset.userData.tile = i
-    k.disc(inset, color, 0, 0.029, 0, 1.88, 0.011, 1, 52)
-    k.disc(inset, '#fff1ca', 0, 0.036, 0, 1.64, 0.01, 1, 52)
-    k.disc(inset, color, 0, 0.043, 0, 1.56, 0.009, 1, 52)
-    k.disc(inset, '#ffe8b2', 0, 0.05, 0, 1.446, 0.008, 1, 52)
-    for (let j = 0; j < 16; j++) {
-      const angle = (j * Math.PI) / 8
-      const motif = group(inset, 0, 0, 0, 1, angle)
-      k.box(motif, j % 2 ? white : color, 0, 0.029, 2.49, 0.14, 0.009, 0.14).rotation.y = Math.PI / 4
-      if (j % 2 === 0) {
-        k.disc(motif, color, 0, 0.056, 0.94, 0.137, 0.008, 1, 4).scale.z = j % 4 ? 0.21 : 0.39
-      }
-    }
-    k.disc(inset, color, 0, 0.059, 0, 0.67, 0.009, 1, 36)
+  for (const loc of nodes) k.disc(trim, '#b47f54', loc.x, loc.y - 0.121, loc.z, plaza, 0.259, 1, 64)
+  const pads = plazas(k, scene, texture('seals'))
+  return {
+    highlight: pads.highlight,
+    dispose() {
+      pads.dispose()
+      surfaces.forEach((dispose) => dispose())
+    },
   }
-  return () => surfaces.forEach((dispose) => dispose())
 }
 
 // Pintura no plano da pista. O ponto de interação acompanha o centro do desenho.

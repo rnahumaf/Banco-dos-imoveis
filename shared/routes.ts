@@ -22,8 +22,9 @@ export type Trip = {
   n: number
   path?: number[]
   travel?: number
+  prize?: number
   event?: { title: string; detail: string; amount?: number; disaster?: 'flood' | 'slide' | 'wind' }
 }
 
 export const directions = ['Esquerda', 'Direita'] as const
-export const remaining = (trip: Trip) => trip.dice[0] + trip.dice[1] - (trip.path?.length ?? 0)
+export const remaining = (trip: Trip) => trip.dice.reduce((sum, n) => sum + n, 0) - (trip.path?.length ?? 0)

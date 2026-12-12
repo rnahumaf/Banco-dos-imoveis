@@ -1,0 +1,11 @@
+{
+  "name": "Banco dos Imóveis",
+  "short_name": "Banco dos Imóveis",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#baf1fa",
+  "theme_color": "#baf1fa",
+  "icons": [{"src":"/marca.svg","sizes":"any","type":"image/svg+xml"}]
+}

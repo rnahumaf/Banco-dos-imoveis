@@ -82,7 +82,13 @@ try {
   assert.equal(await b.locator('.price-tag').count(), 0)
   await click(b, 'Mais realces')
   await click(realces, 'Jogadores')
-  assert.deepEqual(await b.locator('.price-tag').allTextContents(), ['2'])
+  assert.deepEqual(await b.locator('[data-stop="0"] [data-person]').allTextContents(), ['1', '2'])
+  await click(b, 'Posições dos jogadores')
+  const positions = b.getByRole('group', { name: 'Localizar jogadores' })
+  await positions.getByText('Marcelo (você)').waitFor()
+  await positions.getByRole('button', { name: /Joana/ }).tap()
+  await b.locator('.map-stage.detailed').waitFor()
+  await click(b, 'Visão geral')
   await click(b, 'Mais realces')
   await click(realces, 'À venda')
   assert.equal(await b.locator('.price-tag').count(), 24)
@@ -139,8 +145,9 @@ try {
       const response = await applied
       assert.ok(response.ok())
       const state = await response.json()
+      assert.equal(state.last.dice.length, p === b ? 1 : 2)
       if (state.stage === 'route') {
-        const steps = state.last.dice[0] + state.last.dice[1] - state.last.path.length
+        const steps = state.last.dice.reduce((sum, n) => sum + n, 0) - state.last.path.length
         await p
           .locator('.route-picker strong')
           .filter({ hasText: '· ' + steps + ' passo' })
@@ -160,7 +167,7 @@ try {
   }
   await finishTurn(a, 'Vez de Marcelo', 0, 'Comprar')
   await visible(b, 'Sua vez')
-  await click(b, 'Lançar dados')
+  await button(b, 'Passeio').tap()
   await b.locator('.route-picker button').first().waitFor()
   await finishTurn(b, 'Vez de Joana', 1, 'Leiloar')
   await visible(b, 'Vez de Joana')

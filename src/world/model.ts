@@ -27,15 +27,18 @@ export function kit() {
   const clearDistance = { value: 0 }
   streets.onBeforeCompile = (shader) => {
     shader.uniforms.clearDistance = clearDistance
-    shader.fragmentShader =
-      'uniform float clearDistance;\n' +
-      shader.fragmentShader.replace(
-        '#include <clipping_planes_fragment>',
-        `#include <clipping_planes_fragment>
-      if(clearDistance>0.0 && vViewPosition.z<clearDistance) {
-        float d=length(vViewPosition.xy/vec2(.95,1.55));
-        if (vViewPosition.z<clearDistance-1.6 || d<1.06) discard;
-      }`,
+    // Testa o volume do objeto inteiro. Cortar por fragmento deixava fatias da fachada no giro.
+    shader.vertexShader =
+      'uniform float clearDistance;\nattribute vec4 obstacle;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        if(clearDistance>0.0){
+          vec3 ctr=(modelViewMatrix*vec4(obstacle.xyz,1.)).xyz;
+          float r=obstacle.w;
+          if(-ctr.z<clearDistance && ctr.z<r && length(ctr.xy/vec2(1.,1.35))<r+.56)
+            gl_Position=vec4(2.,2.,2.,1.);
+        }`,
       )
   }
   const mats = new Map<string, T.MeshLambertMaterial>()
@@ -182,8 +185,17 @@ export function kit() {
       if (!sets.has(m.geometry)) sets.set(m.geometry, [])
       sets.get(m.geometry)!.push(m as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>)
     })
+    const obstacles = new Map<Parent, T.Vector4>()
+    if (street)
+      for (const block of g.children) {
+        const bounds = new T.Box3().setFromObject(block).applyMatrix4(inverse)
+        const c = bounds.getCenter(new T.Vector3()),
+          size = bounds.getSize(new T.Vector3())
+        obstacles.set(block, new T.Vector4(c.x, c.y, c.z, Math.max(size.x, size.y, size.z) * 0.54))
+      }
     const start = instanced.length
     for (const [geo, items] of sets) {
+      const volumes = street ? new Float32Array(items.length * 4) : null
       const pack = new T.InstancedMesh(geo, street ? streets : whiteMat, items.length)
       const tiles = new Int16Array(items.length).fill(-1)
       items.forEach((m, i) => {
@@ -191,14 +203,13 @@ export function kit() {
         pack.setMatrixAt(i, matrix)
         let obj: Parent | null = m
         while (obj && obj !== g) {
-          if (obj.userData.tile !== undefined) {
-            tiles[i] = obj.userData.tile
-            break
-          }
+          if (obj.userData.tile !== undefined) tiles[i] = obj.userData.tile
+          if (volumes && obj.parent === g) obstacles.get(obj)!.toArray(volumes, 4 * i)
           obj = obj.parent
         }
         pack.setColorAt(i, m.material.color)
       })
+      if (volumes) geo.setAttribute('obstacle', new T.InstancedBufferAttribute(volumes, 4))
       palettes.push({ pack, tiles, source: Float32Array.from(pack.instanceColor!.array) })
       pack.castShadow = shadows
       pack.receiveShadow = shadows

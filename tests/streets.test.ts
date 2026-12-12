@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three'
 import { create, join, view, board, colors } from '../shared/game'
+import { places, seals } from '../src/places'
 import { exits, forks } from '../shared/routes'
 import {
   addresses,
@@ -157,15 +158,18 @@ test('O Raio-X realça somente as casas correspondentes à escolha e usa os valo
   const result = (filter: Filter) => values(filter).flatMap((v, i) => (v ? [i] : []))
   assert.deepEqual(
     filters.map((f) => result(f).length),
-    [24, 24, 24, 22, 1, 2, 1, 1, 6, 6, 5, 1],
+    [24, 24, 24, 22, 1, 2, 1, 1, 9, 6, 5, 1],
   )
+  assert.deepEqual(result('Festival'), [3, 6, 7, 8, 10, 11, 27, 28, 29])
+  room.players[0].festivalVisit = 1
+  assert.deepEqual(result('Festival'), [7, 8, 10, 11, 27, 29])
   assert.deepEqual(result('Meus imóveis'), [2])
   assert.deepEqual(result('Danos'), [2])
   assert.deepEqual(result('Hipotecas'), [4])
   assert.equal(values('Hipotecas')[4]?.caption, '121')
   assert.equal(values('Donos')[4]?.color, colors[1])
   assert.equal(values('Aluguel')[4]?.caption, '0')
-  assert.equal(values('Jogadores')[0]?.caption, '2')
+  assert.equal(values('Jogadores')[0]?.caption, '1 · 2')
   assert.equal(values('IPTU')[2]?.caption, '20')
   room.lots = {}
   assert.deepEqual(result('Danos'), [])
@@ -196,4 +200,19 @@ test('O fundo perde a cor no Raio-X e recupera a paleta inicial ao voltar à ter
   mesh.getColorAt(0, focus)
   assert.ok(focus.equals(base))
   k.dispose()
+})
+
+test('Cada marca de imóvel remete somente ao par correto e cada casa especial tem legenda', () => {
+  assert.equal(places.length, board.length)
+  assert.equal(seals.length, 17)
+  for (const [i, v] of places.entries()) {
+    assert.ok(v.info && v.name && v.tint)
+    const group = places.filter((p) => p.symbol === v.symbol)
+    if (board[i].price) {
+      assert.equal(group.length, 2)
+      assert.equal(places[v.pair!].pair, i)
+      assert.equal(places[v.pair!].tint, v.tint)
+      assert.equal(places[v.pair!].symbol, v.symbol)
+    } else assert.equal(v.pair, undefined)
+  }
 })

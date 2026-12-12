@@ -9,6 +9,7 @@ import { Auth, Create, Guide, Header, Hero, Join, Modal, Settings, type AuthMode
 import { InvitePanel, Lobby, Profile, RoomList } from './social'
 import type { Cue } from './world/engine'
 import { Match } from './match'
+import { keepViewport, topOfApp } from './viewport'
 import './styles.css'
 
 const titles: Record<Panel, string> = {
@@ -33,10 +34,11 @@ const proof = location.hash.match(/^#(reset|verify)=([0-9a-f]{64})$/)
 if (proof) history.replaceState(null, '', '/')
 const route = (path: string) => {
   history.replaceState(null, '', path)
-  window.scrollTo(0, 0)
+  topOfApp()
 }
 
 function App() {
+  useEffect(keepViewport, [])
   const [home, setHome] = useState<Home | null>(null)
   const [room, setRoom] = useState<Room | null>(null)
   const [ready, setReady] = useState(false)

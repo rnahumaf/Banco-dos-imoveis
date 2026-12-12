@@ -38,6 +38,9 @@ import { journeys, type Way } from '../shared/routes'
 import './map.css'
 import { Modal, type Show } from './common'
 import { training } from './client'
+import { Key, Seal } from './seal'
+import { places } from './places'
+import { topOfApp } from './viewport'
 
 function Clock({ end }: { end: number }) {
   const [now, setNow] = useState(Date.now())
@@ -100,7 +103,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
   const winner = list[0]
   const pick = (i: number) => {
     setTile(i)
-    window.scrollTo({ top: 0, behavior: 'instant' })
+    topOfApp()
     setAtlas(false)
     controls.current?.command('player', i)
     show(null)
@@ -133,21 +136,37 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                   <small>
                     {info.city} · Casa {tile + 1}
                   </small>
-                  <h3>{info.name}</h3>
+                  <h3 className="offer-title">
+                    <Seal index={tile} />
+                    {info.name}
+                  </h3>
                 </div>
                 <button className="icon quiet" onClick={modalClose} aria-label="Fechar">
                   <X />
                 </button>
               </header>
+              <p>
+                <b>{places[tile].name}</b> ·{' '}
+                {info.kind === 'property' ? places[tile].info : (journeys[tile]?.story ?? themes[tile])}
+              </p>
+              {g.players.some((p) => !p.out && p.pos === tile) && (
+                <p className="visitors">
+                  {g.players
+                    .filter((p) => !p.out && p.pos === tile)
+                    .map((p) => (
+                      <span key={p.id}>
+                        <b className="pin-id">{p.color + 1}</b>
+                        {p.name}
+                      </span>
+                    ))}
+                </p>
+              )}
               {info.kind === 'property' ? (
                 <>
                   <p>
                     Preço <b>{money(info.price)}</b> · Aluguel <b>{money(rent(g, tile))}</b>
                   </p>
-                  <p>
-                    IPTU {money(tax(g, tile))} · Par com{' '}
-                    {board.find((t, i) => i !== tile && t.group === info.group)?.name}
-                  </p>
+                  <p>IPTU {money(tax(g, tile))} a cada 2 rodadas</p>
                   <p>
                     {owner && owner.name + ' · '}
                     {stateOf(g.lots[tile])}
@@ -168,9 +187,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                       <p>Administre o imóvel antes de lançar os dados ou ao visitá-lo.</p>
                     ))}
                 </>
-              ) : (
-                <p>{journeys[tile]?.story ?? themes[tile]}</p>
-              )}
+              ) : null}
             </section>
           )
         }
@@ -184,12 +201,18 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                 <small>{g.players.find((p) => p.id === g.last?.id)?.name}</small>
                 <h2>
                   {cue === 'dice'
-                    ? 'Rolando os dados…'
+                    ? g.last?.dice.length === 1
+                      ? 'Rolando o dado…'
+                      : 'Rolando os dados…'
                     : cue === 'walk'
                       ? 'A caminho…'
                       : g.last?.event?.title}
                 </h2>
-                {cue !== 'dice' && g.last && <p>{g.last.dice.join(' + ')} nos dados</p>}
+                {cue !== 'dice' && g.last && (
+                  <p>
+                    {g.last.dice.join(' + ')} {g.last.dice.length === 1 ? 'no dado' : 'nos dados'}
+                  </p>
+                )}
               </div>
             </div>
           ) : finished ? (
@@ -217,7 +240,14 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
         </div>
         <div className="news" aria-live="polite">
           <MapPin />
-          <span>{cue ? 'Acompanhe a jogada no mapa.' : g.log[0]}</span>
+          <span>
+            {cue ? 'Acompanhe a jogada no mapa.' : g.log[0]}
+            {!cue && g.last?.prize && !g.log[0].includes('visitou o festival') && (
+              <b className="earned">
+                Festival · {g.players.find((p) => p.id === g.last?.id)?.name} +{money(g.last.prize)}
+              </b>
+            )}
+          </span>
         </div>
         <div className="spread wallet">
           <span>
@@ -262,7 +292,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                   onClick={() => {
                     setTile(null)
                     controls.current?.command('player', p.pos)
-                    window.scrollTo({ top: 0, behavior: 'instant' })
+                    topOfApp()
                   }}
                   disabled={p.out}
                 >
@@ -272,6 +302,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                     style={{ backgroundColor: colors[p.color] }}
                   >
                     <span style={{ backgroundImage: 'var(--portrait-' + p.color + ')' }} />
+                    <b className="pin-id">{p.color + 1}</b>
                   </b>
                   <span>
                     <b>
@@ -342,18 +373,19 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
       )}
       {atlas && (
         <Modal title="Casas do mapa" close={modalClose}>
+          <Key />
           <div className="map-list">
             {board.map((t, i) => (
               <button className="jump row" key={i} onClick={() => pick(i)}>
-                <b style={{ backgroundColor: districts[t.group] ?? '#145765' }}>{i + 1}</b>
+                <Seal index={i} />
                 <div>
-                  {t.name}
+                  {i + 1} · {t.name}
                   <p>
                     {t.price
-                      ? t.city + ' · ' + money(t.price)
+                      ? places[i].name + ' · ' + t.city + ' · ' + money(t.price)
                       : journeys[i]
                         ? 'Viagem para ' + board[journeys[i].to].short
-                        : 'Evento'}
+                        : places[i].info}
                   </p>
                 </div>
                 <ChevronRight />

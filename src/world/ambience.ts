@@ -110,8 +110,8 @@ export function avenue(k: Kit, root: Parent, lots: Lots) {
     for (const side of [-1, 1]) disc(g, '#724329', side * 0.57, 0.98, 0, 0.04, 1.14)
     for (let j = 0; j < 7; j++) {
       const c = j % 2 ? white : shades[y]
-      box(g, c, (j - 3) * 0.222, 1.49, 0, 0.223, 0.084, 1.07).rotation.x = 0.205
-      box(g, c, (j - 3) * 0.222, 1.328, 0.51, 0.224, 0.16, 0.049)
+      box(g, c, (j - 3) * 0.222, 1.49, 0, 0.222, 0.084, 1.07).rotation.x = 0.205
+      box(g, c, (j - 3) * 0.222, 1.328, 0.51, 0.222, 0.16, 0.049)
       bulb(g, c, (j - 3) * 0.222, 1.258, 0.508, 0.111, 0.086, 0.04)
       for (let n = 0; n < 2; n++)
         bulb(

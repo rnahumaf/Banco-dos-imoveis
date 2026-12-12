@@ -59,6 +59,8 @@ export function diceOverlay(k: Kit) {
       const rot = Math.pow(Math.max(0, 1 - t * 1.62), 2)
       const bounce = Math.abs(Math.sin(t * 3 * Math.PI)) * rot * 3.3
       dice.forEach((cube, i) => {
+        cube.visible = i < values.length
+        if (!cube.visible) return
         const sign = i ? 1 : -1,
           [x, y] = faces[values[i] - 1]
         cube.rotation.set(
@@ -68,7 +70,7 @@ export function diceOverlay(k: Kit) {
           'ZXY',
         )
         cube.scale.setScalar(Math.max(0.01, Math.min(1, t * 8, (1 - t) * 7)))
-        cube.position.set(sign * (1.36 + rot * 1.16), bounce - rot * 2.5, 0)
+        cube.position.set(values.length === 1 ? 0 : sign * (1.36 + rot * 1.16), bounce - rot * 2.5, 0)
       })
       const size = Math.min(400, w * 0.87, h * 0.92)
       renderer.clearDepth()

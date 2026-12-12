@@ -4,10 +4,12 @@ import {
   BadgeDollarSign,
   Building2,
   Dices,
+  Dice5,
   Gavel,
   HandCoins,
   HousePlus,
   Landmark,
+  MapPin,
   Pickaxe,
   Signpost,
   Stamp,
@@ -20,7 +22,10 @@ import {
   bill,
   nextTaxRound,
   board,
-  districts,
+  shortcutFare,
+  strollReward,
+  festivalReward,
+  wonFestival,
   festival,
   islandNames,
   money,
@@ -37,6 +42,8 @@ import {
   type Player,
   type Lot,
 } from '../shared/game'
+import { places } from './places'
+import { Seal } from './seal'
 import { directions, remaining, type Way } from '../shared/routes'
 
 type Props = { g: Room; move: (a: Action) => void; busy: boolean }
@@ -106,6 +113,9 @@ export function DirectionButtons({
           return (
             <button
               className={'path-' + i}
+              aria-description={
+                way ? 'Atalho, quatro casas por ' + money(shortcutFare) : 'Via principal, seis casas, grátis'
+              }
               key={i}
               disabled={!mine || busy}
               onPointerEnter={() => preview(way)}
@@ -123,6 +133,13 @@ export function DirectionButtons({
           )
         })}
       </div>
+      <div className="ways">
+        <span>6 casas · Grátis</span>
+        <span>4 casas · {money(shortcutFare)}</span>
+      </div>
+      {mine && g.players[g.turn].cash < shortcutFare && (
+        <p>A parte da tarifa que faltar sai do próximo bônus de volta.</p>
+      )}
     </div>
   )
 }
@@ -144,13 +161,43 @@ export function Decision({
   if (g.stage === 'roll')
     return mine ? (
       <>
-        <p className="location-line">
-          {t.name} · {islandNames[regionOf(i)]}
-        </p>
-        <button className="gold roll" disabled={busy} onClick={() => move({ type: 'roll' })}>
-          <Dices />
-          Lançar dados
-        </button>
+        <div className="location-line">
+          <Seal index={i} />
+          <div>
+            <strong>{t.name}</strong>
+            <p>
+              {places[i].name} · {islandNames[regionOf(i)]}
+            </p>
+          </div>
+        </div>
+        <div className="roll-modes">
+          <button
+            className="gold"
+            aria-label="Lançar dados"
+            aria-description="Dois dados, de 2 a 12 casas"
+            disabled={busy}
+            onClick={() => move({ type: 'roll' })}
+          >
+            <span>
+              <Dices />
+              Lançar dados
+            </span>
+            <small>2 a 12 casas</small>
+          </button>
+          <button
+            className="ivory"
+            aria-label="Passeio"
+            aria-description={'Um dado, de 1 a 6 casas. Receba ' + money(strollReward)}
+            disabled={busy}
+            onClick={() => move({ type: 'roll', dice: 1 })}
+          >
+            <span>
+              <Dice5 />
+              Passeio
+            </span>
+            <small>1 dado · +{money(strollReward)}</small>
+          </button>
+        </div>
       </>
     ) : (
       <p>
@@ -161,7 +208,7 @@ export function Decision({
     )
   return (
     <>
-      <div className="offering" style={{ borderLeftColor: districts[t.group] }}>
+      <div className="offering" style={{ borderLeftColor: places[i].tint }}>
         <small>
           {g.stage === 'buy'
             ? t.city
@@ -171,7 +218,13 @@ export function Decision({
                 : 'Visita do proprietário'
               : 'Aluguel para ' + owner?.name}
         </small>
-        <h3>{t.name}</h3>
+        <h3 className="offer-title">
+          <Seal index={i} />
+          {t.name}
+        </h3>
+        <p>
+          Par {places[i].symbol} · {board[places[i].pair!].short}
+        </p>
         <p>
           {lot ? stateOf(lot) : money(t.price)} · Aluguel {money(amount)}
         </p>
@@ -206,7 +259,7 @@ export function Decision({
           <p className="delinquency">
             {p.cash < amount ? 'Saldo insuficiente. ' : ''}Se não pagar, um desastre{' '}
             {lot.damage ? 'interdita o imóvel' : 'reduz o aluguel pela metade'} e você assume uma dívida de{' '}
-            {money(arrears(amount))}.
+            {money(arrears(amount, i))}. O seguro paga o aluguel ao dono. A dívida inclui o reparo.
           </p>
           <button className="ivory" disabled={busy} onClick={() => move({ type: 'default' })}>
             <TriangleAlert />
@@ -240,7 +293,7 @@ export function Portfolio({ g, me }: { g: Room; me: Player }) {
           <b>{money(estimate)}</b>
         </div>
         <div>
-          <span>Dívida por aluguéis</span>
+          <span>Dívidas de aluguel e atalhos</span>
           <b>{money(me.debt ?? 0)}</b>
         </div>
         {g.status !== 'finished' && next <= g.rounds && (
@@ -251,6 +304,13 @@ export function Portfolio({ g, me }: { g: Room; me: Player }) {
         )}
       </section>
       <div className="passport">
+        <p>
+          Festival em {islandNames[festival(g.round)]} · Rodadas {g.round - (g.round % 2 === 0 ? 1 : 0)} e{' '}
+          {g.round + (g.round % 2)}.{' '}
+          {wonFestival(me, g.round)
+            ? 'Você já recebeu o prêmio desta edição.'
+            : 'Termine uma jogada na ilha para ganhar ' + money(festivalReward) + ' uma vez por edição.'}
+        </p>
         <h3>
           <Stamp />
           Passaporte das ilhas
@@ -279,7 +339,11 @@ export function EconomyBar({ g, me, open }: { g: Room; me: Player; open: () => v
       <span>
         <Ticket />
         Festival · {islandNames[festival(g.round)]}
-        <b>+25% no aluguel</b>
+        <b>Aluguel +25%</b>
+      </span>
+      <span>
+        <MapPin /> {wonFestival(me, g.round) ? 'Festival visitado' : '1ª visita ao festival'}
+        <b>{wonFestival(me, g.round) ? 'Prêmio recebido' : '+' + money(festivalReward)}</b>
       </span>
       <span>
         <Stamp />

@@ -55,6 +55,7 @@ assert(!JSON.stringify(other).includes('@'))
 assert(!('rules' in other || 'blocked' in other))
 g = await cmd({ type: 'start' })
 await cmd({ type: 'roll' }, b, 400)
+await cmd({ type: 'roll', dice: 3 }, a, 400)
 const collision = await Promise.all([cmd({ type: 'roll' }, a, 0), cmd({ type: 'roll' }, a, 0)])
 assert.deepEqual(collision.sort(), [200, 409])
 g = await get()
@@ -71,7 +72,9 @@ while (g.status === 'playing' && limit--) {
         ? { type: 'default' }
         : g.stage === 'manage'
           ? { type: 'pass' }
-          : { type: g.stage },
+          : g.stage === 'roll'
+            ? { type: 'roll', dice: g.turn === 0 ? 1 : 2 }
+            : { type: g.stage },
     active,
   )
 }

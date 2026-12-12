@@ -1,4 +1,4 @@
-# Banco dos Imóveis V4
+# Banco dos Imóveis V5
 
 [Jogue no navegador](https://bancodosimoveis.pages.dev). [O treino em 3D](https://bancodosimoveis.pages.dev/treino) funciona sem conta e fica salvo no navegador. As partidas online exigem cadastro com e-mail e senha.
 
@@ -18,9 +18,11 @@ A câmera em **3ª pessoa** segue o personagem. Arraste para girar e inclinar, a
 
 No **Raio-X**, escolha **Preço**, **Aluguel** ou **IPTU** para comparar valores. Abra **Mais** para localizar imóveis à venda, seus imóveis, donos, danos, hipotecas, o festival da vez, viagens, eventos ou jogadores. Só as casas que correspondem ao realce ficam coloridas. Toque em uma casa para abrir a ficha.
 
-O mapa tem 36 casas e quatro bifurcações. O personagem anda pelo centro da pista e os demais aguardam nas laterais das praças. Se ainda restarem passos em uma bifurcação, toque na seta pintada no chão ou escolha **Esquerda** ou **Direita** no painel. O servidor registra só o trecho percorrido e pede outra escolha se houver novo cruzamento. É possível fechar e retomar o jogo entre essas decisões. O prazo continua o mesmo.
+O mapa tem 36 casas e quatro bifurcações. **Lançar dados** move o personagem de 2 a 12 casas. **Passeio** usa um só dado, de 1 a 6 casas, e dá R$ 25. O personagem anda pelo centro da pista e os demais aguardam nas laterais das praças. Se ainda restarem passos em uma bifurcação, toque na seta pintada no chão ou escolha **Esquerda** ou **Direita** no painel. A via principal azul percorre seis casas até a próxima bifurcação. O atalho rosa percorre quatro e cobra R$ 45 a cada escolha. Se faltar dinheiro, o restante vira dívida. O servidor registra só o trecho percorrido e pede outra escolha se houver novo cruzamento. É possível fechar e retomar o jogo entre essas decisões. O prazo continua o mesmo.
 
-Seis casas oferecem viagens de barco, balão ou avião. O transporte deixa você em outro imóvel sem pagar bônus de volta. Na Mina de Ouro, você pode encontrar uma pepita ou ter despesas. A Festa da Colheita dá uma melhoria ou R$ 180. O festival itinerante aumenta o aluguel da ilha em 25% por duas rodadas. Terminar uma jogada em cada uma das quatro ilhas completa o passaporte e rende R$ 240 uma vez.
+A **Legenda** reúne os símbolos impressos no piso. A letra e a cor de cada imóvel identificam seu par, de A a L. Se uma pessoa mantiver os dois imóveis do par ativos, os aluguéis sobem 50%. S marca a saída, V indica viagem, + dá bônus, − cobra taxa e ? indica a mina. No Raio-X, os números de jogador acompanham a posição de cada pessoa em todos os filtros. Abra a lista de posições e selecione um nome para centralizar a câmera.
+
+Seis casas oferecem viagens de barco, balão ou avião. O transporte deixa você em outro imóvel sem pagar bônus de volta. Na Mina de Ouro, você pode encontrar uma pepita ou ter despesas. A Festa da Colheita dá uma melhoria ou R$ 180. O festival itinerante aumenta o aluguel da ilha em 25% por duas rodadas e paga R$ 100 na primeira visita de cada pessoa a cada edição. Terminar uma jogada em cada uma das quatro ilhas completa o passaporte e rende R$ 240 uma vez.
 
 O navegador carrega o módulo 3D ao abrir a partida. Se o dispositivo não tiver WebGL 2, o mapa simplificado mantém as mesmas decisões. Para reduzir animações, ative a preferência de movimento reduzido do aparelho.
 
@@ -29,8 +31,8 @@ O navegador carrega o módulo 3D ao abrir a partida. Se o dispositivo não tiver
 - **IPTU** custa 6% do preço com melhorias e vence no início do seu turno nas rodadas 3, 5, 7 e assim por diante, inclusive para imóveis danificados ou hipotecados.
 - **Visita** ao próprio imóvel permite uma operação, além daquela disponível antes de lançar os dados. Também é possível manter tudo como está. Cada uma das duas melhorias custa metade do preço original.
 - **Hipoteca** libera metade do valor do imóvel, incluindo melhorias e descontando danos. O aluguel fica suspenso até a quitação com 10% de juros. O saldo a quitar reduz o patrimônio. Se a falta de dinheiro para impostos ou eventos exigir a venda de um imóvel hipotecado, o banco retoma a propriedade sem liberar novo crédito.
-- **Aluguel em aberto** causa alagamento, vendaval ou deslizamento. O visitante assume uma dívida de 120% do aluguel, abatida do patrimônio e paga com os bônus de volta. O primeiro dano reduz o aluguel pela metade. O segundo interdita o imóvel. Cada reparo custa 15% do preço original e remove um dano.
-- **Prazo vencido** aciona a direção salva em cada bifurcação. O jogo paga aluguel se o saldo permitir. Se faltar dinheiro, aplica a inadimplência. Compras e reformas automáticas respeitam a reserva. O jogo não faz hipotecas sozinho.
+- **Aluguel em aberto** causa alagamento, vendaval ou deslizamento. O seguro paga o aluguel ao proprietário. O visitante assume uma dívida de 120% do aluguel mais o custo de um reparo. As dívidas reduzem o patrimônio e saem do bônus de R$ 300 por volta. O primeiro dano reduz o aluguel pela metade. O segundo interdita o imóvel. Cada reparo custa 15% do preço original e remove um dano.
+- **Prazo vencido** usa dois dados se a pessoa ainda não rolou e segue a direção salva em cada bifurcação. O jogo paga aluguel se o saldo permitir. Se faltar dinheiro, aplica a inadimplência. Compras e reformas automáticas respeitam a reserva. O jogo não faz hipotecas sozinho.
 
 ## Desenvolvimento
 
@@ -48,6 +50,13 @@ Abra [a versão local](http://127.0.0.1:8788). Para recarregamento automático d
 - `npm test` verifica as regras, os prazos com relógio simulado, o espaço de circulação, as setas nas bifurcações e os filtros do Raio-X.
 - `npm run test:api` usa o Pages local para testar sete contas, a disputa entre ações simultâneas e o histórico.
 - `npm run test:ui` usa dois contextos isolados do Chrome contra o Pages local. Os testes de integração criam dados fictícios no D1 local.
+- `npm run test:viewport` verifica gestos nas bordas dos painéis e o mapa em quatro tamanhos de tela. Instale o WebKit do Playwright com `npx playwright install webkit`. A emulação não reproduz todos os gestos do sistema operacional.
+
+## Simulação de estratégias
+
+Execute `npm run simulate` para comparar 10 combinações de estratégias em partidas de 8, 12 e 20 rodadas, com 2 a 6 pessoas. O padrão de 200 repetições por cenário totaliza 6.000 partidas. Para escolher outro número, use `npm run simulate -- 500`. O script usa dados locais, alterna a ordem inicial, controla o sorteio por pessoa e rodada e verifica os saldos, prazos e a conclusão das partidas.
+
+Na comparação com 600 duelos entre rotas fixas, a direita venceu 582 na V4 e 303 na V5. Nos 200 duelos de 20 rodadas entre quem sempre recusa o aluguel e quem paga quando pode, a recusa venceu 142 vezes na V4 e 102 na V5. Os dois cenários usam dois dados e as mesmas regras de compra. Os resultados descrevem essas estratégias simuladas. Outras escolhas de investimento, leilão e rota podem alterar o resultado.
 
 ## Publicação nesta máquina
 
