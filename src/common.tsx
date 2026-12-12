@@ -1,0 +1,540 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  ChevronRight,
+  CirclePlus,
+  Coins,
+  Copy,
+  Dices,
+  Eye,
+  EyeOff,
+  Gavel,
+  KeyRound,
+  LogIn,
+  Mail,
+  Play,
+  Settings2,
+  Timer,
+  Trophy,
+  Users,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react'
+import { bids, duration, lengths, periods, type Options, type Rules } from '../shared/game'
+import { cleanCode, codePattern, prettyCode, link } from '../shared/api'
+import { chime } from './client'
+
+export type AuthMode = 'login' | 'signup' | 'forgot' | 'reset'
+export type Panel =
+  | 'help'
+  | 'create'
+  | 'join'
+  | 'profile'
+  | 'rooms'
+  | 'invite'
+  | 'rules'
+  | 'close'
+  | 'kick'
+  | 'assets'
+  | 'verify'
+  | AuthMode
+export type Show = (panel: Panel | null) => void
+export function Modal({
+  children,
+  close,
+  title,
+  wide = false,
+}: {
+  children: ReactNode
+  close: () => void
+  title: string
+  wide?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className={wide ? 'wide' : ''}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close()
+      }}
+      aria-label={title}
+    >
+      <div className="sheet">
+        <header>
+          <h2>{title}</h2>
+          <button className="icon quiet" aria-label="Fechar" onClick={close}>
+            <X />
+          </button>
+        </header>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+export function Sound() {
+  const [mute, setMute] = useState(localStorage.getItem('bdi:silent') === '1')
+  return (
+    <button
+      className="glass icon"
+      aria-label={mute ? 'Ativar som' : 'Silenciar'}
+      title={mute ? 'Ativar som' : 'Silenciar'}
+      onClick={() => {
+        localStorage.setItem('bdi:silent', mute ? '0' : '1')
+        setMute(!mute)
+        chime()
+      }}
+    >
+      {mute ? <VolumeX /> : <Volume2 />}
+    </button>
+  )
+}
+export function Header({
+  name,
+  show,
+  exit,
+  inGame,
+}: {
+  name?: string
+  show: Show
+  exit: () => void
+  inGame: boolean
+}) {
+  return (
+    <header className="topbar">
+      <button className="brand" onClick={exit} aria-label="Início">
+        <img src="/marca.svg" alt="" width="44" height="44" />
+        <span>Banco dos Imóveis</span>
+      </button>
+      <nav>
+        {inGame && (
+          <button
+            className="glass back"
+            aria-label={name ? 'Minhas salas' : 'Voltar ao início'}
+            onClick={exit}
+          >
+            <ArrowLeft />
+            <span>{name ? 'Minhas salas' : 'Início'}</span>
+          </button>
+        )}
+        <Sound />
+        <button className="glass help" aria-label="Como jogar" onClick={() => show('help')}>
+          <BookOpen />
+          <span>Como jogar</span>
+        </button>
+        {name ? (
+          <button className="green login" onClick={() => show('profile')} aria-label="Meu perfil">
+            <b className="avatar">{name[0].toUpperCase()}</b>
+            <span>{name}</span>
+          </button>
+        ) : (
+          <button className="green login" onClick={() => show('login')}>
+            <LogIn />
+            Entrar
+          </button>
+        )}
+      </nav>
+    </header>
+  )
+}
+export function Hero({
+  show,
+  start,
+  account,
+  rooms,
+  invites,
+}: {
+  show: Show
+  start: () => void
+  account: boolean
+  rooms: number
+  invites: number
+}) {
+  return (
+    <main className="hero">
+      <section className="hero-copy">
+        <h1 aria-label="Banco dos Imóveis">
+          <span data-word="Banco dos">Banco dos</span>
+          <strong data-word="Imóveis">Imóveis</strong>
+          <svg className="glints" viewBox="0 0 60 70" aria-hidden="true">
+            <path d="M33 6Q35 30 54 32Q35 34 33 59Q30 34 12 32Q30 30 33 6M11 0Q12 11 21 12Q12 14 11 25Q10 14 1 12Q10 11 11 0" />
+          </svg>
+        </h1>
+        <div className="facts">
+          <span>
+            <Users />2 a 6 jogadores
+          </span>
+          <i />
+          <span>
+            <Timer />
+            Até 7 dias por turno
+          </span>
+        </div>
+        <div className="actions">
+          {account && (rooms > 0 || invites > 0) && (
+            <button className="big green" onClick={() => show('rooms')}>
+              <Dices />
+              Minhas salas{invites > 0 && <b className="count">{invites}</b>}
+              <ChevronRight className="end" />
+            </button>
+          )}
+          <button className="big gold" onClick={() => show('create')}>
+            <CirclePlus />
+            Criar sala
+            <ChevronRight className="end" />
+          </button>
+          <button className="big ivory" onClick={() => show('join')}>
+            <KeyRound />
+            Entrar com código
+            <ChevronRight className="end" />
+          </button>
+          <button className="practice" onClick={start}>
+            <Play fill="currentColor" />
+            Jogar treino
+          </button>
+        </div>
+      </section>
+      <figure className="diorama">
+        <img
+          src="/brasil.webp"
+          fetchPriority="high"
+          draggable="false"
+          alt="Tabuleiro em miniatura com o Teatro Amazonas, o Copan, o Cristo Redentor e o Pão de Açúcar"
+        />
+      </figure>
+    </main>
+  )
+}
+export function Auth({
+  mode,
+  busy,
+  room,
+  submit,
+  show,
+}: {
+  mode: AuthMode
+  busy: boolean
+  room: string
+  submit: (data: FormData) => void
+  show: Show
+}) {
+  const signup = mode === 'signup',
+    reset = mode === 'reset',
+    forgot = mode === 'forgot'
+  const [visible, setVisible] = useState(false)
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit(new FormData(e.currentTarget))
+      }}
+    >
+      {room && !forgot && !reset && (
+        <p className="notice">
+          <KeyRound />
+          Sala {prettyCode(room)} · Entre ou crie uma conta para participar.
+        </p>
+      )}
+      {signup && (
+        <label>
+          Nome no jogo
+          <input
+            name="name"
+            placeholder="Seu nome"
+            required
+            minLength={2}
+            maxLength={24}
+            autoComplete="nickname"
+          />
+        </label>
+      )}
+      <label>
+        E-mail
+        <input
+          name="email"
+          type="email"
+          placeholder="voce@exemplo.com"
+          required
+          autoComplete="email"
+          maxLength={254}
+        />
+      </label>
+      {!forgot && (
+        <label htmlFor="user-password">
+          {reset ? 'Nova senha' : 'Senha'}
+          <div className="secret">
+            <input
+              id="user-password"
+              name="password"
+              type={visible ? 'text' : 'password'}
+              required
+              minLength={8}
+              maxLength={128}
+              placeholder={signup || reset ? 'Pelo menos 8 caracteres' : 'Sua senha'}
+              autoComplete={signup || reset ? 'new-password' : 'current-password'}
+            />
+            <button
+              type="button"
+              className="icon quiet"
+              aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'}
+              onClick={() => setVisible(!visible)}
+            >
+              {visible ? <EyeOff /> : <Eye />}
+            </button>
+          </div>
+        </label>
+      )}
+      {mode === 'login' && (
+        <button type="button" className="text right" onClick={() => show('forgot')}>
+          Esqueci minha senha
+        </button>
+      )}
+      <button disabled={busy} className="green">
+        {forgot ? <Mail /> : <LogIn />}
+        {busy
+          ? 'Aguarde…'
+          : signup
+            ? 'Criar conta'
+            : forgot
+              ? 'Enviar link'
+              : reset
+                ? 'Salvar nova senha'
+                : 'Entrar'}
+      </button>
+      {!reset && (
+        <button type="button" className="text" onClick={() => show(mode === 'login' ? 'signup' : 'login')}>
+          {mode === 'login'
+            ? 'Não tem conta? Cadastre-se'
+            : forgot
+              ? 'Voltar para o login'
+              : 'Já tenho uma conta'}
+        </button>
+      )}
+    </form>
+  )
+}
+export function Create({
+  submit,
+  busy,
+  initial,
+}: {
+  submit: (options: Options) => void
+  busy: boolean
+  initial: string
+}) {
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        const data = new FormData(e.currentTarget)
+        submit({
+          name: String(data.get('name')),
+          hours: Number(data.get('hours')),
+          rounds: Number(data.get('rounds')),
+        })
+      }}
+    >
+      <label>
+        Nome da sala
+        <input name="name" required maxLength={40} defaultValue={initial} placeholder="Amigos de domingo" />
+      </label>
+      <div className="split">
+        <label>
+          Prazo por turno
+          <select name="hours" defaultValue={168}>
+            {periods.map((h) => (
+              <option key={h} value={h}>
+                {duration(h)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Rodadas
+          <select name="rounds" defaultValue={12}>
+            {lengths.map((n) => (
+              <option key={n} value={n}>
+                {n} rodadas
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p>
+        Somente quem tiver o convite ou o código poderá entrar. Você administra a sala e inicia a partida com
+        2 a 6 jogadores.
+      </p>
+      <button className="green" disabled={busy}>
+        <CirclePlus />
+        Criar sala privada
+      </button>
+    </form>
+  )
+}
+export function Join({ submit, busy }: { submit: (code: string) => void; busy: boolean }) {
+  const [input, setInput] = useState('')
+  const code = cleanCode(input.split('/').pop() ?? '')
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit(code)
+      }}
+    >
+      <label>
+        Código ou link da sala
+        <input
+          value={input}
+          autoComplete="off"
+          onChange={(e) => setInput(e.target.value.trim())}
+          required
+          placeholder="XXXX-XXXX-XXXX"
+        />
+      </label>
+      <p>Peça o código de 12 caracteres ou o link a alguém da sala.</p>
+      <button disabled={busy || !codePattern.test(code)} className="green">
+        <KeyRound />
+        Entrar na sala
+      </button>
+    </form>
+  )
+}
+export function Share({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false)
+  const [manual, setManual] = useState(false)
+  const url = location.origin + link(code)
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2400)
+    } catch {
+      setManual(true)
+    }
+  }
+  return (
+    <div className="share">
+      <div className="spread">
+        <div>
+          <small>Código da sala</small>
+          <strong>{prettyCode(code)}</strong>
+        </div>
+        <button className="mint" onClick={copy}>
+          {copied ? <Check /> : <Copy />}
+          {copied ? 'Copiado' : 'Copiar link'}
+        </button>
+      </div>
+      {manual && (
+        <input aria-label="Link para copiar" value={url} readOnly onFocus={(e) => e.target.select()} />
+      )}
+    </div>
+  )
+}
+export function Settings({
+  settings,
+  submit,
+  busy,
+}: {
+  settings: Rules
+  submit: (r: Rules) => void
+  busy: boolean
+}) {
+  function update(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const data = new FormData(e.currentTarget)
+    submit({ bid: Number(data.get('bid')), reserve: Number(data.get('reserve')), buy: data.has('buy') })
+  }
+  return (
+    <form onSubmit={update}>
+      <p>Só você vê estes limites. Eles valem para todos os leilões desta sala, mesmo com você offline.</p>
+      <label>
+        Lance máximo
+        <select name="bid" defaultValue={settings.bid}>
+          {bids.map((b) => (
+            <option key={b} value={b}>
+              {b ? b + '% do preço do imóvel' : 'Não participar dos leilões'}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Reserva de caixa (R$)
+        <input name="reserve" type="number" defaultValue={settings.reserve} min={0} max={10000} required />
+      </label>
+      <label className="check">
+        <input type="checkbox" name="buy" defaultChecked={settings.buy} />
+        Comprar se o prazo acabar e sobrar a reserva
+      </label>
+      <p>
+        Se o prazo acabar, o jogo lança os dados por você. Se não comprar, os demais disputam o imóvel em
+        leilão.
+      </p>
+      <button className="green" disabled={busy}>
+        <Settings2 />
+        Salvar regras
+      </button>
+    </form>
+  )
+}
+export function Guide({ close }: { close: () => void }) {
+  const sections = [
+    [
+      Users,
+      'Reúna a turma',
+      'Crie uma sala privada ou use um convite. De 2 a 6 pessoas jogam por 8, 12 ou 20 rodadas. No treino, você enfrenta Bia e Caio neste navegador.',
+    ],
+    [
+      Dices,
+      'Lance os dados',
+      'Você começa com R$ 1.800 e ganha R$ 300 por volta. Compre o imóvel onde parar ou abra um leilão. Se houver dono, pague aluguel. Casas especiais dão bônus ou cobram taxas.',
+    ],
+    [
+      Coins,
+      'Invista no seu patrimônio',
+      'Antes de lançar os dados, melhore um imóvel por metade do preço, até duas vezes por imóvel. Cada melhoria soma um aluguel básico. O par da mesma cor rende 50% a mais. Toque nas casas para consultar os valores.',
+    ],
+    [
+      Gavel,
+      'Defina seu lance',
+      'Se alguém recusar uma compra, os demais concorrem com lances automáticos a partir de 60% do preço. O maior limite vence e paga R$ 10 acima do segundo, sem ultrapassar seu teto. Lance único paga o mínimo. Empates vão a sorteio.',
+    ],
+    [
+      Timer,
+      'Jogue no seu tempo',
+      'O prazo vale para o turno inteiro, incluindo a compra. Ao expirar, o jogo usa suas regras. A reserva protege seu caixa nos leilões e nas compras automáticas. Você pode voltar pelo link ou por Minhas salas.',
+    ],
+    [
+      Trophy,
+      'Vença a partida',
+      'Ganha quem somar mais dinheiro e imóveis, incluindo melhorias. Em caso de empate, vale o maior saldo e depois a ordem de entrada. Dívidas vendem os imóveis mais baratos pela metade do valor. Quem não conseguir pagar sai da disputa. Se sobrar uma pessoa, ela vence.',
+    ],
+  ] as const
+  return (
+    <div className="stack guide">
+      {sections.map(([Icon, title, body]) => (
+        <article key={title}>
+          <Icon />
+          <div>
+            <h3>{title}</h3>
+            <p>{body}</p>
+          </div>
+        </article>
+      ))}
+      <button className="green" onClick={close}>
+        Entendi
+      </button>
+    </div>
+  )
+}

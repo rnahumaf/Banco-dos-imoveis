@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+head=$(git rev-parse HEAD)
+while read -r local_ref local_sha remote_ref remote_sha
+do
+  if [ "$local_sha" = "$head" ]; then
+    node scripts/publish.mjs --hook
+    break
+  fi
+done

@@ -1,0 +1,36 @@
+{
+  "name": "banco-dos-imoveis",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite",
+    "local": "wrangler pages dev dist --port 8788 --ip 127.0.0.1",
+    "build": "tsc && vite build",
+    "test": "tsx --test tests/*.test.ts",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "test:ui": "node tests/browser.mjs",
+    "deploy": "node scripts/publish.mjs",
+    "hooks": "git config --local core.hooksPath .githooks",
+    "test:api": "node tests/api.mjs"
+  },
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "playwright": "^1.66.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "wrangler": "^4.173.1"
+  }
+}

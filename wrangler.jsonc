@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bancodosimoveis",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-05-01",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "bancodosimoveis-db", "database_id": "a0937b78-9504-4a09-8aec-bcf9ea3658d5" }
+  ]
+}
