@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowLeft,
+  Map,
+  Signpost,
+  Plane,
   BookOpen,
   Check,
   ChevronRight,
@@ -211,7 +214,7 @@ export function Hero({
           src="/brasil.webp"
           fetchPriority="high"
           draggable="false"
-          alt="Tabuleiro em miniatura com o Teatro Amazonas, o Copan, o Cristo Redentor e o Pão de Açúcar"
+          alt="Capivara, arara e onça pelo arquipélago de pontes e caminhos entre o Teatro Amazonas, o Copan e o Cristo Redentor"
         />
       </figure>
     </main>
@@ -454,7 +457,12 @@ export function Settings({
   function update(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
-    submit({ bid: Number(data.get('bid')), reserve: Number(data.get('reserve')), buy: data.has('buy') })
+    submit({
+      bid: Number(data.get('bid')),
+      reserve: Number(data.get('reserve')),
+      buy: data.has('buy'),
+      way: data.get('way') === '1' ? 1 : 0,
+    })
   }
   return (
     <form onSubmit={update}>
@@ -472,6 +480,13 @@ export function Settings({
       <label>
         Reserva de caixa (R$)
         <input name="reserve" type="number" defaultValue={settings.reserve} min={0} max={10000} required />
+      </label>
+      <label>
+        Caminho quando o prazo acabar
+        <select name="way" defaultValue={settings.way ?? 0}>
+          <option value="0">Via principal</option>
+          <option value="1">Atalho pelo interior</option>
+        </select>
       </label>
       <label className="check">
         <input type="checkbox" name="buy" defaultChecked={settings.buy} />
@@ -501,6 +516,21 @@ export function Guide({ close }: { close: () => void }) {
       'Você começa com R$ 1.800 e ganha R$ 300 por volta. Compre o imóvel onde parar ou abra um leilão. Se houver dono, pague aluguel. Casas especiais dão bônus ou cobram taxas.',
     ],
     [
+      Signpost,
+      'Escolha o caminho',
+      'Na primeira bifurcação de cada jogada, compare os dois destinos e escolha uma rota. Se passar por outra bifurcação na mesma jogada, você segue pela via principal. Nas regras automáticas, escolha o caminho para quando o prazo acabar.',
+    ],
+    [
+      Plane,
+      'Embarque nas casas de viagem',
+      'Um barco, balão ou avião leva você direto a outro imóvel. Lá você pode comprar, leiloar ou pagar aluguel. O transporte não rende o bônus de volta. A mina pode dar lucro ou prejuízo e a colheita melhora de graça um imóvel ou paga R$ 180.',
+    ],
+    [
+      Map,
+      'Explore o mapa',
+      'Arraste para navegar, use a roda do mouse ou dois dedos para aproximar e gire com as setas da câmera. Toque em uma casa para conhecê-la ou no nome de um jogador para encontrá-lo.',
+    ],
+    [
       Coins,
       'Invista no seu patrimônio',
       'Antes de lançar os dados, melhore um imóvel por metade do preço, até duas vezes por imóvel. Cada melhoria soma um aluguel básico. O par da mesma cor rende 50% a mais. Toque nas casas para consultar os valores.',
@@ -513,7 +543,7 @@ export function Guide({ close }: { close: () => void }) {
     [
       Timer,
       'Jogue no seu tempo',
-      'O prazo vale para o turno inteiro, incluindo a compra. Ao expirar, o jogo usa suas regras. A reserva protege seu caixa nos leilões e nas compras automáticas. Você pode voltar pelo link ou por Minhas salas.',
+      'O prazo vale para o turno inteiro, incluindo o caminho e a compra. Ao expirar, o jogo usa suas regras. A reserva protege seu caixa nos leilões e nas compras automáticas. Você pode voltar pelo link ou por Minhas salas.',
     ],
     [
       Trophy,

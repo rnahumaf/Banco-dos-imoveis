@@ -1,3 +1,4 @@
+import { journeys, options, type Route, type Trip, type Way } from './routes'
 export const HOUR = 3_600_000
 export const periods = [1, 12, 24, 72, 168]
 export const lengths = [8, 12, 20]
@@ -12,6 +13,10 @@ export const districts = [
   '#e9ad23',
   '#2aabba',
   '#73a536',
+  '#068cb0',
+  '#c86d34',
+  '#ba4c9b',
+  '#4d9a64',
 ]
 export const money = (value: number) => 'R$ ' + value.toLocaleString('pt-BR')
 export const duration = (h: number) =>
@@ -35,30 +40,42 @@ export const board: Tile[] = [
   special('Ponto de partida', 'Partida', 'start'),
   place('Mercado Ver-o-Peso', 'Ver-o-Peso', 'Belém', 180, 0),
   place('Teatro Amazonas', 'Amazonas', 'Manaus', 220, 0),
-  special('Giro Brasil', 'Giro', 'event'),
+  special('Festival de balões', 'Balão', 'event'),
   place('Farol da Barra', 'Farol', 'Salvador', 220, 1),
   place('Pelourinho', 'Pelourinho', 'Salvador', 260, 1),
   special('Festival de verão', 'Festival', 'bonus'),
   place('Marco Zero', 'Marco Zero', 'Recife', 240, 2),
   place('Praia de Ponta Negra', 'Ponta Negra', 'Natal', 280, 2),
-  special('Giro Brasil', 'Giro', 'event'),
+  special('Ponte aérea', 'Avião', 'event'),
   place('Praça da Liberdade', 'Liberdade', 'Belo Horizonte', 280, 3),
   place('Igreja da Pampulha', 'Pampulha', 'Belo Horizonte', 320, 3),
   special('Taxa municipal', 'Taxa', 'tax'),
   place('Museu Oscar Niemeyer', 'MON', 'Curitiba', 300, 4),
   place('Jardim Botânico', 'Botânico', 'Curitiba', 340, 4),
-  special('Giro Brasil', 'Giro', 'event'),
+  special('Voo panorâmico', 'Voo', 'event'),
   place('Catedral de Brasília', 'Catedral', 'Brasília', 320, 5),
   place('Ponte JK', 'Ponte JK', 'Brasília', 360, 5),
   special('Carnaval', 'Carnaval', 'bonus'),
   place('Edifício Copan', 'Copan', 'São Paulo', 360, 6),
   place('Avenida Paulista', 'Paulista', 'São Paulo', 400, 6),
-  special('Giro Brasil', 'Giro', 'event'),
+  special('Regata da Bahia', 'Regata', 'event'),
   place('Arcos da Lapa', 'Lapa', 'Rio de Janeiro', 400, 7),
   place('Pão de Açúcar', 'Pão de Açúcar', 'Rio de Janeiro', 460, 7),
+  place('Estação das Docas', 'Docas', 'Belém', 200, 8),
+  special('Barco do Amazonas', 'Barco', 'event'),
+  place('Forte do Presépio', 'Presépio', 'Belém', 240, 8),
+  place('Casa dos Contos', 'Contos', 'Ouro Preto', 260, 9),
+  special('Mina de ouro', 'Mina', 'event'),
+  place('Praça Tiradentes', 'Tiradentes', 'Ouro Preto', 290, 9),
+  place('Parque das Emas', 'Emas', 'Mineiros', 300, 10),
+  special('Balão do Cerrado', 'Balão', 'event'),
+  place('Chapada dos Veadeiros', 'Chapada', 'Alto Paraíso de Goiás', 340, 10),
+  place('Museu do Café', 'Café', 'Santos', 350, 11),
+  special('Festa da colheita', 'Colheita', 'event'),
+  place('Estação da Luz', 'Luz', 'São Paulo', 390, 11),
 ]
 export type Person = { id: string; name: string }
-export type Rules = { bid: number; reserve: number; buy: boolean }
+export type Rules = { bid: number; reserve: number; buy: boolean; way?: Way }
 export const defaults: Rules = { bid: 80, reserve: 300, buy: true }
 export type Player = Person & { color: number; cash: number; pos: number; out: boolean }
 export type Lot = { owner: string; level: number }
@@ -75,14 +92,15 @@ export type Game = {
   blocked: string[]
   lots: Record<number, Lot>
   turn: number
-  stage: 'roll' | 'buy'
+  stage: 'roll' | 'buy' | 'route'
   improved: boolean
   deadline: number | null
-  last: { id: string; dice: number[]; from: number; n: number } | null
+  last: Trip | null
   log: string[]
 }
 export type Action =
   | { type: 'start' | 'roll' | 'buy' | 'pass' }
+  | { type: 'route'; way: Way }
   | { type: 'improve'; tile: number }
   | { type: 'kick'; target: string }
   | { type: 'rules'; rules: Rules }
@@ -230,26 +248,17 @@ function auction(g: Game, seller: Player) {
   const amount = offers[1] ? Math.min(best.max, offers[1].max + 10) : minimum
   sale(g, i, best.p, amount, true)
 }
-const cards: [string, number][] = [
-  ['Receita da feira de artesanato', 140],
-  ['Reparos após a chuva', -90],
-  ['Prêmio de arquitetura', 200],
-  ['Reforma da calçada', -120],
-  ['Alta temporada', 160],
-  ['Manutenção preventiva', -70],
-]
-function roll(g: Game, p: Player, pick: (n: number) => number) {
-  const dice = [pick(6) + 1, pick(6) + 1]
-  g.last = { id: p.id, dice, from: p.pos, n: (g.last?.n ?? 0) + 1 }
-  const count = dice[0] + dice[1]
-  if (p.pos + count >= board.length) {
-    p.cash += 300
-    log(g, p.name + ' completou uma volta e recebeu R$ 300.')
+function arrive(g: Game, p: Player, pick: (n: number) => number) {
+  const last = g.last!
+  const journey = journeys[p.pos]
+  if (journey) {
+    last.travel = p.pos
+    last.event = { title: board[p.pos].name, detail: journey.story }
+    p.pos = journey.to
+    log(g, board[last.travel].name + ' · ' + p.name + ' viajou até ' + board[p.pos].name + '.')
   }
-  p.pos = (p.pos + count) % board.length
   const t = board[p.pos],
     lot = g.lots[p.pos]
-  log(g, `${p.name} tirou ${count} e chegou a ${t.name}.`)
   if (t.kind === 'property') {
     if (!lot) {
       if (p.cash >= t.price) g.stage = 'buy'
@@ -257,20 +266,65 @@ function roll(g: Game, p: Player, pick: (n: number) => number) {
     } else if (lot.owner !== p.id) {
       const owner = g.players.find((u) => u.id === lot.owner)!
       const amount = rent(g, p.pos)
-      log(g, `Aluguel de ${money(amount)} para ${owner.name}.`)
+      log(g, 'Aluguel de ' + money(amount) + ' para ' + owner.name + '.')
       pay(g, p, amount, owner)
     }
-  } else if (t.kind !== 'start') {
-    const [reason, amount] =
-      t.kind === 'event'
-        ? cards[pick(cards.length)]
-        : t.kind === 'tax'
-          ? ([t.name, -100] as const)
-          : ([t.name, 150] as const)
-    log(g, `${reason} · ${amount > 0 ? '+' : '−'} ${money(Math.abs(amount))} para ${p.name}.`)
-    if (amount < 0) pay(g, p, -amount)
-    else p.cash += amount
+    return
   }
+  if (t.kind === 'start') return
+  let amount = t.kind === 'tax' ? -100 : 150
+  let detail =
+    t.kind === 'tax' ? 'Contribuição para as obras da cidade.' : 'A temporada de festas lotou as pousadas!'
+  if (p.pos === 28) {
+    amount = [-80, 120, 280][pick(3)]
+    detail = amount < 0 ? 'O passeio na mina exigiu reparos.' : 'Você encontrou uma pepita na mina!'
+  } else if (p.pos === 34) {
+    const asset = holdings(g, p.id)
+      .filter((i) => g.lots[i].level < 2)
+      .sort((a, b) => cost(b) - cost(a))[0]
+    if (asset !== undefined) {
+      g.lots[asset].level++
+      amount = 0
+      detail = board[asset].name + ' ganhou uma melhoria gratuita!'
+    } else {
+      amount = 180
+      detail = 'A venda da safra rendeu um bônus.'
+    }
+  }
+  last.event = { title: t.name, detail, amount }
+  log(
+    g,
+    t.name +
+      ' · ' +
+      p.name +
+      ' · ' +
+      (amount ? (amount > 0 ? '+' : '−') + ' ' + money(Math.abs(amount)) : detail),
+  )
+  if (amount < 0) pay(g, p, -amount)
+  else p.cash += amount
+}
+function travel(g: Game, p: Player, route: Route, pick: (n: number) => number) {
+  g.stage = 'roll'
+  const last = g.last!
+  last.path = route.path
+  if (route.path.includes(0)) {
+    p.cash += 300
+    log(g, p.name + ' completou uma volta e recebeu R$ 300.')
+  }
+  p.pos = route.end
+  log(
+    g,
+    p.name + (route.name ? ' seguiu por ' + route.name + ' e' : '') + ' chegou a ' + board[p.pos].name + '.',
+  )
+  arrive(g, p, pick)
+}
+function roll(g: Game, p: Player, pick: (n: number) => number) {
+  const dice = [pick(6) + 1, pick(6) + 1]
+  g.last = { id: p.id, dice, from: p.pos, n: (g.last?.n ?? 0) + 1 }
+  const choices = options(g.last)
+  log(g, p.name + ' tirou ' + (dice[0] + dice[1]) + ' nos dados.')
+  if (choices.length > 1) g.stage = 'route'
+  else travel(g, p, choices[0], pick)
 }
 export function act(g: Game, id: string, action: Action, now: number, pick = random) {
   check(g.status !== 'finished', 'A partida terminou.')
@@ -286,10 +340,11 @@ export function act(g: Game, id: string, action: Action, now: number, pick = ran
         Number.isInteger(r.reserve) &&
         r.reserve >= 0 &&
         r.reserve <= 10000 &&
-        typeof r.buy === 'boolean',
+        typeof r.buy === 'boolean' &&
+        (r.way === undefined || r.way === 0 || r.way === 1),
       'Confira as regras automáticas.',
     )
-    g.rules[id] = { bid: r.bid, reserve: r.reserve, buy: r.buy }
+    g.rules[id] = { bid: r.bid, reserve: r.reserve, buy: r.buy, way: r.way ?? 0 }
     return
   }
   if (action.type === 'kick') {
@@ -338,6 +393,10 @@ export function act(g: Game, id: string, action: Action, now: number, pick = ran
   }
   if (action.type === 'roll' && g.stage === 'roll') {
     roll(g, p, pick)
+    if ((g.stage as Game['stage']) !== 'roll') return
+  } else if (action.type === 'route' && g.stage === 'route' && g.last) {
+    check(action.way === 0 || action.way === 1, 'Escolha um dos caminhos disponíveis.')
+    travel(g, p, options(g.last)[action.way], pick)
     if ((g.stage as Game['stage']) === 'buy') return
   } else if (g.stage === 'buy' && (action.type === 'buy' || action.type === 'pass')) {
     if (action.type === 'buy') sale(g, p.pos, p, board[p.pos].price, false)
@@ -353,6 +412,7 @@ export function expire(g: Game, now: number, pick = random) {
       rule = g.rules[p.id]
     log(g, 'Prazo encerrado. Jogada automática de ' + p.name + '.')
     if (g.stage === 'roll') roll(g, p, pick)
+    if (g.stage === 'route' && g.last) travel(g, p, options(g.last)[rule.way ?? 0], pick)
     if (g.stage === 'buy') {
       const price = board[p.pos].price
       if (rule.buy && p.cash - price >= rule.reserve) sale(g, p.pos, p, price, false)

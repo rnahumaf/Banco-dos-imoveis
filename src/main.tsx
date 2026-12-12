@@ -7,6 +7,7 @@ import { credential } from '../shared/password'
 import { api, ApiError, chime, playDemo, practice, training } from './client'
 import { Auth, Create, Guide, Header, Hero, Join, Modal, Settings, type AuthMode, type Panel } from './common'
 import { InvitePanel, Lobby, Profile, RoomList } from './social'
+import type { Cue } from './world/engine'
 import { Match } from './match'
 import './styles.css'
 
@@ -45,6 +46,7 @@ function App() {
   const [intention, setIntention] = useState<'create' | null>(null)
   const [remove, setRemove] = useState<Player | null>(null)
   const [notice, setNotice] = useState('')
+  const [cue, setCue] = useState<Cue>(null)
   const [offline, setOffline] = useState(false)
   const [invitees, setInvitees] = useState<string[]>([])
   const serial = useRef(0)
@@ -200,15 +202,25 @@ function App() {
     }
   }, [ready, busy, home?.user.id, room?.code, room?.version, panel])
   useEffect(() => {
-    if (!room || !demo || room.status !== 'playing' || room.players[room.turn].id === training || panel)
+    if (
+      !room ||
+      !demo ||
+      cue ||
+      room.status !== 'playing' ||
+      room.players[room.turn].id === training ||
+      panel
+    )
       return
-    const handle = setTimeout(() => {
-      const next = playDemo()
-      setRoom(next)
-      chime(next.status === 'finished' ? 'win' : 'roll')
-    }, 1550)
+    const handle = setTimeout(
+      () => {
+        const next = playDemo()
+        setRoom(next)
+        chime(next.status === 'finished' ? 'win' : room.stage === 'roll' ? 'roll' : 'click')
+      },
+      room.stage === 'route' ? 900 : 1020,
+    )
     return () => clearTimeout(handle)
-  }, [room, demo, panel])
+  }, [room, demo, panel, cue])
   async function auth(form: FormData) {
     const email = String(form.get('email')).trim().toLowerCase()
     if (panel === 'forgot') {
@@ -453,6 +465,9 @@ function App() {
         <Lobby g={room} id={id} show={show} start={() => move({ type: 'start' })} kick={kick} busy={busy} />
       ) : (
         <Match
+          key={room.code}
+          cue={cue}
+          onCue={setCue}
           g={room}
           id={id}
           show={show}

@@ -59,10 +59,15 @@ const collision = await Promise.all([cmd({ type: 'roll' }, a, 0), cmd({ type: 'r
 assert.deepEqual(collision.sort(), [200, 409])
 g = await get()
 assert.equal(g.last.n, 1)
-let limit = 36
+assert.equal(g.stage, 'route')
+assert.equal((await b.post('room', { code })).last.n, g.last.n)
+let limit = 55
 while (g.status === 'playing' && limit--) {
   const active = g.players[g.turn].id === a.id ? a : b
-  g = await cmd({ type: g.stage === 'roll' ? 'roll' : 'buy' }, active)
+  g = await cmd(
+    g.stage === 'route' ? { type: 'route', way: g.turn % 2 } : { type: g.stage === 'roll' ? 'roll' : 'buy' },
+    active,
+  )
 }
 assert.equal(g.status, 'finished')
 const result = await b.post('me')
