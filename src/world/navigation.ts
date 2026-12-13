@@ -172,12 +172,12 @@ export class Navigation {
     if (type === 'in' || type === 'out') this.magnify(type === 'in' ? 1.32 : 1 / 1.32)
     if (type === 'left' || type === 'right') this.angleOffset += ((type === 'left' ? -1 : 1) * Math.PI) / 5
   }
-  frameLot(i: number) {
+  frameLot(i: number, crowd = 0) {
     const site = addresses[i]
-    this.look.copy(center(i)).lerp(site.pos, 0.53).y += 1.35
+    this.look.copy(center(i)).lerp(site.pos, 0.53 - 0.23 * crowd).y += 1.35
     this.yaw = site.yaw + 0.39
-    this.chasePitch = 0.34
-    this.target = 8.75 * Math.max(1, Math.min(1.75, (this.height - 120) / this.width))
+    this.chasePitch = 0.34 + 0.4 * crowd
+    this.target = (8.75 + 9 * crowd) * Math.max(1, Math.min(1.75, (this.height - 120) / this.width))
   }
   mode(aerial: boolean) {
     this.aerial = aerial

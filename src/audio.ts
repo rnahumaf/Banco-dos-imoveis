@@ -199,6 +199,17 @@ function studio() {
   }
   function cue(type: Effect) {
     const t = ctx.currentTime
+    if (type === 'concert' || type === 'view') {
+      const theater = type === 'concert'
+      const melody = theater ? [64, 67, 72, 71, 69, 67, 64, 67, 74, 72] : [67, 74, 78, 81]
+      melody.forEach((note, i) => {
+        const start = t + i * (theater ? 0.177 : 0.265)
+        const hz = 440 * 2 ** ((note - 69) / 12)
+        tone(effects, start, hz, theater ? 0.44 : 0.88, 0.102, 'flute')
+        if (i % 2 === 0) tone(effects, start, hz / 2, 0.72, 0.074, 'keys')
+      })
+      return
+    }
     if (type === 'roll') {
       for (let i = 0; i < 8; i++) {
         const at = t + 0.048 * i + 0.006 * i * i
@@ -247,6 +258,8 @@ function studio() {
 }
 
 type Effect =
+  | 'concert'
+  | 'view'
   | 'click'
   | 'roll'
   | 'win'
@@ -319,6 +332,8 @@ export function actionSound(before: Room, after: Room, action?: Action) {
   if (after.status === 'finished') return chime('win')
   const changed = changeInProperty(before, after)
   if (changed) {
+    if (changed.special && changed.tile === 2) return chime('concert')
+    if (changed.special && changed.tile === 23) return chime('view')
     const old = before.lots[changed.tile],
       lot = after.lots[changed.tile]
     return chime(

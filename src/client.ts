@@ -7,6 +7,7 @@ import {
   shortcutFare,
   wonFestival,
   rent,
+  rentDue,
   operations,
   create,
   join,
@@ -54,7 +55,6 @@ export function practice(fresh = false) {
     )
     join(demo, { id: 'bot1', name: 'Bia' })
     join(demo, { id: 'bot2', name: 'Caio' })
-    demo.rules.bot1.bid = 100
     act(demo, training, { type: 'start' }, Date.now())
   }
   return persist()
@@ -70,7 +70,12 @@ export function playDemo(action?: Action) {
   // Bia protege o caixa e investe. Caio encurta a jogada quando está perto do festival.
   if (!action && demo.stage === 'roll') {
     const closeToFestival = regionOf(player.pos) === festival(demo.round) && !wonFestival(player, demo.round)
-    if (player.id === 'bot2' && (closeToFestival || player.cash < 250)) bot = { type: 'roll', dice: 1 }
+    if (
+      player.perks?.stroll ||
+      player.perks?.minimum ||
+      (player.id === 'bot2' && (closeToFestival || player.cash < 250))
+    )
+      bot = { type: 'roll', dice: 1 }
     if (!demo.improved && demo.round < demo.rounds) {
       const reserve = bill(demo, player.id) + (player.id === 'bot1' ? 380 : 590)
       const lots = holdings(demo, player.id).sort((i, j) => rent(demo, j) - rent(demo, i))
@@ -87,10 +92,12 @@ export function playDemo(action?: Action) {
     }
   }
   if (demo.stage === 'route') {
-    const fast = player.cash > shortcutFare + 250 && Math.random() < (player.id === 'bot1' ? 0.34 : 0.56)
+    const fast =
+      player.perks?.passes ||
+      (player.cash > shortcutFare + 250 && Math.random() < (player.id === 'bot1' ? 0.34 : 0.56))
     bot = { type: 'route', way: fast ? 1 : 0 }
   }
-  if (demo.stage === 'rent') bot = { type: player.cash >= rent(demo, player.pos) ? 'pay' : 'default' }
+  if (demo.stage === 'rent') bot = { type: player.cash >= rentDue(demo, player) ? 'pay' : 'default' }
   if (demo.stage === 'manage') {
     const op = operations(demo, player.pos).find(
       (op) => op.type !== 'mortgage' && player.cash - op.price > 400,

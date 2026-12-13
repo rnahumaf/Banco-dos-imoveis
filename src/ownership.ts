@@ -24,6 +24,14 @@ export function deed(g: Room, i: number) {
 export type Deed = NonNullable<ReturnType<typeof deed>>
 
 export function changeInProperty(before: Room, after: Room) {
+  const special = after.special
+  if (
+    special &&
+    special.serial !== before.special?.serial &&
+    after.lots[special.tile]?.owner === special.owner
+  ) {
+    return { title: special.level ? 'Nova estrela' : 'Novo imóvel', tile: special.tile, special }
+  }
   for (const i of Object.keys(after.lots).map(Number)) {
     const old = before.lots[i],
       lot = after.lots[i]

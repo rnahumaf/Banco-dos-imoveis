@@ -6,6 +6,7 @@ import { chime, footstep, soundtrack } from '../audio'
 import { character, balloon, boat, plane } from './characters'
 import { signsFor } from './deeds'
 import { changeInProperty } from '../ownership'
+import type { Special } from '../../shared/attractions'
 import { group, kit, pos, tau } from './model'
 import { worldScale } from './layout'
 import { addresses, nodes as at, link, facing, waiting, plaza } from './streets'
@@ -15,7 +16,8 @@ import { landscape, ocean } from './scenery'
 import { Navigation, clamp } from './navigation'
 import { diceOverlay } from './dice'
 
-export type Cue = 'dice' | 'walk' | 'travel' | 'event' | { tile: number; title: string } | null
+export type Cue =
+  'dice' | 'walk' | 'travel' | 'event' | { tile: number; title: string; special?: Special } | null
 type Animation = { trip: Trip; start: number; dice: number; walk: number; flight: number; pause: number }
 const stepTime = 910
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -133,7 +135,17 @@ export function createMap(
     if (i !== undefined) icons[i]?.click()
   }
   stage.addEventListener('click', selectSign)
-  let revealUntil = 0
+  let revealUntil = 0,
+    revealStarted = 0
+  const noteGroup = group(scene)
+  const notes = Array.from({ length: 7 }, (_, i) => {
+    const note = group(noteGroup)
+    const paint = i % 2 ? '#ffbb22' : '#fff5ba'
+    k.bulb(note, paint, -0.114, 0, 0, 0.15, 0.115, 0.09)
+    k.box(note, paint, 0, 0.24, 0, 0.064, 0.53, 0.064)
+    k.box(note, paint, 0.098, 0.42, 0, 0.25, 0.095, 0.074).rotation.z = -0.46
+    return note
+  })
   const signs = Array.from(stage.querySelectorAll<HTMLElement>('[data-fork]'))
   const markers = [floorArrow(k, scene, 0), floorArrow(k, scene, 1)]
   let hover: Way | undefined
@@ -233,7 +245,8 @@ export function createMap(
     if (change && !reduced.matches && !animation && !nav.aerial && next.status === 'playing') {
       nav.reset()
       if (!next.lots[change.tile].mortgage) cheer(change.tile)
-      revealUntil = performance.now() + 2200
+      revealStarted = performance.now()
+      revealUntil = revealStarted + (change.special ? 3900 : 2200)
       setCue(change)
     }
   }
@@ -322,13 +335,26 @@ export function createMap(
     }
     if (cue && typeof cue === 'object' && now >= revealUntil) setCue(null)
     const reveal = cue && typeof cue === 'object' ? cue.tile : undefined
+    const effect = cue && typeof cue === 'object' ? cue.special : undefined
+    const showTime = now - revealStarted
+    const spread = effect?.moves?.length ? ease(clamp((3100 - showTime) / 1100, 0, 1)) : 0
+    noteGroup.visible = effect?.tile === 2 && !nav.aerial
+    if (noteGroup.visible)
+      notes.forEach((note, i) => {
+        const u = ((showTime + 260 * i) % 1850) / 1850
+        const angle = i * 2.4 + u * 1.2
+        note.position.copy(at[2]).add(pos(2.3 * Math.cos(angle), 1.35 + 3.6 * u, 2.3 * Math.sin(angle)))
+        note.scale.setScalar(1.15 * Math.sin(Math.PI * u))
+        note.quaternion.copy(nav.camera.quaternion)
+        note.rotateZ(0.25 * Math.cos(4 * u + i))
+      })
     let musicTile =
       reveal ?? (animation && cue === 'dice' ? animation.trip.from : (follow?.pos ?? active.pos))
     const markerAt = pos(0, 0, 0)
     const lastWalker = animation
       ? follow
       : reveal !== undefined
-        ? room.players.find((p) => p.pos === reveal && p.id === room.last?.id)
+        ? room.players.find((p) => p.pos === reveal && p.id === (effect?.owner ?? room.last?.id))
         : null
     for (const p of room.players) {
       if (p.out && p !== lastWalker) continue
@@ -413,14 +439,34 @@ export function createMap(
           nav.chase(loc, yaw, kind === 'balloon' ? 13 : 10.5, kind === 'balloon' ? 1.55 : 1, 0.65)
         }
       }
+      // O concerto e o bondinho usam as ruas nos dois sentidos. Ao chegar, cada um ocupa a sua vaga.
+      const march = effect?.moves?.find((m) => m.id === p.id)
+      if (march) {
+        const f = Math.max(0, (showTime - 65 * p.color) / 380)
+        const index = Math.floor(f)
+        if (index < march.path.length) {
+          const from = index ? march.path[index - 1] : march.from
+          const to = march.path[index]
+          const road = link(from, to) ?? link(to, from)
+          const t = f - index
+          const s = (road.i === from ? t : 1 - t) * road.length
+          const point = road.point(s)
+          point.y += padHeight * clamp((3.1 - Math.min(s, road.length - s)) / 0.24, 0, 1)
+          const settle = index + 1 === march.path.length ? ease(clamp((t - 0.62) / 0.38, 0, 1)) : 0
+          loc.lerp(point, 1 - settle)
+          yaw = road.heading + (road.i === from ? 0 : Math.PI)
+          walking = true
+          stridePhase = f * Math.PI * 4
+        }
+      }
       if (lead && !ride) {
         const fork = room.stage === 'route' && !animation
         // Abre o enquadramento na decisão e quando há muita gente na praça.
         const crowded = peers.length >= 3
         const tile = reveal ?? p.pos
         if (nav.follow && !nav.aerial && !animation && board[tile].price && !fork) {
-          nav.frameLot(tile)
-          if (p.pos === tile) yaw = addresses[tile].yaw + Math.PI
+          nav.frameLot(tile, spread)
+          if (!walking && p.pos === tile) yaw = addresses[tile].yaw + Math.PI
         } else if (walking) nav.chase(loc, yaw, 9.6, 0.95, 1.7)
         else if (fork)
           nav.chase(loc, yaw, crowded ? 11.46 : 10.35, 0.65, crowded ? 1.35 : 1.81, crowded ? 0.595 : 0.525)

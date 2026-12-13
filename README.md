@@ -1,4 +1,4 @@
-# Banco dos Imóveis V6
+# Banco dos Imóveis V7
 
 [Jogue no navegador](https://bancodosimoveis.pages.dev). [O treino em 3D](https://bancodosimoveis.pages.dev/treino) funciona sem conta e fica salvo no navegador. As partidas online exigem cadastro com e-mail e senha.
 
@@ -7,7 +7,7 @@
 1. Selecione **Criar sala**. Escolha o prazo de cada turno e o número de rodadas.
 2. Copie o link ou use **Convidar**. Para mandar convites por e-mail, confirme seu endereço no perfil. Quem abrir o link pode entrar com uma conta existente ou criar uma.
 3. Inicie a partida quando todos entrarem. Cada sala aceita de duas a seis pessoas. Quem criou a sala pode remover um participante e impedir seu retorno.
-4. Em **Regras automáticas**, defina o lance máximo, a reserva de caixa, a direção preferida e as opções de compra e reforma por prazo vencido. Só você vê seus limites. O botão **Como jogar** explica os aluguéis, os leilões, as dívidas e a pontuação.
+4. Em **Regras automáticas**, defina a reserva de caixa, a direção preferida e as opções de compra e reforma por prazo vencido. Só você vê seus limites. O botão **Como jogar** explica as atrações, os aluguéis, as dívidas e a pontuação.
 5. Abra **Minhas salas** para retomar o jogo. O perfil guarda os resultados, as pessoas com quem você jogou e os amigos que marcou com estrela.
 
 Cada link contém o código de acesso de uma sala privada. Compartilhe-o apenas com os convidados. As partidas não têm valor monetário real.
@@ -18,7 +18,16 @@ A câmera em **3ª pessoa** segue o personagem. Arraste para girar e inclinar, a
 
 No **Raio-X**, escolha **Preço**, **Aluguel** ou **IPTU** para comparar valores. Abra **Mais** para localizar imóveis à venda, seus imóveis, donos, danos, hipotecas, o festival da vez, viagens, eventos ou jogadores. Só as casas que correspondem ao realce ficam coloridas. Toque em uma casa para abrir a ficha.
 
-O mapa tem 36 casas e quatro bifurcações. **Lançar dados** move o personagem de 2 a 12 casas. **Passeio** usa um só dado, de 1 a 6 casas, e dá R$ 25. O personagem anda pelo centro da pista e os demais aguardam nas laterais das praças. Se ainda restarem passos em uma bifurcação, toque na seta pintada no chão ou escolha **Esquerda** ou **Direita** no painel. A via principal azul percorre seis casas até a próxima bifurcação. O atalho rosa percorre quatro e cobra R$ 45 a cada escolha. Se faltar dinheiro, o restante vira dívida. O servidor registra só o trecho percorrido e pede outra escolha se houver novo cruzamento. É possível fechar e retomar o jogo entre essas decisões. O prazo continua o mesmo.
+O mapa tem 36 casas e quatro bifurcações. Em condições normais, **Lançar dados** move o personagem de 2 a 12 casas. **Passeio** usa um só dado, de 1 a 6 casas, e dá R$ 25. Os botões mostram o alcance da próxima jogada, já com os efeitos ativos.
+
+Quando chegar a uma bifurcação com passos disponíveis, toque na seta pintada no chão ou escolha a direção no painel. Você usa todos os passos em qualquer uma das pistas. Os números de imóveis à venda e de imóveis que cobram aluguel abrangem todo o trecho até a próxima praça.
+
+| Direção | Tarifa | Até a mesma praça | Imóveis no trecho |
+| --- | --- | --- | --- |
+| Esquerda, via azul | Grátis | 6 passos | 4 |
+| Direita, atalho rosa | R$ 43 ou um passe | 4 passos | 2 |
+
+Com cinco passos, por exemplo, pela esquerda ainda falta um passo para a praça. Pela direita, você já escolhe o próximo caminho e tem um passo para gastar. O atalho antecipa o bônus de R$ 300 por volta. Se faltar dinheiro para a tarifa, a diferença vira dívida. O servidor registra só o trecho percorrido. Você pode fechar o jogo e decidir a próxima direção ao voltar, dentro do mesmo prazo.
 
 A **Legenda** reúne os símbolos impressos no piso. A letra e a cor de cada imóvel identificam seu par, de A a L. Se uma pessoa mantiver os dois imóveis do par ativos, os aluguéis sobem 50%. S marca a saída, V indica viagem, + dá bônus, − cobra taxa e ? indica a mina. No Raio-X, os números de jogador acompanham a posição de cada pessoa em todos os filtros. Abra a lista de posições e selecione um nome para centralizar a câmera.
 
@@ -39,9 +48,17 @@ A trilha acompanha a ilha em foco durante o percurso e ao consultar imóveis. O 
 | Ilha das Artes | Passeio entre arcos | Choro |
 | Vale do Café | Varanda ao entardecer | Bossa nova |
 
+## Atrações
+
+Ao cair num imóvel livre, escolha **Comprar** ou **Passar**. Se passar ou não tiver saldo suficiente, o imóvel continua à venda. Cada um dos 24 imóveis tem uma atração que entra em ação na compra e em cada uma das duas melhorias. A ficha mostra o efeito da próxima estrela. A regra vale também para ações automáticas e melhorias da colheita. Reparar, hipotecar ou quitar não ativa a atração.
+
+- **Teatro Amazonas** reúne os jogadores pelo caminho mais curto, inclusive na contramão. O limite é de 5, 6 ou 7 casas conforme as estrelas. Quem chega ao teatro para na entrada. O concerto e o bondinho dos Arcos da Lapa só mudam posições. O trajeto não cobra aluguéis nem tarifas, não rende bônus ou carimbos e não dispara novas viagens.
+- **Cristo Redentor** paga pelas fotos e reduz à metade a próxima rolagem de quem comprou ou melhorou o imóvel. Com 7 nos dados, o personagem anda 4 casas. Passos extras ficam guardados até a lentidão acabar. O café do Museu do Café tira a lentidão. Nas partidas salvas, o Cristo ocupa o terreno do Pão de Açúcar e mantém o par, o valor, o dono e as estrelas. O passeio de balão ainda passa pelo Pão de Açúcar.
+- **Ponte JK** dá passes para o atalho, **Farol da Barra** cobre parte do próximo aluguel e **Forte do Presépio** evita danos e o custo do reparo. Consulte os efeitos pendentes em **Meus imóveis** e os resultados em **Jogadas**.
+
 ## Administrar os imóveis
 
-O piso ganha a cor e o número de quem comprou ou arrematou o imóvel. A placa de **Aluga-se** mostra o nome, as estrelas e o aluguel em vigor. Ela também indica dano, interdição ou hipoteca. Toque na placa para abrir a ficha. No **Raio-X**, os filtros **Donos** e **Meus imóveis** mostram as estrelas de cada terreno.
+O piso ganha a cor e o número de quem comprou o imóvel. A placa de **Aluga-se** mostra o nome, as estrelas e o aluguel em vigor. Ela também indica dano, interdição ou hipoteca. Toque na placa para abrir a ficha. No **Raio-X**, os filtros **Donos** e **Meus imóveis** mostram as estrelas de cada terreno.
 
 Todo imóvel começa com uma estrela. O aluguel básico equivale a 25% do preço. Duas estrelas dobram o aluguel básico e três o triplicam. O jogo aplica os efeitos do par, do festival e dos danos antes de arredondar o valor. A ação **Melhorar** mostra o aluguel previsto. Partidas anteriores mantêm as melhorias já feitas.
 
@@ -74,7 +91,7 @@ Abra [a versão local](http://127.0.0.1:8788). Para recarregamento automático d
 
 Execute `npm run simulate` para comparar 10 combinações de estratégias em partidas de 8, 12 e 20 rodadas, com 2 a 6 pessoas. O padrão de 200 repetições por cenário totaliza 6.000 partidas. Para escolher outro número, use `npm run simulate -- 500`. O script usa dados locais, alterna a ordem inicial, controla o sorteio por pessoa e rodada e verifica os saldos, prazos e a conclusão das partidas.
 
-Na comparação com 600 duelos entre rotas fixas, a direita venceu 582 na V4 e 303 na V5. Nos 200 duelos de 20 rodadas entre quem sempre recusa o aluguel e quem paga quando pode, a recusa venceu 142 vezes na V4 e 102 na V5. Os dois cenários usam dois dados e as mesmas regras de compra. Os resultados descrevem essas estratégias simuladas. Outras escolhas de investimento, leilão e rota podem alterar o resultado.
+Nas 15.000 partidas simuladas da V7, 1.500 duelos compararam duas estratégias que sempre escolhem a mesma direção, com dois dados e a mesma regra de compra. Com a tarifa de R$ 43, a direita venceu 47% dos duelos de 8 rodadas, 51% dos de 12 e 56,8% dos de 20. Foram 774 vitórias em 1.500 duelos (51,6%). Os percentuais medem essas estratégias fixas e podem variar quando as pessoas escolhem a cada bifurcação.
 
 ## Publicação nesta máquina
 

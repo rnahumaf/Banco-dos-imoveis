@@ -35,8 +35,9 @@ import { Board, type MapHandle } from './board'
 import type { Cue } from './world/engine'
 import { animals, themes } from './world/layout'
 import { Decision, EconomyBar, Portfolio, PropertyOps } from './economy'
+import { Attraction } from './attraction'
 import { Ownership, Rating } from './rating'
-import { journeys, type Way } from '../shared/routes'
+import { journeys, totalSteps, type Way } from '../shared/routes'
 import './map.css'
 import { Modal, type Show } from './common'
 import { training } from './client'
@@ -181,6 +182,11 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                       'À venda'
                     )}
                   </p>
+                  <Attraction
+                    tile={tile}
+                    level={owner ? Math.min(2, g.lots[tile].level + 1) : 0}
+                    complete={g.lots[tile]?.level === 2}
+                  />
                   {owner?.id === id &&
                     !finished &&
                     (canImprove || (mine && g.stage === 'manage' && tile === me.pos && !cue) ? (
@@ -218,6 +224,9 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
               <p>
                 Aluguel <b>{money(rent(g, cue.tile))}</b>
               </p>
+              {cue.special && (
+                <Attraction tile={cue.tile} level={cue.special.level} result={cue.special.detail} />
+              )}
             </div>
           ) : cue ? (
             <div className="action-progress" aria-live="polite">
@@ -236,6 +245,13 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                 {cue !== 'dice' && g.last && (
                   <p>
                     {g.last.dice.join(' + ')} {g.last.dice.length === 1 ? 'no dado' : 'nos dados'}
+                    {g.last.modifier && (
+                      <>
+                        {' '}
+                        · {g.last.modifier} · {totalSteps(g.last)}{' '}
+                        {totalSteps(g.last) === 1 ? 'passo' : 'passos'}
+                      </>
+                    )}
                   </p>
                 )}
               </div>
@@ -259,6 +275,13 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                 <h2>{turn}</h2>
                 {!demo && g.deadline && <Clock end={g.deadline} />}
               </div>
+              {g.stage !== 'roll' && g.last?.modifier && (
+                <p className="roll-result">
+                  {g.last.modifier} · {g.last.dice.join(' + ')}{' '}
+                  {g.last.dice.length === 1 ? 'no dado' : 'nos dados'} → {totalSteps(g.last)}{' '}
+                  {totalSteps(g.last) === 1 ? 'passo' : 'passos'}
+                </p>
+              )}
               <Decision {...{ g, move, busy, mine, demo }} preview={setHover} />
             </>
           )}
@@ -266,7 +289,14 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
         <div className="news" aria-live="polite">
           <MapPin />
           <span>
-            {cue && typeof cue !== 'object' ? 'Acompanhe a jogada no mapa.' : g.log[0]}
+            {cue
+              ? typeof cue === 'object' && cue.special
+                ? g.players.find((p) => p.id === cue.special?.owner)?.name +
+                  ' ativou a atração de ' +
+                  board[cue.tile].name +
+                  '.'
+                : 'Acompanhe a jogada no mapa.'
+              : g.log[0]}
             {!cue && g.last?.prize && !g.log[0].includes('visitou o festival') && (
               <b className="earned">
                 Festival · {g.players.find((p) => p.id === g.last?.id)?.name} +{money(g.last.prize)}

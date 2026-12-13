@@ -12,7 +12,8 @@ export type Contact = Person & { games: number; friend: boolean }
 export type Invite = { code: string; name: string; sender: string }
 export type Account = Person & { email: string; verified: boolean }
 export type Home = { user: Account; rooms: Summary[]; invites: Invite[]; contacts: Contact[] }
-export const ruleText = (r: Rules) => (r.bid ? 'Lance de até ' + r.bid + '%' : 'Sem lances automáticos')
+export const ruleText = (r: Rules) =>
+  (r.way === 1 ? 'Atalho' : 'Via principal') + ' · ' + (r.buy ? 'Comprar' : 'Passar')
 export const codePattern = /^[2-9A-HJ-NP-Z]{12}$/
 export function cleanCode(s: string) {
   return s.toUpperCase().replace(/[\s-]/g, '')

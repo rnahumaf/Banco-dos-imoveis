@@ -96,7 +96,7 @@ test('reconexão e segundo cruzamento não renovam prazo nem recalculam os dados
 test('prazo vencido resolve caminho e compra respeitando preferência do jogador', () => {
   const g = setup()
   act(g, '0', { type: 'start' }, 0)
-  act(g, '0', { type: 'rules', rules: { bid: 60, reserve: 300, buy: true, way: 1 } }, 0)
+  act(g, '0', { type: 'rules', rules: { reserve: 300, buy: true, way: 1 } }, 0)
   act(g, '0', { type: 'roll' }, 36, () => 1)
   assert.equal(expire(g, 168 * HOUR), 1)
   assert.equal(g.players[0].pos, 6)
@@ -157,7 +157,7 @@ test('estado antigo preserva imóveis, compra pendente e regras sem caminho salv
   )
   assert.equal(g.lots[2].owner, '1')
 })
-test('uma compra não estende o prazo e um leilão respeita a reserva', () => {
+test('a oferta não estende o prazo e passar deixa o imóvel livre sem cobrar dos rivais', () => {
   const g = setup()
   act(g, '0', { type: 'start' }, 0)
   const when = 168 * HOUR
@@ -168,12 +168,14 @@ test('uma compra não estende o prazo e um leilão respeita a reserva', () => {
   assert.equal(g.stage, 'buy')
   assert.equal(g.deadline, when)
   assert.throws(() => act(g, '0', { type: 'buy' }, when))
-  act(g, '0', { type: 'rules', rules: { bid: 0, reserve: 0, buy: false } }, 1)
-  act(g, '2', { type: 'rules', rules: { bid: 150, reserve: 1650, buy: true } }, 1)
+  act(g, '0', { type: 'rules', rules: { reserve: 0, buy: false } }, 1)
   assert.equal(expire(g, when), 1)
   assert.equal(g.turn, 1)
-  assert.equal(g.lots[2].owner, '1')
-  assert.equal(g.players[1].cash, 1640)
+  assert.equal(g.lots[2], undefined)
+  assert.deepEqual(
+    g.players.map((p) => p.cash),
+    [1800, 1800, 1800],
+  )
   assert.equal(g.deadline, 2 * when)
   assert.equal(expire(g, 2 * when - 1), 0)
 })
@@ -187,6 +189,7 @@ test('aluguel de par, uma melhoria por turno e patrimônio', () => {
   assert.throws(() => act(g, '0', { type: 'improve', tile: 1 }, 1))
   assert.equal(rent(g, 2), 165)
   assert.equal(worth(g, g.players[0]), before)
+  g.players.forEach((p) => (p.pos = 0))
   act(g, '0', { type: 'roll' }, 2, () => 0)
   act(g, '0', { type: 'route', way: 0 }, 2)
   act(g, '0', { type: 'pass' }, 2)
@@ -384,7 +387,8 @@ test('Passeio usa um único dado e só paga na rolagem válida, mesmo com descon
   const saved: typeof g = JSON.parse(JSON.stringify(g))
   expire(saved, saved.deadline!, () => 5)
   assert.equal(saved.players[0].pos, 1)
-  assert.equal(saved.players[0].cash, 1800 + strollReward - board[1].price)
+  assert.equal(saved.players[0].cash, 1800 + strollReward - board[1].price + 12)
+  assert.match(saved.special!.detail, /R\$ 12/)
   assert.equal(saved.turn, 1)
   expire(saved, saved.deadline!, () => 2)
   assert.equal(saved.last!.dice.length, 2)

@@ -11,7 +11,7 @@ import {
   wonFestival,
   ranking,
   operations,
-  rent,
+  rentDue,
   worth,
   type Action,
   type Game,
@@ -26,15 +26,7 @@ function random(seed: number) {
   }
 }
 type Plan =
-  | 'esquerda'
-  | 'direita'
-  | 'misto'
-  | 'recusar'
-  | 'leiloar'
-  | 'automático'
-  | 'investir'
-  | 'passeio'
-  | 'festival'
+  'esquerda' | 'direita' | 'misto' | 'recusar' | 'poupar' | 'automático' | 'investir' | 'passeio' | 'festival'
 function action(g: Game, p: Player, plan: Plan, pick: (n: number) => number): Action {
   const i = p.pos
   const improve = (j: number) =>
@@ -43,9 +35,9 @@ function action(g: Game, p: Player, plan: Plan, pick: (n: number) => number): Ac
     case 'route':
       return { type: 'route', way: plan === 'esquerda' ? 0 : plan === 'direita' ? 1 : (pick(2) as 0 | 1) }
     case 'rent':
-      return { type: plan === 'recusar' || p.cash < rent(g, i) ? 'default' : 'pay' }
+      return { type: plan === 'recusar' || p.cash < rentDue(g, p) ? 'default' : 'pay' }
     case 'buy':
-      return { type: plan !== 'leiloar' && p.cash - board[i].price >= 300 ? 'buy' : 'pass' }
+      return { type: p.cash - board[i].price >= (plan === 'poupar' ? 900 : 300) ? 'buy' : 'pass' }
     case 'manage': {
       const op = improve(i)
       return op ? { type: op.type, tile: i } : { type: 'pass' }
@@ -82,7 +74,7 @@ function match(plans: Plan[], rounds: number, run: number) {
     if (plan === 'automático') assert.equal(expire(g, clock, draw), 1)
     else
       for (let n = 0; g.status === 'playing' && p === g.players[g.turn] && g.round === keep; n++) {
-        assert.ok(n < 10, 'Turno sem saída')
+        assert.ok(n < 20, 'Turno sem saída')
         assert.equal(g.deadline, clock)
         act(g, p.id, action(g, p, plan, draw), clock - 1, draw)
       }
@@ -101,7 +93,7 @@ assert.ok(Number.isInteger(samples) && samples > 0)
 const scenarios: Plan[][] = [
   ['direita', 'esquerda'],
   ['recusar', 'misto'],
-  ['leiloar', 'misto'],
+  ['poupar', 'misto'],
   ['investir', 'misto'],
   ['esquerda', 'direita', 'misto'],
   ['passeio', 'misto'],

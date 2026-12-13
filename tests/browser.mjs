@@ -115,8 +115,8 @@ try {
   await click(b, 'Salvar regras')
   await visible(b, 'Regras salvas para esta partida.')
   await b.reload()
-  await visible(b, 'Lance de até 80% · Reserva de R$ 615')
-  await visible(a, 'Lance de até 80% · Reserva de R$ 300')
+  await visible(b, 'Atalho · Comprar · Reserva de R$ 615')
+  await visible(a, 'Via principal · Comprar · Reserva de R$ 300')
   await b.getByRole('button', { name: /Regras automáticas/ }).click()
   assert.equal(await b.getByLabel('Caminho quando o prazo acabar').inputValue(), '1')
   assert.ok(await b.getByLabel(/Reparar ou melhorar/).isChecked())
@@ -127,27 +127,43 @@ try {
   await a.locator('.route-picker button').first().waitFor()
   const routeText = await a.locator('.route-picker').textContent()
   assert.equal(await a.locator('.route-picker button').count(), 2)
+  assert.match(
+    await button(a, 'Esquerda').getAttribute('aria-description'),
+    /Grátis. 6 passos até a praça. 4 à venda/,
+  )
+  assert.match(
+    await button(a, 'Direita').getAttribute('aria-description'),
+    /R\$ 43. 4 passos até a praça. 2 à venda/,
+  )
   await a.reload()
   await a.locator('.route-picker button').first().waitFor()
   assert.equal(await a.locator('.route-picker').textContent(), routeText)
   await b.locator('.route-picker button:disabled').first().waitFor()
-  async function finishTurn(p, waitFor, way, trade) {
+  async function finishTurn(p, waitFor, way, trade, initial) {
     for (let n = 0; n < 4; n++) {
-      await button(p, 'Esquerda').waitFor()
-      assert.deepEqual(await p.locator('.route-picker button').allTextContents(), ['Esquerda', 'Direita'])
-      assert.equal(await p.locator('.spot.path-0,.spot.path-1,.spot .pin').count(), 0)
-      await button(p, 'Seguir à direita').waitFor()
-      assert.equal(await p.locator('[data-fork]:not([hidden])').count(), 2)
-      assert.equal(await p.locator('[data-fork] svg').count(), 0)
-      const applied = p.waitForResponse((res) => res.url() === base + '/api/act')
-      if (way === 1) await button(p, 'Seguir à direita').tap()
-      else await click(p, 'Esquerda')
-      const response = await applied
-      assert.ok(response.ok())
-      const state = await response.json()
+      let state = initial
+      if (!state || state.stage === 'route') {
+        await button(p, 'Esquerda').waitFor()
+        assert.deepEqual(
+          await p
+            .locator('.route-picker button')
+            .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label'))),
+          ['Esquerda', 'Direita'],
+        )
+        assert.equal(await p.locator('.spot.path-0,.spot.path-1,.spot .pin').count(), 0)
+        await button(p, 'Seguir à direita').waitFor()
+        assert.equal(await p.locator('[data-fork]:not([hidden])').count(), 2)
+        assert.equal(await p.locator('[data-fork] svg').count(), 0)
+        const applied = p.waitForResponse((res) => res.url() === base + '/api/act')
+        if (way === 1) await button(p, 'Seguir à direita').tap()
+        else await click(p, 'Esquerda')
+        const response = await applied
+        assert.ok(response.ok())
+        state = await response.json()
+      }
       assert.equal(state.last.dice.length, p === b ? 1 : 2)
       if (state.stage === 'route') {
-        const steps = state.last.dice.reduce((sum, n) => sum + n, 0) - state.last.path.length
+        const steps = state.last.steps - state.last.path.length
         await p
           .locator('.route-picker strong')
           .filter({ hasText: '· ' + steps + ' passo' })
@@ -167,9 +183,11 @@ try {
   }
   await finishTurn(a, 'Vez de Marcelo', 0, 'Comprar')
   await visible(b, 'Sua vez')
+  const rolled = b.waitForResponse((res) => res.url() === base + '/api/act')
   await button(b, 'Passeio').tap()
-  await b.locator('.route-picker button').first().waitFor()
-  await finishTurn(b, 'Vez de Joana', 1, 'Leiloar')
+  const result = await rolled
+  assert.ok(result.ok())
+  await finishTurn(b, 'Vez de Joana', 1, 'Passar', await result.json())
   await visible(b, 'Vez de Joana')
   await visible(a, 'Sua vez')
   await a.reload()

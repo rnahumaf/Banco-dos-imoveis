@@ -64,10 +64,20 @@ try {
   assert.ok(steps.length >= 4 && steps.length <= 8)
   assert.ok(steps.some((v) => v < 0) && steps.some((v) => v > 0))
   await p.locator('.offering p').filter({ hasText: 'Aluguel R$ 83 com o par' }).waitFor()
+  await p.locator('.turn .attraction').filter({ hasText: 'até 5 casas' }).waitFor()
+  await button('Passar').waitFor()
   await tap('Comprar')
   const reveal = p.locator('.deed-reveal')
   await reveal.getByRole('img', { name: '1 estrela' }).waitFor()
   assert.match(await reveal.innerText(), /R\$ 83/)
+  await reveal.getByText('Concerto na floresta').waitFor()
+  assert.deepEqual(
+    await p.evaluate(() =>
+      JSON.parse(localStorage.getItem('bdi:treino:v3')).players.map((player) => player.pos),
+    ),
+    [2, 2, 2],
+  )
+  await audible()
   // Pula apenas os turnos dos dois robôs para a próxima visita, preservando as compras e melhorias.
   for (let level = 2; level <= 4; level++) {
     await p.evaluate(() => {
@@ -92,6 +102,10 @@ try {
       break
     }
     const expected = level === 2 ? 'R$ 165' : 'R$ 248'
+    await panel
+      .locator('.attraction')
+      .filter({ hasText: 'até ' + (level + 4) + ' casas' })
+      .waitFor()
     await panel.locator('.upgrade-preview').filter({ hasText: expected }).waitFor()
     await panel.getByRole('button', { name: /Melhorar/ }).tap()
     await reveal.getByRole('img', { name: level + ' estrelas' }).waitFor()

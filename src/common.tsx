@@ -14,7 +14,7 @@ import {
   Dices,
   Eye,
   EyeOff,
-  Gavel,
+  Sparkles,
   KeyRound,
   LogIn,
   Mail,
@@ -29,7 +29,6 @@ import {
   X,
 } from 'lucide-react'
 import {
-  bids,
   duration,
   lengths,
   periods,
@@ -525,7 +524,6 @@ export function Settings({
     e.preventDefault()
     const data = new FormData(e.currentTarget)
     submit({
-      bid: Number(data.get('bid')),
       reserve: Number(data.get('reserve')),
       buy: data.has('buy'),
       upgrade: data.has('upgrade'),
@@ -534,17 +532,7 @@ export function Settings({
   }
   return (
     <form onSubmit={update}>
-      <p>Só você vê estes limites. Eles valem para todos os leilões desta sala, mesmo com você offline.</p>
-      <label>
-        Lance máximo
-        <select name="bid" defaultValue={settings.bid}>
-          {bids.map((b) => (
-            <option key={b} value={b}>
-              {b ? b + '% do preço do imóvel' : 'Não participar dos leilões'}
-            </option>
-          ))}
-        </select>
-      </label>
+      <p>Só você vê estas preferências. Elas entram em ação quando o prazo do seu turno termina.</p>
       <label>
         Reserva de caixa (R$)
         <input name="reserve" type="number" defaultValue={settings.reserve} min={0} max={10000} required />
@@ -552,8 +540,8 @@ export function Settings({
       <label>
         Caminho quando o prazo acabar
         <select name="way" defaultValue={settings.way ?? 0}>
-          <option value="0">Esquerda · Via principal grátis</option>
-          <option value="1">Direita · Atalho por {money(shortcutFare)}</option>
+          <option value="0">Esquerda · 6 passos até a outra ilha · Grátis</option>
+          <option value="1">Direita · 4 passos até a outra ilha · {money(shortcutFare)}</option>
         </select>
       </label>
       <label className="check">
@@ -566,8 +554,8 @@ export function Settings({
       </label>
       <p>
         Se o prazo acabar antes do lançamento, o jogo usa dois dados. A direção salva vale a cada bifurcação.
-        O aluguel sai do saldo, mesmo se consumir a reserva. Se faltar dinheiro, ocorre um desastre. Hipotecas
-        exigem sua decisão.
+        O aluguel pode consumir a reserva. Se faltar dinheiro, o seguro cobre o dono e você assume a dívida.
+        As atrações também valem nas jogadas automáticas. Só você pode hipotecar um imóvel.
       </p>
       <button className="green" disabled={busy}>
         <Settings2 />
@@ -586,17 +574,17 @@ export function Guide({ close }: { close: () => void }) {
     [
       Dices,
       'Lance os dados',
-      `Comece com R$ 1.800. Use dois dados para avançar de 2 a 12 casas ou escolha Passeio para ganhar ${money(strollReward)} e andar de 1 a 6 casas. Se o imóvel estiver livre, compre ou abra um leilão. Se tiver dono, confira o aluguel.`,
+      `Comece com R$ 1.800. Use dois dados para avançar de 2 a 12 casas ou escolha Passeio para ganhar ${money(strollReward)} e andar de 1 a 6 casas. Compre o imóvel ou passe a vez. Ao passar, ele continua à venda. Se tiver dono, confira o aluguel.`,
     ],
     [
       Signpost,
       'Escolha o caminho',
-      `A seta azul indica a via principal, com seis casas até a próxima bifurcação. A rosa leva pelo atalho, com quatro casas e tarifa de ${money(shortcutFare)} por uso. Cada volta rende R$ 300. O que faltar para pagar a tarifa sai dos próximos bônus de volta. O prazo vale para o turno inteiro.`,
+      `Os passos dos dados valem nas duas pistas. A azul tem quatro imóveis e é grátis. A rosa custa ${money(shortcutFare)} e chega à mesma ilha em quatro passos, dois a menos que a azul. Você se aproxima mais cedo do bônus de R$ 300 por volta. Um passe elimina a tarifa. O que faltar para pagar sai dos próximos bônus de volta.`,
     ],
     [
       Plane,
       'Embarque nas casas de viagem',
-      'Um barco, balão ou avião leva você direto a outro imóvel. Lá você pode comprar, leiloar ou pagar aluguel. O transporte não rende o bônus de volta. A mina pode dar lucro ou prejuízo e a colheita melhora de graça um imóvel ou paga R$ 180.',
+      'Um barco, balão ou avião leva você direto a outro imóvel. Lá você pode comprar, passar a vez ou pagar aluguel. O transporte não rende o bônus de volta. A mina pode dar lucro ou prejuízo e a colheita melhora de graça um imóvel ou paga R$ 180.',
     ],
     [
       Map,
@@ -624,14 +612,14 @@ export function Guide({ close }: { close: () => void }) {
       `Termine uma jogada em cada ilha e ganhe R$ 240 ao completar o passaporte. O festival muda de ilha a cada duas rodadas. Na ilha em festa os aluguéis sobem 25%. Ganhe ${money(festivalReward)} na primeira visita de cada edição. Vale a casa de chegada, inclusive após uma viagem.`,
     ],
     [
-      Gavel,
-      'Defina seu lance',
-      'Se alguém recusar uma compra, os demais concorrem com lances automáticos a partir de 60% do preço. O maior limite vence e paga R$ 10 acima do segundo, sem ultrapassar seu teto. Lance único paga o mínimo. Empates vão a sorteio.',
+      Sparkles,
+      'Ative a atração',
+      'Cada compra ou nova estrela ativa a atração do imóvel. Confira o efeito antes de decidir. O concerto do Teatro Amazonas aproxima todos pelas pistas. Esses deslocamentos não ativam as casas, as tarifas nem os bônus de volta. No Cristo Redentor, a próxima soma cai pela metade e arredonda para cima. Os passos extras ficam guardados até passar a lentidão.',
     ],
     [
       Timer,
       'Jogue no seu tempo',
-      'O prazo vale para o turno inteiro, incluindo o caminho e a compra. Ao expirar, o jogo usa suas regras. A reserva protege seu caixa nos leilões e nas compras automáticas. Você pode voltar pelo link ou por Minhas salas.',
+      'O prazo vale para o turno inteiro, incluindo o caminho e a compra. Ao expirar, o jogo usa suas regras. A reserva protege seu caixa nas compras e reformas automáticas. Você pode voltar pelo link ou por Minhas salas.',
     ],
     [
       Trophy,

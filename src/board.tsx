@@ -28,6 +28,8 @@ import { soundtrack } from './audio'
 import { exits, journeys, directions, type Way } from '../shared/routes'
 import { filters, highlights, type Filter } from './xray'
 import { Rating } from './rating'
+import { routeInfo } from './attraction'
+import { attraction } from '../shared/attractions'
 import { deed } from './ownership'
 import { places } from './places'
 import { stops, worldScale } from './world/layout'
@@ -448,6 +450,7 @@ export function Board({
             <button
               key={i}
               aria-label={'Seguir à ' + d.toLowerCase()}
+              aria-description={fork ? routeInfo(g, i as Way).description : undefined}
               data-fork={i}
               disabled={!choose || !fork}
               className={'road-choice path-' + i}
@@ -526,6 +529,31 @@ export function Board({
             </div>
           </div>
         )}
+        {cue && typeof cue === 'object' && cue.special && (
+          <div className="rolling special-title">
+            <PartyPopper />
+            {attraction(cue.tile, cue.special.level).title}
+          </div>
+        )}
+        {expanded && fork && !xray && !inspect && (
+          <div className="fork-legend">
+            {directions.map((d, i) => {
+              const info = routeInfo(g, i as Way)
+              return (
+                <div key={d} className={'path-' + i}>
+                  <b>
+                    {d} · {info.price}
+                  </b>
+                  <span>{info.length}</span>
+                  <span>
+                    {info.offers} · {info.rentals}
+                  </span>
+                </div>
+              )
+            })}
+            <strong>Mesmos passos. O atalho aproxima o bônus de volta.</strong>
+          </div>
+        )}
         {cue === 'dice' && (
           <div className="rolling">
             <Dices />
@@ -534,7 +562,7 @@ export function Board({
         )}
         {expanded && !xray && !inspect && !cue && g.players[g.turn].id === id && g.status === 'playing' && (
           <button className="back-choice gold" onClick={expand}>
-            {fork ? 'Escolher direção' : g.stage === 'buy' ? 'Comprar ou leiloar' : 'Voltar ao turno'}
+            {fork ? 'Escolher direção' : g.stage === 'buy' ? 'Comprar ou passar' : 'Voltar ao turno'}
           </button>
         )}
       </div>

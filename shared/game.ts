@@ -1,8 +1,8 @@
 import { directions, exits, journeys, remaining, type Trip, type Way } from './routes'
+import { adjustedSteps, attraction, toward, type Perks, type Special } from './attractions'
 export const HOUR = 3_600_000
 export const periods = [1, 12, 24, 72, 168]
 export const lengths = [8, 12, 20]
-export const bids = [0, 60, 80, 100, 120, 150]
 export const colors = ['#e44135', '#1977d7', '#e7a00a', '#118a56', '#874ac6', '#e13f8f']
 export const districts = [
   '#119e87',
@@ -60,7 +60,7 @@ export const board: Tile[] = [
   place('Avenida Paulista', 'Paulista', 'São Paulo', 400, 6),
   special('Regata da Bahia', 'Regata', 'event'),
   place('Arcos da Lapa', 'Lapa', 'Rio de Janeiro', 400, 7),
-  place('Pão de Açúcar', 'Pão de Açúcar', 'Rio de Janeiro', 460, 7),
+  place('Cristo Redentor', 'Cristo', 'Rio de Janeiro', 460, 7),
   place('Estação das Docas', 'Docas', 'Belém', 200, 8),
   special('Barco do Amazonas', 'Barco', 'event'),
   place('Forte do Presépio', 'Presépio', 'Belém', 240, 8),
@@ -75,8 +75,8 @@ export const board: Tile[] = [
   place('Estação da Luz', 'Luz', 'São Paulo', 390, 11),
 ]
 export type Person = { id: string; name: string }
-export type Rules = { bid: number; reserve: number; buy: boolean; way?: Way; upgrade?: boolean }
-export const defaults: Rules = { bid: 80, reserve: 300, buy: true }
+export type Rules = { reserve: number; buy: boolean; way?: Way; upgrade?: boolean }
+export const defaults: Rules = { reserve: 300, buy: true }
 export type Player = Person & {
   color: number
   cash: number
@@ -85,6 +85,7 @@ export type Player = Person & {
   debt?: number
   stamps?: number[]
   festivalVisit?: number
+  perks?: Perks
 }
 export type Lot = { owner: string; level: number; damage?: number; mortgage?: number }
 export type Game = {
@@ -104,6 +105,7 @@ export type Game = {
   improved: boolean
   deadline: number | null
   last: Trip | null
+  special?: Special
   log: string[]
 }
 export type Action =
@@ -128,7 +130,8 @@ function log(g: Game, note: string) {
 }
 export function view(game: Game, id: string, version: number): Room {
   const { blocked, rules, ...room } = game
-  return { ...room, settings: rules[id], version }
+  const { reserve, buy, way, upgrade } = rules[id]
+  return { ...room, settings: { reserve, buy, way, upgrade }, version }
 }
 export function create(code: string, admin: Person, options: Options): Game {
   check(periods.includes(options.hours) && lengths.includes(options.rounds), 'Confira o prazo e as rodadas.')
@@ -190,7 +193,7 @@ export const festival = (round: number) => season(round) % 4
 export const festivalReward = 100
 export const wonFestival = (p: Player, round: number) => p.festivalVisit === season(round)
 export const repairCost = (i: number) => Math.round(board[i].price * 0.15)
-export const shortcutFare = 45
+export const shortcutFare = 43
 export const strollReward = 25
 export const arrears = (amount: number, tile: number) => Math.round(amount * 1.2) + repairCost(tile)
 export const stamps = (p: Player) => p.stamps ?? []
@@ -239,7 +242,10 @@ export function operations(g: Assets, i: number) {
   if (lot.mortgage) choices.push({ type: 'redeem', label: 'Quitar hipoteca', price: lot.mortgage })
   else {
     if (lot.damage) choices.push({ type: 'repair', label: 'Reparar dano', price: repairCost(i) })
-    else if (stars(lot) < maxStars) choices.push({ type: 'improve', label: 'Melhorar', price: cost(i) })
+    else if (stars(lot) < maxStars) {
+      const discount = g.players.find((p) => p.id === lot.owner)?.perks?.discount ?? 0
+      choices.push({ type: 'improve', label: 'Melhorar', price: Math.max(0, cost(i) - discount) })
+    }
     choices.push({ type: 'mortgage', label: 'Hipotecar', price: -Math.round(value(g, i) / 2) })
   }
   return choices
@@ -263,9 +269,12 @@ function manage(g: Game, p: Player, i: number, type: Operation) {
   }[type]
   const rating = type === 'improve' ? ' para ' + starLabel(lot) : ''
   log(g, p.name + ' ' + verb + ' ' + board[i].name + rating + ' por ' + money(Math.abs(op.price)) + '.')
+  if (type === 'improve') {
+    if (p.perks) delete p.perks.discount
+    activate(g, p, i)
+  }
 }
-function collectStamp(g: Game, p: Player) {
-  const area = regionOf(p.pos)
+function collectStamp(g: Game, p: Player, area = regionOf(p.pos)) {
   p.stamps ??= []
   if (p.stamps.includes(area)) return
   p.stamps.push(area)
@@ -274,21 +283,60 @@ function collectStamp(g: Game, p: Player) {
     log(g, p.name + ' completou o passaporte das quatro ilhas e ganhou R$ 240!')
   } else log(g, p.name + ' ganhou o carimbo de ' + islandNames[area] + '.')
 }
+export function rentDue(g: Assets & { round: number }, p: Player) {
+  return Math.max(0, rent(g, p.pos) - (p.perks?.cover ?? 0))
+}
+export function protectedLot(g: Assets, i: number) {
+  return !!g.players.find((p) => p.id === g.lots[i]?.owner)?.perks?.protection
+}
+export function defaultCost(g: Assets & { round: number }, p: Player) {
+  return arrears(rentDue(g, p), p.pos) - (protectedLot(g, p.pos) ? repairCost(p.pos) : 0)
+}
 function settleRent(g: Game, p: Player, refuse: boolean, pick: (n: number) => number) {
   const i = p.pos,
     lot = g.lots[i],
     price = rent(g, i)
   const owner = g.players.find((q) => q.id === lot.owner)!
-  if (!refuse) {
-    check(p.cash >= price, 'Saldo insuficiente para pagar o aluguel.')
-    p.cash -= price
-    owner.cash += price
-    log(g, p.name + ' pagou ' + money(price) + ' de aluguel para ' + owner.name + '.')
+  const due = rentDue(g, p)
+  const fee = defaultCost(g, p)
+  if (!refuse || !due) check(p.cash >= due, 'Saldo insuficiente para pagar o aluguel.')
+  if (p.perks) delete p.perks.cover
+  if (owner.perks?.income) {
+    const extra = owner.perks.income
+    owner.cash += extra
+    delete owner.perks.income
+    log(g, owner.name + ' recebeu ' + money(extra) + ' de bilheteria.')
+  }
+  owner.cash += price
+  if (!refuse || !due) {
+    p.cash -= due
+    log(
+      g,
+      p.name +
+        ' pagou ' +
+        money(due) +
+        ' de aluguel para ' +
+        owner.name +
+        (price > due ? '. O farol cobriu ' + money(price - due) : '') +
+        '.',
+    )
     return
   }
-  const fee = arrears(price, i)
-  owner.cash += price
   p.debt = (p.debt ?? 0) + fee
+  if (owner.perks?.protection) {
+    owner.perks.protection--
+    log(
+      g,
+      'A muralha evitou o dano em ' +
+        board[i].name +
+        '. O seguro pagou o aluguel e ' +
+        p.name +
+        ' assumiu uma dívida de ' +
+        money(fee) +
+        '.',
+    )
+    return
+  }
   lot.damage = (lot.damage ?? 0) + 1
   const [disaster, title] = (
     [
@@ -333,7 +381,13 @@ function advance(g: Game, now: number, removed = false) {
     const next = g.players[index]
     if (!next.out) {
       if (g.round >= 3 && g.round % 2 === 1) {
-        const taxes = bill(g, next.id)
+        let taxes = bill(g, next.id)
+        if (taxes && next.perks?.tax) {
+          const credit = Math.min(next.perks.tax, taxes)
+          taxes -= credit
+          delete next.perks.tax
+          log(g, next.name + ' abateu ' + money(credit) + ' do IPTU com a feira de livros.')
+        }
         if (taxes) {
           log(g, 'IPTU de ' + next.name + ' na rodada ' + g.round + ' · ' + money(taxes) + '.')
           pay(g, next, taxes)
@@ -372,28 +426,168 @@ function pay(g: Game, p: Player, amount: number) {
     log(g, p.name + ' ficou sem recursos e saiu da disputa.')
   }
 }
-function sale(g: Game, i: number, buyer: Player, amount: number, auction: boolean) {
+// A compra e toda nova estrela usam a mesma resolução, inclusive em turnos vencidos e na colheita.
+function activate(g: Game, p: Player, i: number) {
+  const level = g.lots[i].level
+  const { kind, title, amount: n, description } = attraction(i, level)
+  const active = g.players.filter((q) => !q.out)
+  const perks = (p.perks ??= {})
+  const result: Special = {
+    serial: (g.special?.serial ?? 0) + 1,
+    tile: i,
+    owner: p.id,
+    level,
+    detail: description,
+  }
+  const credit = (amount: number) => {
+    p.cash += amount
+    result.detail = p.name + ' recebeu ' + money(amount) + '.'
+  }
+  switch (kind) {
+    case 'market':
+      credit(n * new Set([...stamps(p), regionOf(i)]).size)
+      break
+    case 'concert':
+    case 'tram': {
+      const moving =
+        kind === 'concert'
+          ? active
+          : ranking(g)
+              .filter((q) => !q.out && q !== p)
+              .slice(0, 1)
+      result.moves = moving
+        .map((q) => {
+          const from = q.pos
+          const path = toward(from, i, n)
+          q.pos = path.at(-1) ?? from
+          return { id: q.id, from, path }
+        })
+        .filter((m) => m.path.length > 0)
+      if (kind === 'concert') {
+        const crowd = active.filter((q) => q.pos === i).length
+        const count = result.moves.length
+        const audience = count === 1 ? 'Uma pessoa se aproximou' : count + ' pessoas se aproximaram'
+        result.detail = count
+          ? audience + ' do teatro. ' + crowd + ' de ' + active.length + ' na plateia.'
+          : 'Todos já estavam no teatro para o concerto.'
+      } else if (moving[0]) {
+        result.detail =
+          moving[0].name +
+          (result.moves.length
+            ? ' seguiu de bondinho até ' + board[moving[0].pos].name + '.'
+            : ' já estava nos Arcos da Lapa.')
+      }
+      break
+    }
+    case 'insurance':
+      perks.cover = (perks.cover ?? 0) + n
+      break
+    case 'parade':
+      for (const q of active) {
+        const state = (q.perks ??= {})
+        state.boost = (state.boost ?? 0) + n
+      }
+      break
+    case 'lap':
+      perks.lap = (perks.lap ?? 0) + n
+      break
+    case 'coffee':
+    case 'wind':
+      if (kind === 'coffee') delete perks.slow
+      perks.boost = (perks.boost ?? 0) + n
+      break
+    case 'tax':
+      perks.tax = (perks.tax ?? 0) + n
+      break
+    case 'repair': {
+      let repaired = 0
+      for (const j of holdings(g, p.id).sort((a, b) => board[b].price - board[a].price)) {
+        const lot = g.lots[j]
+        const count = Math.min(lot.damage ?? 0, n - repaired)
+        if (count) {
+          lot.damage = lot.damage! - count
+          repaired += count
+        }
+      }
+      if (repaired) result.detail = 'A equipe reparou ' + repaired + (repaired === 1 ? ' dano.' : ' danos.')
+      else credit(n * 20)
+      break
+    }
+    case 'exhibit':
+      perks.income = (perks.income ?? 0) + n
+      break
+    case 'gardens':
+      credit(n * new Set(holdings(g, p.id).map(regionOf)).size)
+      break
+    case 'bells':
+      for (const other of active) other.cash += other === p ? n * 2 : n
+      break
+    case 'express':
+    case 'bridge':
+      if (kind === 'express') perks.lap = (perks.lap ?? 0) + n
+      perks.passes = (perks.passes ?? 0) + (kind === 'express' ? 1 : n)
+      break
+    case 'flats':
+      credit(n * Math.min(6, holdings(g, p.id).filter((j) => rent(g, j) > 0).length))
+      break
+    case 'sunday':
+      perks.stroll = (perks.stroll ?? 0) + n
+      break
+    case 'view':
+      p.cash += n
+      perks.slow = true
+      break
+    case 'cargo':
+      credit(n + 10 * active.filter((q) => q !== p && regionOf(q.pos) === regionOf(i)).length)
+      break
+    case 'fort':
+      perks.protection = (perks.protection ?? 0) + n
+      break
+    case 'debt':
+      if (p.debt) {
+        const paid = Math.min(n, p.debt)
+        p.debt -= paid
+        result.detail = 'O tesouro abateu ' + money(paid) + ' da dívida de ' + p.name + '.'
+      } else credit(Math.floor(n / 2))
+      break
+    case 'craft':
+      perks.discount = (perks.discount ?? 0) + n
+      break
+    case 'race':
+      perks.minimum = Math.max(perks.minimum ?? 0, n)
+      break
+    case 'trail': {
+      const area = islandNames.findIndex((_, j) => !stamps(p).includes(j))
+      if (area === -1) credit(n)
+      else {
+        collectStamp(g, p, area)
+        result.detail =
+          p.name +
+          ' ganhou o carimbo de ' +
+          islandNames[area] +
+          (stamps(p).length === 4 ? ' e R$ 240 pelo passaporte completo.' : '.')
+      }
+      break
+    }
+    default: {
+      const neverKind: never = kind
+      throw new RuleError('Atração inválida ' + neverKind)
+    }
+  }
+  g.special = result
+  log(g, p.name + ' · ' + title + ' · ' + result.detail)
+}
+function sale(g: Game, buyer: Player) {
+  const i = buyer.pos,
+    amount = board[i].price
+  check(amount > 0 && !g.lots[i] && buyer.cash >= amount, 'Compra indisponível.')
   buyer.cash -= amount
   g.lots[i] = { owner: buyer.id, level: 0 }
-  log(g, `${buyer.name} ${auction ? 'arrematou' : 'comprou'} ${board[i].name} por ${money(amount)}.`)
+  log(g, buyer.name + ' comprou ' + board[i].name + ' por ' + money(amount) + '.')
+  activate(g, buyer, i)
 }
-// Leilão de segundo preço. Só o resultado fica visível aos outros participantes.
-function auction(g: Game, seller: Player, pick: (n: number) => number) {
-  const i = seller.pos,
-    price = board[i].price,
-    minimum = Math.round(price * 0.6)
-  const offers = g.players
-    .filter((p) => !p.out && p.id !== seller.id)
-    .map((p) => {
-      const { bid, reserve } = g.rules[p.id]
-      return { p, max: Math.min(p.cash - reserve, Math.round((price * bid) / 100)), tie: pick(1e9) }
-    })
-    .filter((o) => o.max >= minimum)
-    .sort((a, b) => b.max - a.max || a.tie - b.tie)
-  const best = offers[0]
-  if (!best) return log(g, 'Sem lances por ' + board[i].name + '.')
-  const amount = offers[1] ? Math.min(best.max, offers[1].max + 10) : minimum
-  sale(g, i, best.p, amount, true)
+function decline(g: Game, p: Player) {
+  log(g, p.name + ' deixou ' + board[p.pos].name + ' à venda.')
 }
 function arrive(g: Game, p: Player, pick: (n: number) => number) {
   const last = g.last!
@@ -425,13 +619,14 @@ function arrive(g: Game, p: Player, pick: (n: number) => number) {
   if (t.kind === 'property') {
     if (!lot) {
       if (p.cash >= t.price) g.stage = 'buy'
-      else auction(g, p, pick)
+      else decline(g, p)
     } else if (lot.owner === p.id) g.stage = 'manage'
     else if (rent(g, p.pos) > 0) g.stage = 'rent'
     else log(g, t.name + ' está ' + (lot.mortgage ? 'com hipoteca' : 'em interdição') + '. Não há aluguel.')
     return
   }
   if (t.kind === 'start') return
+  let upgraded: number | undefined
   let amount = t.kind === 'tax' ? -100 : 150
   let detail =
     t.kind === 'tax' ? 'Contribuição para as obras da cidade.' : 'A temporada de festas lotou as pousadas!'
@@ -444,6 +639,7 @@ function arrive(g: Game, p: Player, pick: (n: number) => number) {
       .sort((a, b) => cost(b) - cost(a))[0]
     if (asset !== undefined) {
       g.lots[asset].level++
+      upgraded = asset
       amount = 0
       detail =
         board[asset].name + ' ganhou uma melhoria gratuita e agora tem ' + starLabel(g.lots[asset]) + '!'
@@ -463,6 +659,10 @@ function arrive(g: Game, p: Player, pick: (n: number) => number) {
   )
   if (amount < 0) pay(g, p, -amount)
   else p.cash += amount
+  if (upgraded !== undefined) {
+    activate(g, p, upgraded)
+    last.event.detail += ' ' + attraction(upgraded, g.lots[upgraded].level).title + ' · ' + g.special!.detail
+  }
 }
 // Uma ação percorre apenas o trecho já decidido. Nenhum destino futuro fica no estado.
 function walk(g: Game, p: Player, pick: (n: number) => number, choice?: Way) {
@@ -476,7 +676,10 @@ function walk(g: Game, p: Player, pick: (n: number) => number, choice?: Way) {
       log(g, p.name + ' chegou a uma bifurcação. A próxima direção ainda está em aberto.')
       return
     }
-    if (choice === 1) {
+    if (choice === 1 && p.perks?.passes) {
+      p.perks.passes--
+      log(g, p.name + ' usou um passe e pegou o atalho grátis.')
+    } else if (choice === 1) {
       const paid = Math.min(shortcutFare, p.cash)
       p.cash -= paid
       if (paid < shortcutFare) p.debt = (p.debt ?? 0) + shortcutFare - paid
@@ -486,14 +689,16 @@ function walk(g: Game, p: Player, pick: (n: number) => number, choice?: Way) {
     choice = undefined
     path.push(p.pos)
     if (p.pos === 0) {
-      const debit = Math.min(300, p.debt ?? 0)
-      p.cash += 300 - debit
+      const bonus = 300 + (p.perks?.lap ?? 0)
+      if (p.perks) delete p.perks.lap
+      const debit = Math.min(bonus, p.debt ?? 0)
+      p.cash += bonus - debit
       p.debt = (p.debt ?? 0) - debit
       log(
         g,
         p.name +
           ' completou uma volta e recebeu ' +
-          money(300 - debit) +
+          money(bonus - debit) +
           (debit ? ' após descontar ' + money(debit) + ' da dívida.' : '.'),
       )
     }
@@ -505,11 +710,29 @@ function roll(g: Game, p: Player, pick: (n: number) => number, count = 2) {
   check(count === 1 || count === 2, 'Escolha um ou dois dados.')
   const dice = Array.from({ length: count }, () => pick(6) + 1)
   if (count === 1) {
-    p.cash += strollReward
-    log(g, p.name + ' ganhou ' + money(strollReward) + ' no passeio.')
+    const bonus = strollReward + (p.perks?.stroll ?? 0)
+    if (p.perks) delete p.perks.stroll
+    p.cash += bonus
+    log(g, p.name + ' ganhou ' + money(bonus) + ' no passeio.')
   }
-  g.last = { id: p.id, dice, from: p.pos, n: (g.last?.n ?? 0) + 1, path: [] }
-  log(g, p.name + ' tirou ' + remaining(g.last) + (count === 1 ? ' no dado.' : ' nos dados.'))
+  const raw = dice.reduce((a, b) => a + b, 0)
+  const steps = adjustedSteps(raw, p.perks)
+  const modifier = p.perks?.slow ? 'Vista do Corcovado' : steps !== raw ? 'Passos extras' : undefined
+  if (p.perks?.slow) delete p.perks.slow
+  else if (p.perks) {
+    delete p.perks.boost
+    delete p.perks.minimum
+  }
+  g.last = { id: p.id, dice, steps, modifier, from: p.pos, n: (g.last?.n ?? 0) + 1, path: [] }
+  log(
+    g,
+    p.name +
+      ' tirou ' +
+      raw +
+      (count === 1 ? ' no dado' : ' nos dados') +
+      (modifier ? ' · ' + modifier + ' · ' + steps + (steps === 1 ? ' passo' : ' passos') : '') +
+      '.',
+  )
   walk(g, p, pick)
 }
 export function act(g: Game, id: string, action: Action, now: number, pick = random) {
@@ -522,7 +745,6 @@ export function act(g: Game, id: string, action: Action, now: number, pick = ran
     const r = action.rules
     check(
       r &&
-        bids.includes(r.bid) &&
         Number.isInteger(r.reserve) &&
         r.reserve >= 0 &&
         r.reserve <= 10000 &&
@@ -531,7 +753,7 @@ export function act(g: Game, id: string, action: Action, now: number, pick = ran
         (r.way === undefined || r.way === 0 || r.way === 1),
       'Confira as regras automáticas.',
     )
-    g.rules[id] = { bid: r.bid, reserve: r.reserve, buy: r.buy, way: r.way ?? 0, upgrade: r.upgrade ?? false }
+    g.rules[id] = { reserve: r.reserve, buy: r.buy, way: r.way ?? 0, upgrade: r.upgrade ?? false }
     return
   }
   if (action.type === 'kick') {
@@ -592,8 +814,8 @@ export function act(g: Game, id: string, action: Action, now: number, pick = ran
     walk(g, p, pick, action.way)
     if ((g.stage as Game['stage']) !== 'roll') return
   } else if (g.stage === 'buy' && (action.type === 'buy' || action.type === 'pass')) {
-    if (action.type === 'buy') sale(g, p.pos, p, board[p.pos].price, false)
-    else auction(g, p, pick)
+    if (action.type === 'buy') sale(g, p)
+    else decline(g, p)
   } else if (g.stage === 'rent' && (action.type === 'pay' || action.type === 'default')) {
     settleRent(g, p, action.type === 'default', pick)
   } else if (g.stage === 'manage' && action.type === 'pass') {
@@ -612,9 +834,9 @@ export function expire(g: Game, now: number, pick = random) {
     while (g.stage === 'route' && g.last) walk(g, p, pick, rule.way ?? 0)
     if (g.stage === 'buy') {
       const price = board[p.pos].price
-      if (rule.buy && p.cash - price >= rule.reserve) sale(g, p.pos, p, price, false)
-      else auction(g, p, pick)
-    } else if (g.stage === 'rent') settleRent(g, p, p.cash < rent(g, p.pos), pick)
+      if (rule.buy && p.cash - price >= rule.reserve) sale(g, p)
+      else decline(g, p)
+    } else if (g.stage === 'rent') settleRent(g, p, p.cash < rentDue(g, p), pick)
     else if (g.stage === 'manage' && rule.upgrade) {
       const op = operations(g, p.pos).find((o) => o.type === 'repair' || o.type === 'improve')
       if (op && p.cash - op.price >= rule.reserve) manage(g, p, p.pos, op.type)

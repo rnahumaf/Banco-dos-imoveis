@@ -764,10 +764,149 @@ button.back-choice:active {
   color: white;
   background: var(--path);
   border: 0;
-  min-height: 48px;
+  flex-direction: column;
+  padding: 10px 3px 13px;
   font-size: 16px;
-  gap: 6px;
+  gap: 2px;
   box-shadow: inset 0 -3px 0 #1030553a;
+}
+.route-picker .split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.route-picker button span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.route-picker button b {
+  font-weight: 900;
+  margin: 1px auto 4px;
+}
+.route-picker button span:not(:first-child),
+.fork-legend span {
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 750;
+  display: block;
+}
+.route-picker button span:nth-child(3) {
+  border-bottom: 1px solid #ffffff57;
+  padding-bottom: 4px;
+  margin-bottom: 2px;
+}
+.offer-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.offer-terms p:last-child {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.turn .offering p {
+  font-size: 13px;
+}
+.turn .offering {
+  padding-block: 7px;
+}
+.turn .offering .offer-title {
+  margin-block: 2px;
+}
+.route-picker p,
+.turn .roll-result {
+  font-size: 13px;
+  line-height: 1.35;
+}
+.fork-legend {
+  position: absolute;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(390px, 96%);
+  padding: 6px;
+  background: #fffff7f5;
+  border-radius: 15px;
+  display: grid;
+  gap: 5px;
+  grid-template-columns: 1fr 1fr;
+  pointer-events: none;
+  text-align: center;
+  font-size: 13px;
+}
+.fork-legend div {
+  color: white;
+  background: var(--path);
+  padding: 5px;
+  border-radius: 11px;
+}
+.fork-legend strong {
+  grid-column: 1/-1;
+}
+.special-title {
+  pointer-events: none;
+}
+.attraction,
+.active-perks {
+  background: #e3f5ea;
+  color: #11554a;
+  border-radius: 12px;
+  padding: 9px 12px;
+  margin: 0;
+}
+.attraction strong,
+.active-perks li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 900;
+  font-size: 15px;
+}
+.attraction .lucide,
+.active-perks .lucide {
+  width: 18px;
+  height: 18px;
+  color: #097562;
+  flex-shrink: 0;
+}
+.turn .attraction p,
+.inspect .attraction p,
+.active-perks li {
+  font-size: 13px;
+  line-height: 1.32;
+  margin: 3px 0 0;
+  font-weight: 700;
+}
+.inspect .attraction,
+.deed-reveal .attraction {
+  margin: 10px auto;
+}
+.active-perks li:first-child {
+  margin: 0;
+}
+@media (max-width: 800px) and (orientation: portrait) {
+  .match:has(.turn .offering) {
+    --map-height: min(51dvh, max(256px, calc(var(--available) - 365px)));
+  }
+  .match .game-panel:has(.offering) {
+    padding-top: 12px;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .fork-legend {
+    top: 52px;
+    left: 10px;
+    width: 164px;
+    transform: none;
+    grid-template-columns: 1fr;
+  }
+  .fork-legend strong {
+    display: none;
+  }
 }
 .route-picker button:hover {
   filter: brightness(1.12);
@@ -1593,16 +1732,10 @@ button.back-choice:active {
 .find-player:hover .pin-id {
   text-decoration: none !important;
 }
-.ways,
 .roll-modes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
-}
-.ways span {
-  text-align: center;
-  font-size: 13px;
-  font-weight: 850;
 }
 .roll-modes button:is(.gold, .ivory) {
   padding: 9px 5px;
@@ -1634,7 +1767,7 @@ button.back-choice:active {
     font-size: 13px;
   }
   .roll-modes button small,
-  .ways span {
+  .route-picker button span:not(:first-child) {
     font-size: 11px;
   }
   .roll-modes button > span .lucide {

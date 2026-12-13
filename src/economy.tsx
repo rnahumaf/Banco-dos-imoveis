@@ -5,7 +5,7 @@ import {
   Building2,
   Dices,
   Dice5,
-  Gavel,
+  SkipForward,
   HandCoins,
   HousePlus,
   Landmark,
@@ -18,7 +18,9 @@ import {
   Wallet,
 } from 'lucide-react'
 import {
-  arrears,
+  rentDue,
+  defaultCost,
+  protectedLot,
   bill,
   nextTaxRound,
   board,
@@ -43,6 +45,8 @@ import {
   stars,
   maxStars,
 } from '../shared/game'
+import { adjustedSteps } from '../shared/attractions'
+import { Attraction, PerkList, routeInfo } from './attraction'
 import { Ownership, Rating } from './rating'
 import { places } from './places'
 import { Seal } from './seal'
@@ -102,6 +106,7 @@ export function DirectionButtons({
   preview,
 }: Props & { mine: boolean; preview: (w?: Way) => void }) {
   const left = remaining(g.last!)
+  const player = g.players[g.turn]
   return (
     <div className="route-picker">
       <strong>
@@ -111,12 +116,12 @@ export function DirectionButtons({
       <div className="split">
         {directions.map((name, i) => {
           const way = i as Way
+          const route = routeInfo(g, way)
           return (
             <button
               className={'path-' + i}
-              aria-description={
-                way ? 'Atalho, quatro casas por ' + money(shortcutFare) : 'Via principal, seis casas, grátis'
-              }
+              aria-label={name}
+              aria-description={route.description}
               key={i}
               disabled={!mine || busy}
               onPointerEnter={() => preview(way)}
@@ -128,17 +133,23 @@ export function DirectionButtons({
                 move({ type: 'route', way })
               }}
             >
-              {i ? <ArrowUpRight /> : <ArrowUpLeft />}
-              {name}
+              <span>
+                {i ? <ArrowUpRight /> : <ArrowUpLeft />}
+                {name}
+              </span>
+              <b>{route.price}</b>
+              <span>{route.length}</span>
+              <span>{route.offers}</span>
+              <span>{route.rentals}</span>
             </button>
           )
         })}
       </div>
-      <div className="ways">
-        <span>6 casas · Grátis</span>
-        <span>4 casas · {money(shortcutFare)}</span>
-      </div>
-      {mine && g.players[g.turn].cash < shortcutFare && (
+      <p>
+        Você usa todos os passos nas duas pistas. O atalho encurta a volta em 2 passos e aproxima o bônus de{' '}
+        {money(300 + (player.perks?.lap ?? 0))}.
+      </p>
+      {mine && !player.perks?.passes && player.cash < shortcutFare && (
         <p>A parte da tarifa que faltar sai do próximo bônus de volta.</p>
       )}
     </div>
@@ -158,6 +169,13 @@ export function Decision({
     lot = g.lots[i]
   const owner = g.players.find((o) => o.id === lot?.owner)
   const amount = rent(g, i, lot ?? { owner: p.id, level: 0 })
+  const due = rentDue(g, p)
+  const range = (dice: number) => {
+    const min = adjustedSteps(dice, p.perks),
+      max = adjustedSteps(6 * dice, p.perks)
+    return (min === max ? min : min + ' a ' + max) + ' casas'
+  }
+  const reward = money(strollReward + (p.perks?.stroll ?? 0))
   if (g.stage === 'route' && g.last) return <DirectionButtons {...{ g, move, busy, mine, preview }} />
   if (g.stage === 'roll')
     return mine ? (
@@ -172,11 +190,12 @@ export function Decision({
             {owner && <Ownership owner={owner} lot={lot} />}
           </div>
         </div>
+        <PerkList player={p} />
         <div className="roll-modes">
           <button
             className="gold"
             aria-label="Lançar dados"
-            aria-description="Dois dados, de 2 a 12 casas"
+            aria-description={'Dois dados, ' + range(2)}
             disabled={busy}
             onClick={() => move({ type: 'roll' })}
           >
@@ -184,12 +203,12 @@ export function Decision({
               <Dices />
               Lançar dados
             </span>
-            <small>2 a 12 casas</small>
+            <small>{range(2)}</small>
           </button>
           <button
             className="ivory"
             aria-label="Passeio"
-            aria-description={'Um dado, de 1 a 6 casas. Receba ' + money(strollReward)}
+            aria-description={'Um dado, ' + range(1) + '. Receba ' + reward}
             disabled={busy}
             onClick={() => move({ type: 'roll', dice: 1 })}
           >
@@ -197,7 +216,9 @@ export function Decision({
               <Dice5 />
               Passeio
             </span>
-            <small>1 dado · +{money(strollReward)}</small>
+            <small>
+              {p.perks?.slow || p.perks?.boost || p.perks?.minimum ? range(1) : '1 dado'} · +{reward}
+            </small>
           </button>
         </div>
       </>
@@ -224,38 +245,49 @@ export function Decision({
           <Seal index={i} />
           {t.name}
         </h3>
-        <p>
-          Par {places[i].symbol} · {board[places[i].pair!].short}
-        </p>
-        <p>
-          {owner ? (
-            <Ownership owner={owner} lot={lot} />
-          ) : (
-            <>
-              <b>{money(t.price)}</b> · <Rating lot={{ level: 0, owner: p.id }} />
-            </>
-          )}
-        </p>
+        <div className="offer-terms">
+          <p>
+            Par {places[i].symbol} · {board[places[i].pair!].short}
+          </p>
+          <p>
+            {owner ? (
+              <Ownership owner={owner} lot={lot} />
+            ) : (
+              <>
+                <b>{money(t.price)}</b> · <Rating lot={{ level: 0, owner: p.id }} />
+              </>
+            )}
+          </p>
+        </div>
         <p>
           Aluguel <b>{money(amount)}</b>
           {!lot && amount > rent(g, i) && ' com o par'}
         </p>
         <p>IPTU {money(tax(g, i))} a cada 2 rodadas</p>
       </div>
+      {g.stage === 'buy' && <Attraction tile={i} level={0} />}
       {mine && g.stage === 'buy' && (
         <div className="split">
           <button className="gold" disabled={busy} onClick={() => move({ type: 'buy' })}>
             <Building2 />
             Comprar
           </button>
-          <button className="ivory" disabled={busy} onClick={() => move({ type: 'pass' })}>
-            <Gavel />
-            Leiloar
+          <button
+            className="ivory"
+            aria-description="O imóvel continua à venda."
+            disabled={busy}
+            onClick={() => move({ type: 'pass' })}
+          >
+            <SkipForward />
+            Passar
           </button>
         </div>
       )}
       {mine && g.stage === 'manage' && (
         <>
+          {operations(g, i).some((o) => o.type === 'improve') && (
+            <Attraction tile={i} level={lot.level + 1} />
+          )}
           <PropertyOps {...{ g, move, busy }} tile={i} />
           <button className="text" disabled={busy} onClick={() => move({ type: 'pass' })}>
             Manter como está
@@ -264,26 +296,41 @@ export function Decision({
       )}
       {mine && g.stage === 'rent' && (
         <>
-          <button className="gold" disabled={busy || p.cash < amount} onClick={() => move({ type: 'pay' })}>
+          {due < amount && <p>O farol cobre {money(amount - due)} deste aluguel.</p>}
+          <button className="gold" disabled={busy || p.cash < due} onClick={() => move({ type: 'pay' })}>
             <HandCoins />
-            Pagar {money(amount)}
+            {due ? 'Pagar ' + money(due) : 'Usar cobertura do farol'}
           </button>
-          <p className="delinquency">
-            {p.cash < amount ? 'Saldo insuficiente. ' : ''}Se não pagar, um desastre{' '}
-            {lot.damage ? 'interdita o imóvel' : 'reduz o aluguel pela metade'} e você assume uma dívida de{' '}
-            {money(arrears(amount, i))}. O seguro paga o aluguel ao dono. A dívida inclui o reparo.
-          </p>
-          <button className="ivory" disabled={busy} onClick={() => move({ type: 'default' })}>
-            <TriangleAlert />
-            Não pagar
-          </button>
+          {due > 0 && (
+            <>
+              <p className="delinquency">
+                {p.cash < due ? 'Saldo insuficiente. ' : ''}Se não pagar, você assume uma dívida de{' '}
+                {money(defaultCost(g, p))}. O seguro paga o aluguel ao dono.{' '}
+                {protectedLot(g, i) ? (
+                  'A muralha protege o imóvel e você não paga reparos.'
+                ) : (
+                  <>
+                    Um desastre {lot.damage ? 'interdita o imóvel' : 'reduz o aluguel pela metade'}. A dívida
+                    inclui o reparo.
+                  </>
+                )}
+              </p>
+              <button className="ivory" disabled={busy} onClick={() => move({ type: 'default' })}>
+                <TriangleAlert />
+                Não pagar
+              </button>
+            </>
+          )}
         </>
       )}
     </>
   )
 }
+function nextTax(g: Room, p: Player) {
+  return Math.max(0, bill(g, p.id) - (p.perks?.tax ?? 0))
+}
 export function Portfolio({ g, me }: { g: Room; me: Player }) {
-  const taxes = bill(g, me.id)
+  const taxes = nextTax(g, me)
   const next = nextTaxRound(g, me)
   const owned = Object.keys(g.lots)
     .map(Number)
@@ -315,6 +362,7 @@ export function Portfolio({ g, me }: { g: Room; me: Player }) {
           </div>
         )}
       </section>
+      {g.status !== 'finished' && <PerkList player={me} />}
       <div className="passport">
         <p>
           Festival em {islandNames[festival(g.round)]} · Rodadas {g.round - (g.round % 2 === 0 ? 1 : 0)} e{' '}
@@ -367,7 +415,7 @@ export function EconomyBar({ g, me, open }: { g: Room; me: Player; open: () => v
               Dívida {money(me.debt)}
             </>
           ) : next <= g.rounds ? (
-            'IPTU ' + money(bill(g, me.id)) + ' · Rod. ' + next
+            'IPTU ' + money(nextTax(g, me)) + ' · Rod. ' + next
           ) : (
             'Sem outro IPTU'
           )}

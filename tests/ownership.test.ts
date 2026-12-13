@@ -57,6 +57,7 @@ test('A compra dá a primeira estrela, as duas melhorias aumentam a cobrança e 
     }
   }
   g.turn = 1
+  g.players[1].pos = 0
   act(g, 'b', { type: 'roll' }, 22, () => 0)
   act(g, 'b', { type: 'route', way: 0 }, 23)
   const cash = g.players[0].cash
