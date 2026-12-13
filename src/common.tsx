@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowLeft,
   Map,
@@ -23,6 +23,7 @@ import {
   Timer,
   Trophy,
   Users,
+  Music2,
   Volume2,
   VolumeX,
   X,
@@ -36,14 +37,17 @@ import {
   shortcutFare,
   strollReward,
   festivalReward,
+  islandNames,
   type Options,
   type Rules,
 } from '../shared/game'
 import { cleanCode, codePattern, prettyCode, link } from '../shared/api'
-import { chime } from './client'
+import { chime, scene, onScene, levels, setMix } from './audio'
+import { themes } from './music'
 
 export type AuthMode = 'login' | 'signup' | 'forgot' | 'reset'
 export type Panel =
+  | 'audio'
   | 'help'
   | 'create'
   | 'join'
@@ -99,18 +103,69 @@ export function Modal({
     </dialog>
   )
 }
-export function Sound() {
-  const [mute, setMute] = useState(localStorage.getItem('bdi:silent') === '1')
+export function SoundSettings() {
+  const mix = useSyncExternalStore(onScene, levels)
+  const area = useSyncExternalStore(onScene, scene)
+  return (
+    <div className="stack sound-options">
+      {area === null ? (
+        <p>Cada ilha tem uma música própria durante a partida.</p>
+      ) : (
+        <div className="playing-track">
+          <Music2 />
+          <div>
+            <strong>{themes[area].title}</strong>
+            <p>
+              {themes[area].rhythm} · {islandNames[area]}
+            </p>
+          </div>
+        </div>
+      )}
+      {(['music', 'effects'] as const).map((bus) => {
+        const title = bus === 'music' ? 'Música' : 'Efeitos sonoros'
+        return (
+          <label key={bus}>
+            <span className="spread">
+              {title}
+              <b>{mix[bus]}%</b>
+            </span>
+            <input
+              aria-label={title}
+              type="range"
+              min="0"
+              max="100"
+              value={mix[bus]}
+              aria-valuetext={mix[bus] + '%'}
+              onChange={(e) => setMix({ ...mix, [bus]: Number(e.target.value), muted: false })}
+              onPointerUp={() => {
+                if (bus === 'effects') chime('keys')
+              }}
+            />
+          </label>
+        )
+      })}
+      <button
+        className={mix.muted ? 'green' : 'ivory'}
+        onClick={() => {
+          setMix({ ...mix, muted: !mix.muted })
+          if (mix.muted) chime()
+        }}
+      >
+        {mix.muted ? <Volume2 /> : <VolumeX />}
+        {mix.muted ? 'Ativar som' : 'Silenciar tudo'}
+      </button>
+    </div>
+  )
+}
+function Sound({ show }: { show: Show }) {
+  const mix = useSyncExternalStore(onScene, levels)
+  const mute = mix.muted || (!mix.music && !mix.effects)
   return (
     <button
       className="glass icon"
-      aria-label={mute ? 'Ativar som' : 'Silenciar'}
-      title={mute ? 'Ativar som' : 'Silenciar'}
-      onClick={() => {
-        localStorage.setItem('bdi:silent', mute ? '0' : '1')
-        setMute(!mute)
-        chime()
-      }}
+      aria-label="Som e música"
+      title="Som e música"
+      onClick={() => show('audio')}
     >
       {mute ? <VolumeX /> : <Volume2 />}
     </button>
@@ -144,7 +199,7 @@ export function Header({
             <span>{name ? 'Minhas salas' : 'Início'}</span>
           </button>
         )}
-        <Sound />
+        <Sound show={show} />
         <button className="glass help" aria-label="Como jogar" onClick={() => show('help')}>
           <BookOpen />
           <span>Como jogar</span>
@@ -551,7 +606,7 @@ export function Guide({ close }: { close: () => void }) {
     [
       Coins,
       'Invista no seu patrimônio',
-      'Faça uma operação antes de lançar os dados e outra se cair no seu imóvel. Cada melhoria custa metade do preço e soma um aluguel básico. São duas por imóvel. O par ativo rende 50% a mais. A hipoteca libera metade do valor e suspende o aluguel até a quitação com 10% de juros.',
+      'Faça uma operação antes de lançar os dados e outra se cair no seu imóvel. O imóvel começa com uma estrela. Cada melhoria custa metade do preço e acrescenta uma estrela. Com duas estrelas você recebe o dobro do aluguel básico e com três, o triplo. O par ativo rende 50% a mais. A hipoteca libera metade do valor e suspende o aluguel até a quitação com 10% de juros.',
     ],
     [
       Coins,

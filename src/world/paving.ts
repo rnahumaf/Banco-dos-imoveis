@@ -204,6 +204,7 @@ export function pavement(
   const pads = plazas(k, scene, texture('seals'))
   return {
     highlight: pads.highlight,
+    update: pads.update,
     dispose() {
       pads.dispose()
       surfaces.forEach((dispose) => dispose())

@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  act,
+  board,
+  create,
+  join,
+  maxStars,
+  operations,
+  rent,
+  stars,
+  view,
+  islandNames,
+} from '../shared/game'
+import { changeInProperty, deed } from '../src/ownership'
+import { themes, bar } from '../src/music'
+import { highlights } from '../src/xray'
+
+function start() {
+  const g = create('SALA', { id: 'a', name: 'Ana' }, { name: 'Centro', hours: 24, rounds: 8 })
+  join(g, { id: 'b', name: 'Bia' })
+  act(g, 'a', { type: 'start' }, 0)
+  return g
+}
+test('A compra dá a primeira estrela, as duas melhorias aumentam a cobrança e a quarta estrela é recusada', () => {
+  const g = start()
+  const before = structuredClone(view(g, 'a', 1))
+  act(g, 'a', { type: 'roll' }, 1, () => 0)
+  act(g, 'a', { type: 'route', way: 0 }, 2)
+  assert.equal(stars(g.lots[2]), 0)
+  assert.equal(deed(before, 2), undefined)
+  act(g, 'a', { type: 'buy' }, 3)
+  const room = view(g, 'a', 2)
+  assert.equal(changeInProperty(before, room)?.tile, 2)
+  assert.equal(deed(room, 2)?.name, 'Ana')
+  assert.equal(deed(room, 2)?.stars, 1)
+  assert.equal(rent(g, 2), 55)
+  for (const n of [2, 3, 4]) {
+    g.turn = 0
+    g.improved = false
+    const previous = structuredClone(view(g, 'a', n))
+    const improve = () => act(g, 'a', { type: 'improve', tile: 2 }, 3 + n)
+    if (n > 3) {
+      assert.ok(!operations(g, 2).some((op) => op.type === 'improve'))
+      assert.throws(improve)
+      assert.equal(stars(g.lots[2]), 3)
+      assert.equal(changeInProperty(previous, view(g, 'a', 5)), undefined)
+    } else {
+      const forecast = rent(g, 2, { ...g.lots[2], level: g.lots[2].level + 1 })
+      improve()
+      const next = view(g, 'a', n + 1)
+      assert.equal(changeInProperty(previous, next)?.title, 'Nova estrela')
+      assert.equal(deed(next, 2)?.stars, n)
+      assert.equal(deed(next, 2)?.amount, 55 * n)
+      assert.equal(forecast, rent(g, 2))
+      assert.match(highlights(next, 'b', 'Donos')[2]!.detail, new RegExp('Ana · ' + n + ' estrelas'))
+    }
+  }
+  g.turn = 1
+  act(g, 'b', { type: 'roll' }, 22, () => 0)
+  act(g, 'b', { type: 'route', way: 0 }, 23)
+  const cash = g.players[0].cash
+  act(g, 'b', { type: 'pay' }, 24)
+  assert.equal(g.players[0].cash, cash + 165)
+})
+test('As placas acompanham par, festival, danos, hipoteca e devolução do terreno', () => {
+  const g = start()
+  const room = view(g, 'a', 1)
+  const sign = () => deed(room, 2)
+  g.lots[1] = { owner: 'b', level: 0 }
+  const preview = rent(g, 2, { owner: 'b', level: 0 })
+  g.lots[2] = { owner: 'b', level: 0 }
+  assert.equal(sign()?.amount, preview)
+  assert.equal(preview, 83)
+  assert.equal(sign()?.number, 2)
+  assert.equal(sign()?.status, 'Aluga-se')
+  room.round = 7
+  assert.equal(sign()?.amount, 103)
+  g.lots[2].damage = 1
+  assert.equal(sign()?.status, 'Danificado')
+  assert.equal(sign()?.amount, 52)
+  g.lots[2].damage = 2
+  assert.equal(sign()?.status, 'Interditado')
+  assert.equal(sign()?.amount, 0)
+  g.lots[2].damage = 0
+  g.lots[2].mortgage = 121
+  assert.equal(sign()?.status, 'Hipotecado')
+  assert.equal(sign()?.amount, 0)
+  act(g, 'a', { type: 'kick', target: 'b' }, 1)
+  assert.equal(sign(), undefined)
+})
+test('Os 24 imóveis respeitam a mesma escala no aluguel e o limite de estrelas na colheita', () => {
+  const g = start()
+  assert.equal(maxStars, 3)
+  let count = 0
+  board.forEach((tile, i) => {
+    if (!tile.price) return
+    count++
+    for (const level of [0, 1, 2]) {
+      g.lots[i] = { owner: 'a', level }
+      assert.equal(rent({ players: g.players, lots: g.lots }, i), Math.round(0.25 * tile.price * (1 + level)))
+    }
+    delete g.lots[i]
+  })
+  assert.equal(count, 24)
+  g.lots[2] = { owner: 'a', level: 2 }
+  g.players[0].pos = 33
+  const cash = g.players[0].cash
+  act(g, 'a', { type: 'roll', dice: 1 }, 1, () => 0)
+  assert.equal(stars(g.lots[2]), 3)
+  assert.ok(g.players[0].cash >= cash + 180)
+})
+test('Cada ilha tem uma partitura distinta e todas as notas começam dentro do compasso', () => {
+  assert.equal(themes.length, islandNames.length)
+  assert.equal(new Set(themes.map((t) => t.rhythm)).size, 4)
+  for (const theme of themes) {
+    for (let i = 0; i < 16; i++) {
+      const { notes, seconds } = bar(theme, i)
+      assert.ok(notes.some((n) => n.voice === 'bass'))
+      assert.ok(notes.some((n) => n.voice === 'guitar'))
+      for (const note of notes) {
+        assert.ok(note.at >= 0 && note.at < seconds)
+        assert.ok(note.length > 0 && note.volume > 0 && note.midi > 0)
+      }
+    }
+    assert.deepEqual(bar(theme, 0), bar(theme, 16))
+    assert.notDeepEqual(bar(theme, 1), bar(theme, 9))
+  }
+})

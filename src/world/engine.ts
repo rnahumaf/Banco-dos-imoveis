@@ -1,19 +1,21 @@
 import * as T from 'three'
-import { colors, ranking, type Room } from '../../shared/game'
+import { board, colors, ranking, regionOf, type Room } from '../../shared/game'
 import { shoreline, hazards } from './ambience'
 import { journeys, exits, type Trip, type Way } from '../../shared/routes'
-import { chime } from '../client'
+import { chime, footstep, soundtrack } from '../audio'
 import { character, balloon, boat, plane } from './characters'
-import { group, kit, pos, white, deep, sun, tau } from './model'
+import { signsFor } from './deeds'
+import { changeInProperty } from '../ownership'
+import { group, kit, pos, tau } from './model'
 import { worldScale } from './layout'
-import { addresses, nodes as at, link, facing, waiting } from './streets'
+import { addresses, nodes as at, link, facing, waiting, plaza } from './streets'
 import { padHeight } from './seals'
 import { floorArrow } from './paving'
 import { landscape, ocean } from './scenery'
 import { Navigation, clamp } from './navigation'
 import { diceOverlay } from './dice'
 
-export type Cue = 'dice' | 'walk' | 'travel' | 'event' | null
+export type Cue = 'dice' | 'walk' | 'travel' | 'event' | { tile: number; title: string } | null
 type Animation = { trip: Trip; start: number; dice: number; walk: number; flight: number; pause: number }
 const stepTime = 910
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -117,25 +119,21 @@ export function createMap(
       ?.style.setProperty('--portrait-' + i, 'url(' + canvas.toDataURL('image/webp', 0.92) + ')')
     scene.add(outer)
   })
-  const ownership = addresses.map(({ pos: loc, yaw }) => {
-    const flag = group(scene, loc.x, loc.y + 0.15, loc.z, 1, yaw)
-    const pole = group(flag, -1, 0, 0.45)
-    k.disc(pole, deep, 0, 0.635, 0, 0.047, 1.415)
-    k.bulb(pole, sun, 0, 1.376, 0, 0.086)
-    const cloth = k.box(pole, white, -0.223, 1.104, 0, 0.448, 0.362, 0.053)
-    const levels = [0, 1].map((n) => k.bulb(pole, sun, -0.127 - n * 0.192, 1.121, 0.047, 0.071))
-    const edge = k.ring(flag, white, 0, 0.047, 0, 1.36, 0.047)
-    const barrier = group(flag, 0.15, 0, 1.1, 1, 0)
-    for (const side of [-1, 1]) k.box(barrier, deep, 0.34 * side, 0.35, 0, 0.062, 0.74, 0.105)
-    const boards = [0.46, 0.79].map((h) => {
-      const rail = group(barrier, 0, h, 0.074)
-      k.box(rail, white, 0, 0, 0, 1.05, 0.22, 0.065)
-      for (const j of [-1, 0, 1])
-        k.box(rail, '#eb4625', 0.32 * j, 0, 0.04, 0.172, 0.224, 0.022).rotation.z = -0.42
-      return rail
-    })
-    return { flag, cloth, levels, edge, barrier, boards }
-  })
+  const ownership = signsFor(k, scene)
+  // Um toque na própria placa abre a mesma ficha do selo no piso.
+  function selectSign(event: MouseEvent) {
+    if (event.target !== stage || event.defaultPrevented || cue || nav.aerial || room.stage === 'route')
+      return
+    const bounds = canvas.getBoundingClientRect()
+    const i = ownership.pick(
+      nav.camera,
+      (2 * (event.clientX - bounds.x)) / bounds.width - 1,
+      1 - (2 * (event.clientY - bounds.y)) / bounds.height,
+    )
+    if (i !== undefined) icons[i]?.click()
+  }
+  stage.addEventListener('click', selectSign)
+  let revealUntil = 0
   const signs = Array.from(stage.querySelectorAll<HTMLElement>('[data-fork]'))
   const markers = [floorArrow(k, scene, 0), floorArrow(k, scene, 1)]
   let hover: Way | undefined
@@ -190,7 +188,8 @@ export function createMap(
     if (cue === value) return
     stage.classList.toggle('moving', !!value)
     cue = value
-    if (value === 'travel') chime('travel')
+    if (value === 'walk') step = -1
+    if (value === 'travel' && room.last?.travel !== undefined) chime(journeys[room.last.travel].vehicle)
     if (value === 'event') {
       const bad = !!room.last?.event?.disaster || (room.last?.event?.amount ?? 0) < 0
       chime(bad ? 'loss' : 'bonus')
@@ -207,6 +206,7 @@ export function createMap(
     const steps = last?.path?.slice(previous) ?? []
     const disaster = last?.event?.disaster && (isNew || !old.last?.event?.disaster)
     if (last && (isNew || steps.length || disaster)) {
+      revealUntil = 0
       if (!nav.aerial) nav.reset()
       if (!reduced.matches) {
         const from = previous ? last.path![previous - 1] : last.from
@@ -227,28 +227,15 @@ export function createMap(
     drawRoutes()
 
     renderer.shadowMap.needsUpdate = true
-    ownership.forEach(({ flag, edge, cloth, levels, barrier, boards }, i) => {
-      const lot = next.lots[i],
-        person = lot && next.players.find((p) => p.id === lot.owner)
-      flag.visible = !!person && !nav.aerial
-      if (!person) return
-      barrier.visible = !!lot.damage
-      boards[1].visible = lot.damage === 2
-      const color = lot.mortgage ? '#7d7f88' : colors[person.color]
-      for (const item of [edge, cloth]) {
-        if (!item.userData.personal) {
-          item.material = item.material.clone()
-          item.userData.personal = true
-        }
-        item.material.color.set(color)
-      }
-      levels.forEach((level, j) => (level.visible = j < lot.level))
-      if (
-        (lot.level !== old.lots[i]?.level || (lot.damage ?? 0) < (old.lots[i]?.damage ?? 0)) &&
-        !reduced.matches
-      )
-        cheer(i)
-    })
+    city.update(next)
+    ownership.update(next)
+    const change = changeInProperty(old, next)
+    if (change && !reduced.matches && !animation && !nav.aerial && next.status === 'playing') {
+      nav.reset()
+      if (!next.lots[change.tile].mortgage) cheer(change.tile)
+      revealUntil = performance.now() + 2200
+      setCue(change)
+    }
   }
   let paletteKey = ''
   function highlight(colors: (string | null)[] | null, people = false) {
@@ -262,14 +249,11 @@ export function createMap(
     sky.color.set(colors ? '#ffffff' : '#fffcf5')
     sky.groundColor.set(colors ? '#cecece' : '#acc8e8')
     rim.color.set(colors ? '#ebebeb' : '#ffecbf')
-    ownership.forEach(({ flag }, i) => {
-      flag.visible = !colors && !!room.lots[i]
-    })
+
     renderer.shadowMap.needsUpdate = true
   }
   update(room)
   let step = -1,
-    wasDetailed = false,
     lastView = ''
   const projected = new T.Vector3()
   function align(el: HTMLElement, v: T.Vector3) {
@@ -298,6 +282,7 @@ export function createMap(
   }
   function skip() {
     animation = null
+    revealUntil = 0
     setCue(null)
     if (!nav.aerial) nav.reset()
   }
@@ -335,8 +320,16 @@ export function createMap(
                 : 'event',
         )
     }
+    if (cue && typeof cue === 'object' && now >= revealUntil) setCue(null)
+    const reveal = cue && typeof cue === 'object' ? cue.tile : undefined
+    let musicTile =
+      reveal ?? (animation && cue === 'dice' ? animation.trip.from : (follow?.pos ?? active.pos))
     const markerAt = pos(0, 0, 0)
-    const lastWalker = animation ? follow : null
+    const lastWalker = animation
+      ? follow
+      : reveal !== undefined
+        ? room.players.find((p) => p.pos === reveal && p.id === room.last?.id)
+        : null
     for (const p of room.players) {
       if (p.out && p !== lastWalker) continue
       const { outer, body, head, limbs, token } = pieces[p.color]
@@ -366,10 +359,6 @@ export function createMap(
           const f = clamp((ms - a.dice) / stepTime, 0, path.length - 0.0001)
           const i = Math.floor(f),
             t = f - i
-          if (step !== i) {
-            step = i
-            chime('step')
-          }
           const from = i ? path[i - 1] : a.trip.from
           const road = link(from, path[i])
           const along = t * road.length
@@ -384,12 +373,20 @@ export function createMap(
             t < 0.5
               ? turn(incoming, road.heading, i ? 0.5 + 2.3 * t : 4 * t)
               : turn(road.heading, outgoing, (t - 0.76) * (i + 1 < path.length ? 2.08 : 4.17))
-          stridePhase = f * Math.PI * 6
+          // O pé toca o piso no ponto mais baixo do movimento vertical.
+          stridePhase = f * Math.PI * 4
+          const contactIndex = Math.floor(f * 4 + 0.5)
+          if (step !== contactIndex) {
+            step = contactIndex
+            if (step > 0) footstep(road.bridge && near > plaza, step % 2 === 0)
+          }
+          musicTile = t < 0.5 ? from : path[i]
         }
         if (cue === 'travel' && a.trip.travel !== undefined) {
           ride = true
           const t = ease(clamp((ms - a.dice - a.walk) / a.flight, 0, 1))
           const from = at[a.trip.travel]
+          if (t < 0.5) musicTile = a.trip.travel
           const kind = journeys[a.trip.travel].vehicle
           const vehicle = vehicles[kind]
           const dist = from.distanceTo(rest)
@@ -420,7 +417,11 @@ export function createMap(
         const fork = room.stage === 'route' && !animation
         // Abre o enquadramento na decisão e quando há muita gente na praça.
         const crowded = peers.length >= 3
-        if (walking) nav.chase(loc, yaw, 9.6, 0.95, 1.7)
+        const tile = reveal ?? p.pos
+        if (nav.follow && !nav.aerial && !animation && board[tile].price && !fork) {
+          nav.frameLot(tile)
+          if (p.pos === tile) yaw = addresses[tile].yaw + Math.PI
+        } else if (walking) nav.chase(loc, yaw, 9.6, 0.95, 1.7)
         else if (fork)
           nav.chase(loc, yaw, crowded ? 11.46 : 10.35, 0.65, crowded ? 1.35 : 1.81, crowded ? 0.595 : 0.525)
         else if (crowded) nav.chase(loc, yaw, 10.25, 0.76, 0.83, 0.51)
@@ -466,19 +467,18 @@ export function createMap(
         .add(pos(Math.sin(angle) * r, 0.2 + progress * (1 - progress) * (12 + (i % 9)), Math.cos(angle) * r))
       bit.rotation.set(angle + time * 4, angle, time * 5)
     })
+    soundtrack(room.status === 'playing' ? regionOf(nav.focus ?? musicTile) : null)
     nav.tick(dt)
     k.clearDistance.value = nav.nearScenery
+    ownership.draw(nav.camera, nav.nearScenery, nav.aerial)
     coast.update(time, nav.aerial, nav.camera)
     weather(
       cue === 'event' ? a?.trip.event : undefined,
       follow?.pos ?? 0,
       a && a.pause ? clamp((ms - a.dice - a.walk - a.flight) / a.pause, 0, 1) : 0,
     )
-    const detailed = nav.detail
-    if (detailed !== wasDetailed) {
-      stage.classList.toggle('detailed', detailed)
-      wasDetailed = detailed
-    }
+    // A troca de "launch" por "3d" no React pode substituir as classes após o primeiro quadro.
+    stage.classList.toggle('detailed', nav.detail)
     const view =
       nav.camera.projectionMatrix.elements.join(',') +
       nav.camera.matrixWorld.elements.map((n) => n.toFixed(4)).join(' ') +
@@ -516,12 +516,8 @@ export function createMap(
       cancelAnimationFrame(frame)
       observer.disconnect()
       nav.dispose()
-      for (const { cloth, edge } of ownership) {
-        if (cloth.userData.personal) {
-          cloth.material.dispose()
-          edge.material.dispose()
-        }
-      }
+      stage.removeEventListener('click', selectSign)
+      ownership.dispose()
       contact.dispose()
       for (const arrow of markers) arrow.dispose()
       city.dispose()

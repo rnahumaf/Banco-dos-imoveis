@@ -40,30 +40,24 @@ import {
   type Action,
   type Room,
   type Player,
-  type Lot,
+  stars,
+  maxStars,
 } from '../shared/game'
+import { Ownership, Rating } from './rating'
 import { places } from './places'
 import { Seal } from './seal'
 import { directions, remaining, type Way } from '../shared/routes'
 
 type Props = { g: Room; move: (a: Action) => void; busy: boolean }
-export function stateOf(lot?: Lot) {
-  if (!lot) return 'À venda'
-  return [
-    'Nível ' + (lot.level + 1),
-    lot.damage === 2 ? 'Interditado' : lot.damage ? 'Danificado' : '',
-    lot.mortgage ? 'Hipotecado' : '',
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
 export function PropertyOps({ g, move, busy, tile }: Props & { tile: number }) {
   const p = g.players[g.turn]
   const lot = g.lots[tile]
-  const loan = operations(g, tile).find((o) => o.type === 'mortgage')
+  const choices = operations(g, tile)
+  const loan = choices.find((o) => o.type === 'mortgage')
   return (
     <div className="operations">
-      {operations(g, tile).map((o) => {
+      {stars(lot) === maxStars && <p className="max-rating">O imóvel já tem o máximo de 3 estrelas.</p>}
+      {choices.map((o) => {
         const Icon = { redeem: BadgeDollarSign, mortgage: Landmark, improve: HousePlus, repair: Pickaxe }[
           o.type
         ]
@@ -75,7 +69,14 @@ export function PropertyOps({ g, move, busy, tile }: Props & { tile: number }) {
             disabled={busy || o.price > p.cash}
           >
             <Icon />
-            <span>{o.label}</span>
+            <span>
+              {o.label}
+              {o.type === 'improve' && (
+                <small className="upgrade-preview">
+                  {stars(lot) + 1} estrelas · Aluguel {money(rent(g, tile, { ...lot, level: lot.level + 1 }))}
+                </small>
+              )}
+            </span>
             <b>
               {o.price < 0 ? '+ ' : ''}
               {money(Math.abs(o.price))}
@@ -156,7 +157,7 @@ export function Decision({
     t = board[i],
     lot = g.lots[i]
   const owner = g.players.find((o) => o.id === lot?.owner)
-  const amount = rent(g, i)
+  const amount = rent(g, i, lot ?? { owner: p.id, level: 0 })
   if (g.stage === 'route' && g.last) return <DirectionButtons {...{ g, move, busy, mine, preview }} />
   if (g.stage === 'roll')
     return mine ? (
@@ -168,6 +169,7 @@ export function Decision({
             <p>
               {places[i].name} · {islandNames[regionOf(i)]}
             </p>
+            {owner && <Ownership owner={owner} lot={lot} />}
           </div>
         </div>
         <div className="roll-modes">
@@ -216,7 +218,7 @@ export function Decision({
               ? mine
                 ? 'Seu imóvel'
                 : 'Visita do proprietário'
-              : 'Aluguel para ' + owner?.name}
+              : 'Aluguel devido'}
         </small>
         <h3 className="offer-title">
           <Seal index={i} />
@@ -226,7 +228,17 @@ export function Decision({
           Par {places[i].symbol} · {board[places[i].pair!].short}
         </p>
         <p>
-          {lot ? stateOf(lot) : money(t.price)} · Aluguel {money(amount)}
+          {owner ? (
+            <Ownership owner={owner} lot={lot} />
+          ) : (
+            <>
+              <b>{money(t.price)}</b> · <Rating lot={{ level: 0, owner: p.id }} />
+            </>
+          )}
+        </p>
+        <p>
+          Aluguel <b>{money(amount)}</b>
+          {!lot && amount > rent(g, i) && ' com o par'}
         </p>
         <p>IPTU {money(tax(g, i))} a cada 2 rodadas</p>
       </div>

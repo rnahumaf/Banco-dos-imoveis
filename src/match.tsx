@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import {
   Building2,
+  KeyRound,
   ChevronRight,
   Clock3,
   Dices,
@@ -33,7 +34,8 @@ import { ruleText } from '../shared/api'
 import { Board, type MapHandle } from './board'
 import type { Cue } from './world/engine'
 import { animals, themes } from './world/layout'
-import { Decision, EconomyBar, Portfolio, PropertyOps, stateOf } from './economy'
+import { Decision, EconomyBar, Portfolio, PropertyOps } from './economy'
+import { Ownership, Rating } from './rating'
 import { journeys, type Way } from '../shared/routes'
 import './map.css'
 import { Modal, type Show } from './common'
@@ -41,6 +43,7 @@ import { training } from './client'
 import { Key, Seal } from './seal'
 import { places } from './places'
 import { topOfApp } from './viewport'
+import { soundtrack } from './audio'
 
 function Clock({ end }: { end: number }) {
   const [now, setNow] = useState(Date.now())
@@ -87,6 +90,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
   const player = g.players[g.turn],
     me = g.players.find((p) => p.id === id)!
   const mine = player.id === id && !finished
+  useEffect(() => () => soundtrack(null), [])
   const list = ranking(g),
     assets = holdings(g, id)
   const canImprove = mine && g.stage === 'roll' && !g.improved && !cue
@@ -105,7 +109,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
     setTile(i)
     topOfApp()
     setAtlas(false)
-    controls.current?.command('player', i)
+    controls.current?.command(board[i].price ? 'property' : 'player', i)
     show(null)
   }
   const modalClose = () => {
@@ -151,6 +155,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
               </p>
               {g.players.some((p) => !p.out && p.pos === tile) && (
                 <p className="visitors">
+                  Na casa
                   {g.players
                     .filter((p) => !p.out && p.pos === tile)
                     .map((p) => (
@@ -168,8 +173,13 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                   </p>
                   <p>IPTU {money(tax(g, tile))} a cada 2 rodadas</p>
                   <p>
-                    {owner && owner.name + ' · '}
-                    {stateOf(g.lots[tile])}
+                    {owner ? (
+                      <>
+                        Proprietário <Ownership owner={owner} lot={g.lots[tile]} />
+                      </>
+                    ) : (
+                      'À venda'
+                    )}
                   </p>
                   {owner?.id === id &&
                     !finished &&
@@ -194,7 +204,22 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
       />
       <aside ref={turnPanel} className="card game-panel">
         <div className="stack turn">
-          {cue ? (
+          {cue && typeof cue === 'object' && g.lots[cue.tile] ? (
+            <div className="deed-reveal" role="status">
+              <small>
+                <KeyRound />
+                {cue.title}
+              </small>
+              <h2>{board[cue.tile].name}</h2>
+              <Ownership
+                owner={g.players.find((p) => p.id === g.lots[cue.tile].owner)!}
+                lot={g.lots[cue.tile]}
+              />
+              <p>
+                Aluguel <b>{money(rent(g, cue.tile))}</b>
+              </p>
+            </div>
+          ) : cue ? (
             <div className="action-progress" aria-live="polite">
               <Dices />
               <div>
@@ -241,7 +266,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
         <div className="news" aria-live="polite">
           <MapPin />
           <span>
-            {cue ? 'Acompanhe a jogada no mapa.' : g.log[0]}
+            {cue && typeof cue !== 'object' ? 'Acompanhe a jogada no mapa.' : g.log[0]}
             {!cue && g.last?.prize && !g.log[0].includes('visitou o festival') && (
               <b className="earned">
                 Festival · {g.players.find((p) => p.id === g.last?.id)?.name} +{money(g.last.prize)}
@@ -358,7 +383,9 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                     <div>
                       <b>{board[i].name}</b>
                       <p>
-                        {stateOf(g.lots[i])} · Aluguel {money(rent(g, i))} · IPTU {money(tax(g, i))}
+                        <Rating lot={g.lots[i]} /> · Aluguel {money(rent(g, i))} · IPTU {money(tax(g, i))}
+                        {!!g.lots[i].mortgage && ' · Hipotecado'}
+                        {!!g.lots[i].damage && (g.lots[i].damage === 2 ? ' · Interditado' : ' · Danificado')}
                       </p>
                     </div>
                     <ChevronRight />
@@ -387,6 +414,9 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                         ? 'Viagem para ' + board[journeys[i].to].short
                         : places[i].info}
                   </p>
+                  {g.lots[i] && (
+                    <Ownership owner={g.players.find((p) => p.id === g.lots[i].owner)!} lot={g.lots[i]} />
+                  )}
                 </div>
                 <ChevronRight />
               </button>

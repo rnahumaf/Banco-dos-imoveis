@@ -8,6 +8,7 @@ import {
   islandNames,
   regionOf,
   rent,
+  starLabel,
   tax,
   type Room,
 } from '../shared/game'
@@ -74,9 +75,9 @@ export function highlights(room: Room, user: string, filter: Filter) {
       case 'À venda':
         return !lot ? tag('#047969', String(tile.price), 'À venda') : null
       case 'Meus imóveis':
-        return owner?.id === user ? tag(owned, 'N' + (lot.level + 1), 'Nível ' + (lot.level + 1)) : null
+        return owner?.id === user ? tag(owned, '', starLabel(lot)) : null
       case 'Donos':
-        return owner ? tag(owned, String(owner.color + 1), owner.name) : null
+        return owner ? tag(owned, String(owner.color + 1), owner.name + ' · ' + starLabel(lot)) : null
       case 'Danos':
         return lot?.damage
           ? tag(

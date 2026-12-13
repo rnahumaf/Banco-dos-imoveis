@@ -26,8 +26,8 @@ export function Key() {
           ))}
       </div>
       <p>
-        A bandeira indica o dono. Cada ponto dourado vale uma melhoria. Cinza indica hipoteca. Uma barreira
-        indica dano e duas indicam interdição.
+        A cor da borda e o número na placa identificam o dono. Cada imóvel começa com uma estrela. Duas
+        estrelas dobram o aluguel básico e três o triplicam. Toque na placa para ver a ficha do imóvel.
       </p>
     </section>
   )

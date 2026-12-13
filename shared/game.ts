@@ -213,8 +213,12 @@ export function nextTaxRound(g: Pick<Game, 'round' | 'turn' | 'players'>, p: Pla
   if (pending && g.round >= 3 && g.round % 2 === 1) return g.round
   return g.round + (g.round % 2 === 0 ? 1 : 2)
 }
-export function rent(g: Assets & { round?: number }, i: number) {
-  const lot = g.lots[i]
+// O nível salvo conta melhorias. A primeira estrela vem com a escritura.
+export const maxStars = 3
+export const stars = (lot?: Lot) => (lot ? Math.min(maxStars, 1 + lot.level) : 0)
+export const starLabel = (lot: Lot) => (stars(lot) === 1 ? '1 estrela' : stars(lot) + ' estrelas')
+// A prévia usa as mesmas regras da cobrança, inclusive quando a compra completa um par.
+export function rent(g: Assets & { round?: number }, i: number, lot = g.lots[i]) {
   if (lot?.mortgage) return 0
   const pair =
     lot &&
@@ -224,12 +228,7 @@ export function rent(g: Assets & { round?: number }, i: number) {
     )
   const season = g.round && festival(g.round) === regionOf(i) ? 1.25 : 1
   return Math.round(
-    board[i].price *
-      0.25 *
-      (1 + (lot?.level ?? 0)) *
-      (pair ? 1.5 : 1) *
-      season *
-      (1 - (lot?.damage ?? 0) * 0.5),
+    board[i].price * 0.25 * (stars(lot) || 1) * (pair ? 1.5 : 1) * season * (1 - (lot?.damage ?? 0) * 0.5),
   )
 }
 export type Operation = 'improve' | 'repair' | 'mortgage' | 'redeem'
@@ -240,7 +239,7 @@ export function operations(g: Assets, i: number) {
   if (lot.mortgage) choices.push({ type: 'redeem', label: 'Quitar hipoteca', price: lot.mortgage })
   else {
     if (lot.damage) choices.push({ type: 'repair', label: 'Reparar dano', price: repairCost(i) })
-    else if (lot.level < 2) choices.push({ type: 'improve', label: 'Melhorar', price: cost(i) })
+    else if (stars(lot) < maxStars) choices.push({ type: 'improve', label: 'Melhorar', price: cost(i) })
     choices.push({ type: 'mortgage', label: 'Hipotecar', price: -Math.round(value(g, i) / 2) })
   }
   return choices
@@ -262,7 +261,8 @@ function manage(g: Game, p: Player, i: number, type: Operation) {
     mortgage: 'hipotecou',
     redeem: 'quitou a hipoteca de',
   }[type]
-  log(g, p.name + ' ' + verb + ' ' + board[i].name + ' por ' + money(Math.abs(op.price)) + '.')
+  const rating = type === 'improve' ? ' para ' + starLabel(lot) : ''
+  log(g, p.name + ' ' + verb + ' ' + board[i].name + rating + ' por ' + money(Math.abs(op.price)) + '.')
 }
 function collectStamp(g: Game, p: Player) {
   const area = regionOf(p.pos)
@@ -440,12 +440,13 @@ function arrive(g: Game, p: Player, pick: (n: number) => number) {
     detail = amount < 0 ? 'O passeio na mina exigiu reparos.' : 'Você encontrou uma pepita na mina!'
   } else if (p.pos === 34) {
     const asset = holdings(g, p.id)
-      .filter((i) => g.lots[i].level < 2 && !g.lots[i].damage && !g.lots[i].mortgage)
+      .filter((i) => stars(g.lots[i]) < maxStars && !g.lots[i].damage && !g.lots[i].mortgage)
       .sort((a, b) => cost(b) - cost(a))[0]
     if (asset !== undefined) {
       g.lots[asset].level++
       amount = 0
-      detail = board[asset].name + ' ganhou uma melhoria gratuita!'
+      detail =
+        board[asset].name + ' ganhou uma melhoria gratuita e agora tem ' + starLabel(g.lots[asset]) + '!'
     } else {
       amount = 180
       detail = 'A venda da safra rendeu um bônus.'

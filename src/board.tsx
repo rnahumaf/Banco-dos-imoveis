@@ -23,9 +23,12 @@ import {
   PartyPopper,
   Dices,
 } from 'lucide-react'
-import { board, colors, money, type Room } from '../shared/game'
+import { board, colors, money, regionOf, type Room } from '../shared/game'
+import { soundtrack } from './audio'
 import { exits, journeys, directions, type Way } from '../shared/routes'
 import { filters, highlights, type Filter } from './xray'
+import { Rating } from './rating'
+import { deed } from './ownership'
 import { places } from './places'
 import { stops, worldScale } from './world/layout'
 import type { createMap, Cue } from './world/engine'
@@ -178,6 +181,9 @@ export function Board({
   const trip = g.last?.travel !== undefined ? journeys[g.last.travel] : undefined
   const event = g.last?.event
   const flat = mode === 'flat'
+  useEffect(() => {
+    if (flat) soundtrack(g.status === 'playing' ? regionOf(g.players[g.turn].pos) : null)
+  }, [flat, g])
   const command = (key: MapCommand) => {
     if (key === 'fit' || key === 'player') close()
     engine.current?.nav.command(key, key === 'player' ? g.players.find((p) => p.id === id)?.pos : undefined)
@@ -353,11 +359,13 @@ export function Board({
           )}
           {board.map((tile, i) => {
             const focus = values[i]
+            const sign = !xray && deed(g, i)
             const people = traveling.filter((p) => p.pos === i)
             const names = people.map((p) => p.color + 1 + ' · ' + who(p)).join(', ')
             const pin = people.length > 0 && xray && !flat
             const desc = [
               xray ? focus?.detail : places[i].info,
+              sign && sign.description,
               amount && xray && focus ? 'R$ ' + focus.caption : '',
               names,
             ]
@@ -414,6 +422,7 @@ export function Board({
                     }}
                   >
                     {focus.caption}
+                    {(metric === 'Donos' || metric === 'Meus imóveis') && <Rating lot={g.lots[i]} compact />}
                   </b>
                 )}
                 <span>
@@ -425,6 +434,11 @@ export function Board({
                     </em>
                   )}
                   {xray && focus && metric !== 'Jogadores' && <em>{focus.detail}</em>}
+                  {sign && (
+                    <em>
+                      {sign.description} · {money(sign.amount)}
+                    </em>
+                  )}
                   {names && <em>{names}</em>}
                 </span>
               </button>

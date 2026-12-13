@@ -1,4 +1,4 @@
-# Banco dos Imóveis V5
+# Banco dos Imóveis V6
 
 [Jogue no navegador](https://bancodosimoveis.pages.dev). [O treino em 3D](https://bancodosimoveis.pages.dev/treino) funciona sem conta e fica salvo no navegador. As partidas online exigem cadastro com e-mail e senha.
 
@@ -26,7 +26,24 @@ Seis casas oferecem viagens de barco, balão ou avião. O transporte deixa você
 
 O navegador carrega o módulo 3D ao abrir a partida. Se o dispositivo não tiver WebGL 2, o mapa simplificado mantém as mesmas decisões. Para reduzir animações, ative a preferência de movimento reduzido do aparelho.
 
+## Som e música
+
+Use o alto-falante para ajustar música e efeitos separadamente ou silenciar tudo. O navegador guarda as preferências neste aparelho. O som começa após uma interação e pausa com a aba em segundo plano. Os passos alternam entre os pés e mudam de timbre nas pontes de madeira.
+
+A trilha acompanha a ilha em foco durante o percurso e ao consultar imóveis. O jogo sintetiza as quatro músicas originais e os efeitos no próprio navegador com a Web Audio API.
+
+| Ilha | Tema | Ritmo |
+| --- | --- | --- |
+| Baía das Cores | Maré de Belém | Carimbó |
+| Costa do Sol | Renda de sol | Baião |
+| Ilha das Artes | Passeio entre arcos | Choro |
+| Vale do Café | Varanda ao entardecer | Bossa nova |
+
 ## Administrar os imóveis
+
+O piso ganha a cor e o número de quem comprou ou arrematou o imóvel. A placa de **Aluga-se** mostra o nome, as estrelas e o aluguel em vigor. Ela também indica dano, interdição ou hipoteca. Toque na placa para abrir a ficha. No **Raio-X**, os filtros **Donos** e **Meus imóveis** mostram as estrelas de cada terreno.
+
+Todo imóvel começa com uma estrela. O aluguel básico equivale a 25% do preço. Duas estrelas dobram o aluguel básico e três o triplicam. O jogo aplica os efeitos do par, do festival e dos danos antes de arredondar o valor. A ação **Melhorar** mostra o aluguel previsto. Partidas anteriores mantêm as melhorias já feitas.
 
 - **IPTU** custa 6% do preço com melhorias e vence no início do seu turno nas rodadas 3, 5, 7 e assim por diante, inclusive para imóveis danificados ou hipotecados.
 - **Visita** ao próprio imóvel permite uma operação, além daquela disponível antes de lançar os dados. Também é possível manter tudo como está. Cada uma das duas melhorias custa metade do preço original.
@@ -50,6 +67,7 @@ Abra [a versão local](http://127.0.0.1:8788). Para recarregamento automático d
 - `npm test` verifica as regras, os prazos com relógio simulado, o espaço de circulação, as setas nas bifurcações e os filtros do Raio-X.
 - `npm run test:api` usa o Pages local para testar sete contas, a disputa entre ações simultâneas e o histórico.
 - `npm run test:ui` usa dois contextos isolados do Chrome contra o Pages local. Os testes de integração criam dados fictícios no D1 local.
+- `npm run test:scene` exercita compra, melhorias, toque na placa, Raio-X e trilhas no treino local. O teste mede o sinal de áudio no navegador.
 - `npm run test:viewport` verifica gestos nas bordas dos painéis e o mapa em quatro tamanhos de tela. Instale o WebKit do Playwright com `npx playwright install webkit`. A emulação não reproduz todos os gestos do sistema operacional.
 
 ## Simulação de estratégias

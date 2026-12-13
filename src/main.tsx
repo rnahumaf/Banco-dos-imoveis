@@ -4,8 +4,22 @@ import { Info, Mail, X } from 'lucide-react'
 import { type Action, type Options, type Player, type Room } from '../shared/game'
 import { codePattern, cleanCode, link, type Home } from '../shared/api'
 import { credential } from '../shared/password'
-import { api, ApiError, chime, playDemo, practice, training } from './client'
-import { Auth, Create, Guide, Header, Hero, Join, Modal, Settings, type AuthMode, type Panel } from './common'
+import { api, ApiError, playDemo, practice, training } from './client'
+import { actionSound, chime, listenToAudio } from './audio'
+import { changeInProperty } from './ownership'
+import {
+  Auth,
+  Create,
+  Guide,
+  Header,
+  Hero,
+  Join,
+  Modal,
+  Settings,
+  SoundSettings,
+  type AuthMode,
+  type Panel,
+} from './common'
 import { InvitePanel, Lobby, Profile, RoomList } from './social'
 import type { Cue } from './world/engine'
 import { Match } from './match'
@@ -14,6 +28,7 @@ import './styles.css'
 
 const titles: Record<Panel, string> = {
   help: 'Como jogar',
+  audio: 'Som e música',
   create: 'Criar sala',
   join: 'Entrar com código',
   rooms: 'Minhas salas',
@@ -39,6 +54,7 @@ const route = (path: string) => {
 
 function App() {
   useEffect(keepViewport, [])
+  useEffect(listenToAudio, [])
   const [home, setHome] = useState<Home | null>(null)
   const [room, setRoom] = useState<Room | null>(null)
   const [ready, setReady] = useState(false)
@@ -177,7 +193,8 @@ function App() {
         if (next && room && next.version > room.version) {
           setRoom(next)
           if (next.status !== room.status) show(null)
-          if (next.status === 'finished') chime('win')
+          if (next.status === 'finished' || changeInProperty(room, next) || next.last?.n !== room.last?.n)
+            actionSound(room, next)
           else if (next.players[next.turn].id === id && room.players[room.turn].id !== id) chime()
         }
         if (account !== undefined) setHome(account)
@@ -217,7 +234,7 @@ function App() {
       () => {
         const next = playDemo()
         setRoom(next)
-        chime(next.status === 'finished' ? 'win' : room.stage === 'roll' ? 'roll' : 'click')
+        actionSound(room, next)
       },
       room.stage === 'route' ? 900 : 1020,
     )
@@ -284,7 +301,7 @@ function App() {
         : await api<Room>('act', { code: room.code, version: room.version, action })
       setRoom(next)
       setPanel(null)
-      chime(next.status === 'finished' ? 'win' : action.type === 'roll' ? 'roll' : 'click')
+      actionSound(room, next, action)
       if (action.type === 'rules') notify('Regras salvas para esta partida.')
       if (!demo && (room.status !== next.status || action.type === 'kick')) await refresh()
     })
@@ -319,6 +336,7 @@ function App() {
         submit={(data) => void run(() => auth(data))}
       />
     )
+  if (panel === 'audio') content = <SoundSettings />
   if (panel === 'verify')
     content = (
       <div className="stack">

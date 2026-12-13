@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { worldScale } from './layout'
 import { center, pos } from './model'
-export type MapCommand = 'in' | 'out' | 'left' | 'right' | 'fit' | 'player'
+import { addresses, nodes } from './streets'
+export type MapCommand = 'in' | 'out' | 'left' | 'right' | 'fit' | 'player' | 'property'
 export const clamp = T.MathUtils.clamp
 export class Navigation {
   camera = new T.PerspectiveCamera(37, 1, 0.48, 625)
@@ -29,6 +30,7 @@ export class Navigation {
   private canvasTop = 0
   private stage: HTMLElement
   follow = true
+  focus?: number
   aerial = false
   constructor(stage: HTMLElement) {
     this.stage = stage
@@ -147,10 +149,20 @@ export class Navigation {
     const z = dy / Math.max(0.42, Math.sin(this.pitch))
     this.look.x = clamp(this.look.x - d * (c * dx + s * z), -16 * worldScale, 16 * worldScale)
     this.look.z = clamp(this.look.z - d * (c * z - s * dx), -12 * worldScale, 12 * worldScale)
+    this.focus = nodes.reduce(
+      (best, v, i) => (v.distanceToSquared(this.look) < nodes[best].distanceToSquared(this.look) ? i : best),
+      0,
+    )
   }
   command(type: MapCommand, i?: number) {
+    if (type === 'player' || type === 'property') this.focus = i
     if (type === 'fit') this.reset()
-    if (type === 'player' && i !== undefined) {
+    if (type === 'property' && !this.aerial && i !== undefined) {
+      this.follow = false
+      this.zoom = 1
+      this.tilt = this.angleOffset = 0
+      this.frameLot(i)
+    } else if ((type === 'player' || type === 'property') && i !== undefined) {
       this.follow = false
       this.look.copy(center(i)).y += 0.72
       this.target = this.aerial ? 19 : 10.2
@@ -160,12 +172,20 @@ export class Navigation {
     if (type === 'in' || type === 'out') this.magnify(type === 'in' ? 1.32 : 1 / 1.32)
     if (type === 'left' || type === 'right') this.angleOffset += ((type === 'left' ? -1 : 1) * Math.PI) / 5
   }
+  frameLot(i: number) {
+    const site = addresses[i]
+    this.look.copy(center(i)).lerp(site.pos, 0.53).y += 1.35
+    this.yaw = site.yaw + 0.39
+    this.chasePitch = 0.34
+    this.target = 8.75 * Math.max(1, Math.min(1.75, (this.height - 120) / this.width))
+  }
   mode(aerial: boolean) {
     this.aerial = aerial
     this.reset()
   }
   reset() {
     this.follow = true
+    this.focus = undefined
     this.zoom = 1
     this.angleOffset = 0
     this.tilt = 0

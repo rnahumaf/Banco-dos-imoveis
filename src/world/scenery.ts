@@ -129,7 +129,7 @@ export function landscape(k: Kit, scene: Parent, texture?: SurfaceTexture) {
     town = group(scene)
   coast(k, terrain)
   const lots = blocks()
-  const { dispose, highlight } = pavement(k, scene, terrain, lots, texture)
+  const { dispose, highlight, update } = pavement(k, scene, terrain, lots, texture)
   buildings(k, town)
   landmarks(k, town, lots)
   avenue(k, town, lots)
@@ -231,6 +231,7 @@ export function landscape(k: Kit, scene: Parent, texture?: SurfaceTexture) {
   return {
     dispose,
     highlight,
+    update,
     lots,
     town,
     animate(time: number) {

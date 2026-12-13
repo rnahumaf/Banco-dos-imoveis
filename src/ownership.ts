@@ -1,0 +1,36 @@
+import { colors, rent, starLabel, stars, type Lot, type Room } from '../shared/game'
+
+export function condition(lot: Lot) {
+  if (lot.damage === 2) return 'Interditado'
+  if (lot.mortgage) return 'Hipotecado'
+  if (lot.damage) return 'Danificado'
+  return 'Aluga-se'
+}
+
+export function deed(g: Room, i: number) {
+  const lot = g.lots[i]
+  const owner = lot && g.players.find((p) => p.id === lot.owner)
+  if (!owner) return
+  return {
+    number: owner.color + 1,
+    name: owner.name,
+    color: colors[owner.color],
+    status: condition(lot),
+    stars: stars(lot),
+    amount: rent(g, i),
+    description: owner.name + ' · ' + starLabel(lot) + ' · ' + condition(lot),
+  }
+}
+export type Deed = NonNullable<ReturnType<typeof deed>>
+
+export function changeInProperty(before: Room, after: Room) {
+  for (const i of Object.keys(after.lots).map(Number)) {
+    const old = before.lots[i],
+      lot = after.lots[i]
+    if (old?.owner !== lot.owner) return { tile: i, title: 'Novo imóvel' }
+    if (lot.level > old.level) return { tile: i, title: 'Nova estrela' }
+    if ((lot.damage ?? 0) < (old.damage ?? 0)) return { tile: i, title: 'Reparo concluído' }
+    if (lot.mortgage && !old.mortgage) return { tile: i, title: 'Imóvel hipotecado' }
+    if (old.mortgage && !lot.mortgage) return { tile: i, title: 'Hipoteca quitada' }
+  }
+}

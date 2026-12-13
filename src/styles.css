@@ -567,6 +567,35 @@ dialog::backdrop {
 .sheet .notice + form {
   margin-top: 18px;
 }
+.sound-options {
+  gap: 12px;
+}
+.sound-options label {
+  gap: 0;
+}
+.sound-options input[type='range'] {
+  accent-color: var(--green);
+  padding: 0;
+  min-height: 38px;
+  cursor: pointer;
+}
+.playing-track {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  background: var(--mint);
+  padding: 13px;
+  border-radius: 14px;
+  margin-bottom: 6px;
+}
+.playing-track .lucide {
+  color: var(--green);
+  width: 27px;
+  height: 27px;
+}
+.playing-track p {
+  font-size: 14px;
+}
 .card {
   padding: 26px;
   box-shadow:
