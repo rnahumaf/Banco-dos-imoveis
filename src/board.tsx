@@ -36,8 +36,15 @@ import { stops, worldScale } from './world/layout'
 import type { createMap, Cue } from './world/engine'
 import type { MapCommand } from './world/navigation'
 
-export type MapHandle = { command: (key: MapCommand, position?: number) => void }
+export type Perspective = 'third' | 'above' | 'xray'
+export type MapHandle = { go: (index: number) => void; command: (key: MapCommand, position?: number) => void }
 export type BoardProps = {
+  perspective: Perspective
+  changeView: (perspective: Perspective) => void
+  immersive: boolean
+  busy: boolean
+  arrive: (index: number) => void
+  proximity: (near: boolean) => void
   g: Room
   id: string
   select: (i: number) => void
@@ -56,6 +63,12 @@ const xy = (i: number) => [
   ((stops[i][1] / worldScale + 13) * 100) / 26,
 ]
 export function Board({
+  perspective,
+  changeView,
+  immersive,
+  busy,
+  arrive,
+  proximity,
   g,
   id,
   select,
@@ -73,7 +86,12 @@ export function Board({
   const engine = useRef<ReturnType<typeof createMap> | null>(null)
   const live = useRef(g)
   const [mode, setMode] = useState<'launch' | '3d' | 'flat'>('launch')
-  const [xray, setXray] = useState(false)
+  const xray = perspective === 'xray',
+    aerial = perspective !== 'third'
+  const actions = useRef({ busy, arrive })
+  useLayoutEffect(() => {
+    actions.current = { busy, arrive }
+  })
   const [metric, setMetric] = useState<Filter>('Preço')
   const [more, setMore] = useState(false)
   const [roster, setRoster] = useState(false)
@@ -95,9 +113,15 @@ export function Board({
   useLayoutEffect(() => {
     const map = engine.current
     if (!map) return
-    if (map.nav.aerial !== xray) map.nav.mode(xray)
+    if (map.nav.aerial !== aerial) map.nav.mode(aerial)
     map.highlight(xray ? values.map((v) => v?.color ?? null) : null, xray && metric === 'Jogadores')
-  }, [values, metric, xray, mode])
+  }, [values, metric, xray, aerial, mode])
+  useLayoutEffect(() => {
+    engine.current?.resize()
+  }, [immersive, mode])
+  useEffect(() => {
+    if (!busy) engine.current?.reconcile()
+  }, [busy])
   useEffect(() => {
     if (!more && !roster) return
     const hide = () => {
@@ -119,7 +143,7 @@ export function Board({
   }, [more, roster])
   function view(aerial: boolean) {
     close()
-    setXray(aerial)
+    changeView(aerial ? 'xray' : 'third')
     setRoster(false)
     setMore(false)
     engine.current?.nav.mode(aerial)
@@ -150,8 +174,17 @@ export function Board({
     engineModule()
       .then((module) => {
         if (!active) return
-        engine.current = module.createMap(target, stage.current!, live.current, onCue)
-        controls.current = engine.current.nav
+        const map = module.createMap(target, stage.current!, live.current, onCue, {
+          id,
+          proximity,
+          arrive(index) {
+            if (actions.current.busy) return false
+            actions.current.arrive(index)
+            return true
+          },
+        })
+        engine.current = map
+        controls.current = { go: map.go, command: map.command }
         setMode('3d')
       })
       .catch((err) => {
@@ -166,7 +199,7 @@ export function Board({
       controls.current = null
       onCue(null)
     }
-  }, [controls, onCue])
+  }, [controls, onCue, id, proximity])
   useEffect(() => {
     engine.current?.preview(hover)
   }, [hover])
@@ -204,7 +237,8 @@ export function Board({
       className={
         'table' +
         (expanded ? ' fullscreen' : '') +
-        (xray && mode === '3d' ? ' aerial' : ' chase') +
+        (aerial && mode === '3d' ? ' aerial' : ' chase') +
+        (xray ? ' xray' : '') +
         (fork ? ' branching' : '')
       }
     >
@@ -341,6 +375,9 @@ export function Board({
           aria-label="Mapa do Brasil"
         >
           <canvas ref={canvas} aria-hidden="true" />
+          <div data-stick="" hidden aria-hidden="true">
+            <i />
+          </div>
           {mode === 'launch' && <div className="opening">Preparando as ilhas…</div>}
           {flat && (
             <svg viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -470,9 +507,18 @@ export function Board({
         ) : (
           <div className="panels">
             <div className="switch-camera">
-              <button aria-pressed={!xray} onClick={() => view(false)}>
+              <button aria-pressed={!aerial} onClick={() => view(false)}>
                 <Footprints />
                 3ª pessoa
+              </button>
+              <button
+                aria-pressed={perspective === 'above'}
+                onClick={() => {
+                  close()
+                  changeView('above')
+                }}
+              >
+                Superior
               </button>
               <button aria-pressed={xray} onClick={() => view(true)}>
                 <Layers />
@@ -482,7 +528,7 @@ export function Board({
             <div className="map-tools">
               {control('left', 'Girar à esquerda', <ChevronLeft />)}
               {control('out', 'Afastar', <Minus />)}
-              {control('fit', xray ? 'Visão geral' : 'Centralizar câmera', <Scan />)}
+              {control('fit', aerial ? 'Visão geral' : 'Centralizar câmera', <Scan />)}
               {control('in', 'Aproximar', <Plus />)}
               {control('right', 'Girar à direita', <ChevronRight />)}
             </div>
@@ -535,7 +581,7 @@ export function Board({
             {attraction(cue.tile, cue.special.level).title}
           </div>
         )}
-        {expanded && fork && !xray && !inspect && (
+        {expanded && fork && !aerial && !inspect && (
           <div className="fork-legend">
             {directions.map((d, i) => {
               const info = routeInfo(g, i as Way)
@@ -560,7 +606,7 @@ export function Board({
             {actor.name} · {g.last?.dice.length === 1 ? 'Rolando o dado' : 'Rolando os dados'}
           </div>
         )}
-        {expanded && !xray && !inspect && !cue && g.players[g.turn].id === id && g.status === 'playing' && (
+        {expanded && !aerial && !inspect && !cue && g.players[g.turn].id === id && g.status === 'playing' && (
           <button className="back-choice gold" onClick={expand}>
             {fork ? 'Escolher direção' : g.stage === 'buy' ? 'Comprar ou passar' : 'Voltar ao turno'}
           </button>

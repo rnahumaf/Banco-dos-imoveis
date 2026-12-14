@@ -12,6 +12,9 @@ try {
   p.on('pageerror', (e) => failures.push(e.message))
   const tap = (name) => p.getByRole('button', { name, exact: true }).tap()
   await p.goto('http://127.0.0.1:8788/treino')
+  await p.locator('.street-view').waitFor()
+  await tap('Menu da partida')
+  await tap('Painel da partida')
   await p.locator('.map-stage:not(.launch)').waitFor()
   await p.evaluate(() => document.fonts.ready)
   const edges = () =>
@@ -83,6 +86,44 @@ try {
   await tap('3ª pessoa')
   await tap('Passeio')
   await p.getByRole('button', { name: 'Seguir à direita' }).waitFor()
+  await tap('Seguir à direita')
+  await p.locator('.walk-rail').waitFor()
+  for (const [width, height] of [
+    [320, 568],
+    [768, 1024],
+    [844, 390],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await p.waitForFunction((h) => window.visualViewport.height === h, height)
+    for (const selector of [
+      '.map-stage',
+      '.vision',
+      '.walk-rail',
+      '.street-foot',
+      '.street-head',
+      '.street-label',
+    ]) {
+      const box = await p.locator(selector).boundingBox()
+      assert.ok(
+        box.x >= -1 && box.y >= -1 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1,
+        selector + ' em ' + width,
+      )
+    }
+    await tap('Mochila')
+    await p.getByRole('dialog', { name: 'Minha mochila' }).waitFor()
+    await tap('Fechar')
+    await tap('Superior')
+    await tap('Raio-X')
+    const counter = await p.getByRole('button', { name: 'Posições dos jogadores' }).boundingBox()
+    assert.ok(counter.x >= 0 && counter.x + counter.width <= width + 1)
+    await tap('Posições dos jogadores')
+    const roster = await p.getByRole('group', { name: 'Localizar jogadores' }).boundingBox()
+    assert.ok(roster.x >= 0 && roster.x + roster.width <= width + 1)
+    assert.ok(roster.y + roster.height <= height + 1)
+    await tap('Fechar posições')
+    await tap('3ª pessoa')
+  }
   assert.deepEqual(failures, [])
   console.log(
     'OK · WebKit móvel, rolagem interna, bordas, rotação, mapa expandido, legenda, ficha e passeio.',

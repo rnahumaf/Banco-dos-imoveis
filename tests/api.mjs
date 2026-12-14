@@ -56,12 +56,35 @@ assert(!('rules' in other || 'blocked' in other))
 g = await cmd({ type: 'start' })
 await cmd({ type: 'roll' }, b, 400)
 await cmd({ type: 'roll', dice: 3 }, a, 400)
-const collision = await Promise.all([cmd({ type: 'roll' }, a, 0), cmd({ type: 'roll' }, a, 0)])
+const collision = await Promise.all([
+  cmd({ type: 'roll', free: true }, a, 0),
+  cmd({ type: 'roll', free: true }, a, 0),
+])
 assert.deepEqual(collision.sort(), [200, 409])
 g = await get()
 assert.equal(g.last.n, 1)
 assert.equal(g.stage, 'route')
 assert.equal((await b.post('room', { code })).last.n, g.last.n)
+g = await cmd({ type: 'route', way: 0 })
+assert.equal(g.stage, 'explore')
+assert.equal(g.players[0].pos, 1)
+await cmd({ type: 'step', index: 1 }, b, 400)
+g = await cmd({ type: 'step', index: 1 })
+assert.equal((await b.post('room', { code })).players[0].pos, 2)
+g = await cmd({ type: 'visit', mode: 'race' })
+assert.equal(g.stage, 'challenge')
+const answer = Array.from({ length: 6 }, (_, i) => g.race.board.indexOf(i + 1))
+const solve = { type: 'solve', roundId: g.race.id, answer }
+await cmd(solve, b, 400)
+const cash = g.players.map((p) => p.cash)
+await new Promise((resolve) => setTimeout(resolve, g.race.starts - Date.now() + 90))
+assert.deepEqual((await Promise.all([cmd(solve, b, 0), cmd(solve, a, 0)])).sort(), [200, 409])
+g = await get()
+assert.equal(g.turn, 1)
+assert.ok(g.race.closed)
+assert.ok(g.players.some((p) => p.id === g.race.winner))
+g.players.forEach((p, i) => assert.equal(p.cash - cash[i], p.id === g.race.winner ? 90 : 0))
+assert.equal((await b.post('room', { code })).race.winner, g.race.winner)
 let limit = 100
 while (g.status === 'playing' && limit--) {
   const active = g.players[g.turn].id === a.id ? a : b

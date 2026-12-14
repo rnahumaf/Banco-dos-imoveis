@@ -1829,3 +1829,42 @@ button.back-choice:active {
     max-height: calc(var(--available) - 60px);
   }
 }
+/* A troca de vista continua acessível com a ficha lateral aberta. */
+@media (max-width: 965px) {
+  .match .table:not(.fullscreen) .panels .map-tools .icon:is(:first-child, :last-child) {
+    display: none;
+  }
+  .match .table .panels .switch-camera button {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+  .match .table .panels {
+    width: auto;
+    max-width: calc(100% - 10px);
+    gap: 5px;
+  }
+}
+@media (max-width: 374px), (max-height: 495px) and (orientation: landscape) {
+  .match .table .panels > .locate {
+    display: none;
+  }
+  .match .table .panels .map-tools .icon {
+    min-width: 30px;
+    width: 30px;
+    padding-inline: 5px;
+  }
+  .match .table .panels .switch-camera button {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 568px) and (orientation: landscape) {
+  .match .table:not(.fullscreen) .panels .map-tools {
+    display: none;
+  }
+}
+.street-mode .aerial:not(.xray) .marker {
+  display: block;
+  transform-origin: bottom;
+  translate: 0 -26px;
+}

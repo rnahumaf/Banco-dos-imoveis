@@ -166,6 +166,8 @@ export function attraction(i: number, level: number): Attraction {
 
 export type Perks = {
   slow?: boolean
+  checkpoint?: boolean
+  delay?: number
   boost?: number
   minimum?: number
   passes?: number
@@ -208,14 +210,20 @@ export function toward(from: number, target: number, limit: number) {
 }
 
 export function adjustedSteps(raw: number, perks?: Perks) {
-  if (perks?.slow) return Math.ceil(raw / 2)
-  return Math.max(raw + (perks?.boost ?? 0), perks?.minimum ?? 0)
+  const result =
+    perks?.slow || perks?.checkpoint
+      ? Math.ceil(raw / 2)
+      : Math.max(raw + (perks?.boost ?? 0), perks?.minimum ?? 0)
+  return Math.max(1, result - (perks?.delay ?? 0))
 }
 export function activePerks(p: Perks = {}) {
   return [
+    p.delay && 'Barraca · um passo a menos na próxima jogada',
+    p.checkpoint && 'Batida policial · metade da próxima rolagem',
     p.slow && 'Vista do Corcovado · metade da próxima soma, arredondada para cima',
-    p.boost && `+${p.boost} passos ${p.slow ? 'após a lentidão' : 'na próxima rolagem'}`,
-    p.minimum && `Mínimo de ${p.minimum} passos ${p.slow ? 'após a lentidão' : 'na próxima rolagem'}`,
+    p.boost && `+${p.boost} passos ${p.slow || p.checkpoint ? 'após a lentidão' : 'na próxima rolagem'}`,
+    p.minimum &&
+      `Mínimo de ${p.minimum} passos ${p.slow || p.checkpoint ? 'após a lentidão' : 'na próxima rolagem'}`,
     p.passes && `${p.passes} ${p.passes === 1 ? 'atalho grátis' : 'atalhos grátis'}`,
     p.lap && `+R$ ${p.lap} na próxima volta`,
     p.stroll && `+R$ ${p.stroll} no próximo Passeio`,

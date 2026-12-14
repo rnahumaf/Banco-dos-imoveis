@@ -1,5 +1,26 @@
 import { directions, exits, journeys, remaining, type Trip, type Way } from './routes'
 import { adjustedSteps, attraction, toward, type Perks, type Special } from './attractions'
+import {
+  residents,
+  offers,
+  interventions,
+  openRoad,
+  pendingTurn,
+  createRace,
+  solves,
+  prize,
+  taskReward,
+  activityNames,
+  itemCost,
+  trade,
+  affect,
+  isShortcut,
+  type StreetAction,
+  type Mission,
+  type Race,
+  type Walk,
+  type Report,
+} from './neighborhood'
 export const HOUR = 3_600_000
 export const periods = [1, 12, 24, 72, 168]
 export const lengths = [8, 12, 20]
@@ -86,6 +107,8 @@ export type Player = Person & {
   stamps?: number[]
   festivalVisit?: number
   perks?: Perks
+  mission?: Mission
+  completed?: number[]
 }
 export type Lot = { owner: string; level: number; damage?: number; mortgage?: number }
 export type Game = {
@@ -101,7 +124,10 @@ export type Game = {
   blocked: string[]
   lots: Record<number, Lot>
   turn: number
-  stage: 'roll' | 'buy' | 'route' | 'manage' | 'rent'
+  walk?: Walk
+  race?: Race
+  report?: Report
+  stage: 'explore' | 'challenge' | 'roll' | 'buy' | 'route' | 'manage' | 'rent'
   improved: boolean
   deadline: number | null
   last: Trip | null
@@ -109,7 +135,8 @@ export type Game = {
   log: string[]
 }
 export type Action =
-  | { type: 'roll'; dice?: 1 | 2 }
+  | StreetAction
+  | { type: 'roll'; dice?: 1 | 2; free?: boolean }
   | { type: 'start' | 'buy' | 'pass' | 'pay' | 'default' }
   | { type: 'route'; way: Way }
   | { type: Operation; tile: number }
@@ -124,13 +151,14 @@ export function check(test: unknown, message: string): asserts test {
 function random(n: number) {
   return Math.floor((crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * n)
 }
-function log(g: Game, note: string) {
+function log(g: Pick<Game, 'log'>, note: string) {
   g.log.unshift(note)
   g.log.length = Math.min(g.log.length, 80)
 }
 export function view(game: Game, id: string, version: number): Room {
   const { blocked, rules, ...room } = game
   const { reserve, buy, way, upgrade } = rules[id]
+  if (room.race && !room.race.closed) room.race = { ...room.race, serverTime: Date.now() }
   return { ...room, settings: { reserve, buy, way, upgrade }, version }
 }
 export function create(code: string, admin: Person, options: Options): Game {
@@ -274,7 +302,7 @@ function manage(g: Game, p: Player, i: number, type: Operation) {
     activate(g, p, i)
   }
 }
-function collectStamp(g: Game, p: Player, area = regionOf(p.pos)) {
+function collectStamp(g: Pick<Game, 'log'>, p: Player, area = regionOf(p.pos)) {
   p.stamps ??= []
   if (p.stamps.includes(area)) return
   p.stamps.push(area)
@@ -361,6 +389,8 @@ function settleRent(g: Game, p: Player, refuse: boolean, pick: (n: number) => nu
   log(g, title + ' · ' + detail)
 }
 function finish(g: Game) {
+  delete g.walk
+  if (g.race) g.race.closed = true
   g.status = 'finished'
   g.deadline = null
   g.stage = 'roll'
@@ -370,6 +400,8 @@ function finish(g: Game) {
 }
 // Procura a próxima pessoa na ordem original. A remoção de quem joga desloca o índice.
 function advance(g: Game, now: number, removed = false) {
+  delete g.walk
+  if (g.race) g.race.closed = true
   if (g.players.filter((p) => !p.out).length <= 1) return finish(g)
   let index = g.turn + (removed ? 0 : 1)
   while (true) {
@@ -493,7 +525,10 @@ function activate(g: Game, p: Player, i: number) {
       break
     case 'coffee':
     case 'wind':
-      if (kind === 'coffee') delete perks.slow
+      if (kind === 'coffee') {
+        delete perks.slow
+        delete perks.checkpoint
+      }
       perks.boost = (perks.boost ?? 0) + n
       break
     case 'tax':
@@ -589,14 +624,19 @@ function sale(g: Game, buyer: Player) {
 function decline(g: Game, p: Player) {
   log(g, p.name + ' deixou ' + board[p.pos].name + ' à venda.')
 }
-function arrive(g: Game, p: Player, pick: (n: number) => number) {
+type JourneyState = Pick<Game, 'last' | 'log' | 'report' | 'round'>
+function visitIsland(g: JourneyState, p: Player) {
   const last = g.last!
-  const journey = journeys[p.pos]
-  if (journey) {
-    last.travel = p.pos
-    last.event = { title: board[p.pos].name, detail: journey.story }
-    p.pos = journey.to
-    log(g, board[last.travel].name + ' · ' + p.name + ' viajou até ' + board[p.pos].name + '.')
+  if (p.mission?.target === p.pos) {
+    const { from } = p.mission
+    p.cash += taskReward
+    ;(p.completed ??= []).push(from)
+    delete p.mission
+    report(g, p, {
+      personal: p.id,
+      title: 'Missão concluída',
+      detail: residents[from][3] + ' · +' + money(taskReward),
+    })
   }
   collectStamp(g, p)
   // A visita conta no destino, depois de uma eventual viagem. Cada edição paga uma vez por pessoa.
@@ -614,6 +654,17 @@ function arrive(g: Game, p: Player, pick: (n: number) => number) {
         '.',
     )
   }
+}
+function arrive(g: Game, p: Player, pick: (n: number) => number) {
+  const last = g.last!
+  const journey = journeys[p.pos]
+  if (journey) {
+    last.travel = p.pos
+    last.event = { title: board[p.pos].name, detail: journey.story }
+    p.pos = journey.to
+    log(g, board[last.travel].name + ' · ' + p.name + ' viajou até ' + board[p.pos].name + '.')
+  }
+  visitIsland(g, p)
   const t = board[p.pos],
     lot = g.lots[p.pos]
   if (t.kind === 'property') {
@@ -664,10 +715,38 @@ function arrive(g: Game, p: Player, pick: (n: number) => number) {
     last.event.detail += ' ' + attraction(upgraded, g.lots[upgraded].level).title + ' · ' + g.special!.detail
   }
 }
+function followStreet(g: JourneyState, p: Player, to: number) {
+  const shortcut = isShortcut(p.pos, to)
+  if (shortcut && p.perks?.passes) {
+    p.perks.passes--
+    log(g, p.name + ' usou um passe e pegou o atalho grátis.')
+  } else if (shortcut) {
+    const paid = Math.min(shortcutFare, p.cash)
+    p.cash -= paid
+    if (paid < shortcutFare) p.debt = (p.debt ?? 0) + shortcutFare - paid
+    log(g, p.name + ' usou o atalho por ' + money(shortcutFare) + '.')
+  }
+  p.pos = to
+  g.last!.path!.push(to)
+  if (p.pos === 0) {
+    const bonus = 300 + (p.perks?.lap ?? 0)
+    if (p.perks) delete p.perks.lap
+    const debit = Math.min(bonus, p.debt ?? 0)
+    p.cash += bonus - debit
+    p.debt = (p.debt ?? 0) - debit
+    log(
+      g,
+      p.name +
+        ' completou uma volta e recebeu ' +
+        money(bonus - debit) +
+        (debit ? ' após descontar ' + money(debit) + ' da dívida.' : '.'),
+    )
+  }
+}
 // Uma ação percorre apenas o trecho já decidido. Nenhum destino futuro fica no estado.
 function walk(g: Game, p: Player, pick: (n: number) => number, choice?: Way) {
   const last = g.last!
-  const path = (last.path ??= [])
+  last.path ??= []
   g.stage = 'roll'
   while (remaining(last) > 0) {
     const next = exits(p.pos)
@@ -676,37 +755,13 @@ function walk(g: Game, p: Player, pick: (n: number) => number, choice?: Way) {
       log(g, p.name + ' chegou a uma bifurcação. A próxima direção ainda está em aberto.')
       return
     }
-    if (choice === 1 && p.perks?.passes) {
-      p.perks.passes--
-      log(g, p.name + ' usou um passe e pegou o atalho grátis.')
-    } else if (choice === 1) {
-      const paid = Math.min(shortcutFare, p.cash)
-      p.cash -= paid
-      if (paid < shortcutFare) p.debt = (p.debt ?? 0) + shortcutFare - paid
-      log(g, p.name + ' usou o atalho por ' + money(shortcutFare) + '.')
-    }
-    p.pos = next[choice ?? 0]
+    followStreet(g, p, next[choice ?? 0])
     choice = undefined
-    path.push(p.pos)
-    if (p.pos === 0) {
-      const bonus = 300 + (p.perks?.lap ?? 0)
-      if (p.perks) delete p.perks.lap
-      const debit = Math.min(bonus, p.debt ?? 0)
-      p.cash += bonus - debit
-      p.debt = (p.debt ?? 0) - debit
-      log(
-        g,
-        p.name +
-          ' completou uma volta e recebeu ' +
-          money(bonus - debit) +
-          (debit ? ' após descontar ' + money(debit) + ' da dívida.' : '.'),
-      )
-    }
   }
   log(g, p.name + ' chegou a ' + board[p.pos].name + '.')
   arrive(g, p, pick)
 }
-function roll(g: Game, p: Player, pick: (n: number) => number, count = 2) {
+function roll(g: Game, p: Player, pick: (n: number) => number, count = 2, free = false) {
   check(count === 1 || count === 2, 'Escolha um ou dois dados.')
   const dice = Array.from({ length: count }, () => pick(6) + 1)
   if (count === 1) {
@@ -717,13 +772,24 @@ function roll(g: Game, p: Player, pick: (n: number) => number, count = 2) {
   }
   const raw = dice.reduce((a, b) => a + b, 0)
   const steps = adjustedSteps(raw, p.perks)
-  const modifier = p.perks?.slow ? 'Vista do Corcovado' : steps !== raw ? 'Passos extras' : undefined
-  if (p.perks?.slow) delete p.perks.slow
-  else if (p.perks) {
+  const modifier = p.perks?.checkpoint
+    ? 'Batida policial'
+    : p.perks?.slow
+      ? 'Vista do Corcovado'
+      : p.perks?.delay
+        ? 'Atraso na barraca'
+        : steps !== raw
+          ? 'Passos extras'
+          : undefined
+  if (p.perks) delete p.perks.delay
+  if (p.perks?.slow || p.perks?.checkpoint) {
+    delete p.perks.slow
+    delete p.perks.checkpoint
+  } else if (p.perks) {
     delete p.perks.boost
     delete p.perks.minimum
   }
-  g.last = { id: p.id, dice, steps, modifier, from: p.pos, n: (g.last?.n ?? 0) + 1, path: [] }
+  g.last = { id: p.id, dice, steps, modifier, free, from: p.pos, n: (g.last?.n ?? 0) + 1, path: [] }
   log(
     g,
     p.name +
@@ -733,7 +799,154 @@ function roll(g: Game, p: Player, pick: (n: number) => number, count = 2) {
       (modifier ? ' · ' + modifier + ' · ' + steps + (steps === 1 ? ' passo' : ' passos') : '') +
       '.',
   )
-  walk(g, p, pick)
+  if (free) unlock(g, p)
+  else walk(g, p, pick)
+}
+function unlock(g: Game, p: Player, way?: Way) {
+  const walk = openRoad(g.last!, g.walk?.tiles ?? [], way)
+  if (!walk.tiles.length) {
+    g.stage = 'route'
+    log(g, p.name + ' chegou à bifurcação. Escolha a direção para liberar as casas.')
+    return
+  }
+  g.walk = walk
+  p.pos = walk.tiles[walk.index]
+  g.stage = 'explore'
+  log(g, p.name + ' pode explorar ' + walk.tiles.length + (walk.tiles.length === 1 ? ' casa.' : ' casas.'))
+}
+function commitWalk(g: Game, p: Player) {
+  const { tiles, index } = g.walk!
+  const last = g.last!
+  delete g.walk
+  g.stage = 'roll'
+  p.pos = last.from
+  last.path = []
+  for (const to of tiles.slice(0, index + 1)) followStreet(g, p, to)
+  log(g, p.name + ' parou em ' + board[p.pos].name + '.')
+}
+// Simula o mesmo percurso e os mesmos créditos numa cópia só dos dados que a parada altera.
+export function travelBudget(g: Room | Game, travel = false) {
+  const player = g.players[g.turn],
+    walk = g.walk,
+    last = g.last
+  if (!walk || !last) return { cash: player.cash, fees: 0, passes: 0, lap: false, bonus: 0 }
+  const p = {
+    ...player,
+    pos: last.from,
+    perks: { ...player.perks },
+    stamps: [...(player.stamps ?? [])],
+    completed: [...(player.completed ?? [])],
+  }
+  const preview: JourneyState = { last: { ...last, path: [] }, log: [], round: g.round }
+  let count = 0
+  for (const to of walk.tiles.slice(0, walk.index + 1)) {
+    if (isShortcut(p.pos, to)) count++
+    followStreet(preview, p, to)
+  }
+  const passes = Math.min(count, player.perks?.passes ?? 0)
+  const fees = shortcutFare * (count - passes)
+  const lap = preview.last!.path!.includes(0)
+  if (travel && journeys[p.pos]) p.pos = journeys[p.pos].to
+  const before = p.cash
+  visitIsland(preview, p)
+  return { cash: p.cash, fees, passes, lap, bonus: p.cash - before }
+}
+function report(g: JourneyState, p: Player, result: Omit<Report, 'turn'>) {
+  g.report = { ...result, turn: g.last!.n }
+  log(g, p.name + ' · ' + result.title + ' · ' + result.detail)
+}
+function resolveRace(g: Game, now: number, winner?: Player) {
+  const race = g.race!
+  race.closed = true
+  if (winner) {
+    race.winner = winner.id
+    winner.cash += prize
+  }
+  const host = g.players[g.turn]
+  report(g, host, {
+    title: activityNames[race.kind],
+    detail: winner
+      ? winner.name + ' resolveu primeiro e ganhou ' + money(prize) + '.'
+      : 'O tempo acabou sem uma solução.',
+  })
+  if (owesRent(g, host)) g.stage = 'rent'
+  else advance(g, now)
+}
+function owesRent(g: Game, p: Player) {
+  const lot = g.lots[p.pos]
+  return !!lot && lot.owner !== p.id && rent(g, p.pos) > 0
+}
+function visit(
+  g: Game,
+  p: Player,
+  action: Extract<StreetAction, { type: 'visit' }>,
+  now: number,
+  pick: (n: number) => number,
+) {
+  const i = p.pos,
+    lot = g.lots[i]
+  const { mode, option = -1 } = action
+  const [name, , kind, quest, target] = residents[i]
+  const funds = travelBudget(g).cash
+  if (mode === 'buy')
+    check(!lot && board[i].price > 0 && funds >= board[i].price, 'Saldo insuficiente ou imóvel indisponível.')
+  else if (mode === 'pass') check(!lot && board[i].price > 0, 'Esta casa não está à venda.')
+  else if (mode === 'mission')
+    check(!p.mission && !p.completed?.includes(i), 'Conclua sua missão atual ou procure outro morador.')
+  else if (mode === 'race') check(kind === 'notes' || kind === 'sums', 'Não há desafio nesta casa.')
+  else if (mode === 'deal') {
+    check(
+      kind === 'market' && Number.isInteger(option) && offers[option] && funds >= itemCost,
+      'Oferta ou saldo indisponível.',
+    )
+  } else if (mode === 'event') {
+    check(
+      kind === 'square' &&
+        Number.isInteger(option) &&
+        interventions[option] &&
+        funds >= interventions[option].price,
+      'Evento ou saldo indisponível.',
+    )
+    check(
+      option !== 0 || Object.values(g.lots).some((l) => (l.damage ?? 0) < 2),
+      'Não há imóveis disponíveis para o sorteio.',
+    )
+  } else check(mode === 'enter', 'Escolha uma interação disponível.')
+  commitWalk(g, p)
+  if (mode === 'enter' || mode === 'buy' || mode === 'pass') {
+    arrive(g, p, pick)
+    if (mode === 'enter' && g.stage !== 'roll') return
+    if (mode === 'buy') sale(g, p)
+    if (mode === 'pass' && g.stage === 'buy') decline(g, p)
+  } else {
+    visitIsland(g, p)
+    if (mode === 'mission') {
+      p.mission = { from: i, target }
+      report(g, p, {
+        personal: p.id,
+        title: quest,
+        detail:
+          name + ' pediu uma visita a ' + board[target].name + '. Recompensa de ' + money(taskReward) + '.',
+      })
+    } else if (mode === 'race' && (kind === 'notes' || kind === 'sums')) {
+      g.race = createRace(g.last!.n, p.id, kind, now, pick, g.code === 'treino')
+      g.stage = 'challenge'
+      log(g, activityNames[kind] + ' · A primeira solução válida vale ' + money(prize) + '.')
+      return
+    } else if (mode === 'deal') report(g, p, { ...trade(p, option, pick), personal: p.id })
+    else {
+      const list = ranking(g).filter((q) => !q.out)
+      p.cash -= interventions[option].price
+      const result = affect(g, list, option, pick)
+      if (result.tile !== undefined) result.detail = board[result.tile].name + ' · ' + result.detail
+      report(g, p, result)
+    }
+    if (owesRent(g, p)) {
+      g.stage = 'rent'
+      return
+    }
+  }
+  advance(g, now)
 }
 export function act(g: Game, id: string, action: Action, now: number, pick = random) {
   check(g.status !== 'finished', 'A partida terminou.')
@@ -783,9 +996,51 @@ export function act(g: Game, id: string, action: Action, now: number, pick = ran
     log(g, 'Partida iniciada. Cada jogador recebeu R$ 1.800.')
     return
   }
+  if (action.type === 'solve' || action.type === 'raceEnd') {
+    const race = g.race,
+      who = g.players.find((q) => q.id === id)
+    check(
+      g.status === 'playing' && g.stage === 'challenge' && who && !who.out && race && !race.closed,
+      'Este desafio já terminou.',
+    )
+    if (action.type === 'raceEnd') {
+      check(g.code === 'treino' && race.botTime && now >= race.botTime, 'O desafio ainda está aberto.')
+      resolveRace(g, now, now < race.ends ? g.players.find((q) => !q.out && q.id !== id) : undefined)
+    } else {
+      check(
+        now >= race.starts &&
+          now < race.ends &&
+          action.roundId === race.id &&
+          (!race.botTime || now < race.botTime),
+        'Fora do prazo deste desafio.',
+      )
+      check(solves(race, action.answer), 'Solução incorreta. Tente outra vez.')
+      resolveRace(g, now, who)
+    }
+    return
+  }
   const p = g.players[g.turn]
   check(g.status === 'playing' && id === p.id, 'Aguarde a sua vez.')
   check(g.deadline && now < g.deadline, 'O prazo deste turno terminou.')
+  if (g.stage === 'explore' && g.walk && g.last) {
+    const w = g.walk
+    if (action.type === 'step') {
+      check(
+        Number.isInteger(action.index) && action.index >= 0 && action.index < w.tiles.length,
+        'Casa fora do alcance.',
+      )
+      w.index = action.index
+      p.pos = w.tiles[w.index]
+    } else if (action.type === 'extend') {
+      check(
+        (action.way === 0 || action.way === 1) && pendingTurn(w, g.last),
+        'Não há mais bifurcações neste trecho.',
+      )
+      unlock(g, p, action.way)
+    } else if (action.type === 'visit') visit(g, p, action, now, pick)
+    else throw new RuleError('Escolha uma casa liberada.')
+    return
+  }
   if (
     action.type === 'improve' ||
     action.type === 'repair' ||
@@ -803,7 +1058,7 @@ export function act(g: Game, id: string, action: Action, now: number, pick = ran
     return
   }
   if (action.type === 'roll' && g.stage === 'roll') {
-    roll(g, p, pick, action.dice)
+    roll(g, p, pick, action.dice, action.free === true)
     if ((g.stage as Game['stage']) !== 'roll') return
   } else if (action.type === 'route' && g.stage === 'route' && g.last) {
     check(
@@ -811,7 +1066,8 @@ export function act(g: Game, id: string, action: Action, now: number, pick = ran
       'Escolha uma direção disponível.',
     )
     log(g, p.name + ' seguiu à ' + directions[action.way].toLowerCase() + '.')
-    walk(g, p, pick, action.way)
+    if (g.last.free) unlock(g, p, action.way)
+    else walk(g, p, pick, action.way)
     if ((g.stage as Game['stage']) !== 'roll') return
   } else if (g.stage === 'buy' && (action.type === 'buy' || action.type === 'pass')) {
     if (action.type === 'buy') sale(g, p)
@@ -825,12 +1081,20 @@ export function act(g: Game, id: string, action: Action, now: number, pick = ran
 }
 export function expire(g: Game, now: number, pick = random) {
   let turns = 0
+  if (g.status === 'playing' && g.stage === 'challenge' && g.race && !g.race.closed && g.race.ends <= now) {
+    resolveRace(g, g.race.ends)
+    turns++
+  }
   while (g.status === 'playing' && g.deadline !== null && g.deadline <= now) {
     const deadline = g.deadline
     const p = g.players[g.turn],
       rule = g.rules[p.id]
+    if (g.stage === 'challenge' && g.race && !g.race.closed) break
     log(g, 'Prazo encerrado. Jogada automática de ' + p.name + '.')
-    if (g.stage === 'roll') roll(g, p, pick)
+    if (g.stage === 'explore' && g.walk) {
+      commitWalk(g, p)
+      arrive(g, p, pick)
+    } else if (g.stage === 'roll') roll(g, p, pick)
     while (g.stage === 'route' && g.last) walk(g, p, pick, rule.way ?? 0)
     if (g.stage === 'buy') {
       const price = board[p.pos].price

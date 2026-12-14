@@ -124,19 +124,25 @@ export function makeAddresses(lots: Lots) {
 }
 const baseLots = new Lots()
 export const addresses = makeAddresses(baseLots)
+export const streetYaw = (i: number) => addresses[i].yaw + 0.43
 export function blocks() {
   const lots = new Lots()
   lots.occupied = [...baseLots.occupied]
   return lots
 }
+// O morador ocupa sempre a mesma calçada, entre a praça e a fachada do imóvel.
+export const doorsteps = nodes.map((node, i) =>
+  node.clone().lerp(addresses[i].pos, 3.09 / node.distanceTo(addresses[i].pos)),
+)
 // A pessoa da vez fica no centro. As demais aguardam em arcos fora das trajetórias.
 export const waiting = nodes.map((p, i) => {
   const spots: T.Vector3[] = []
   const sides = links.filter((e) => e.i === i || e.j === i)
   // Prioriza lados opostos para separar os primeiros personagens na câmera traseira.
   function spread() {
-    const across = pos(Math.cos(facing[i]), 0, -Math.sin(facing[i]))
+    const across = pos(Math.cos(streetYaw(i)), 0, -Math.sin(streetYaw(i)))
     const x = (v: T.Vector3) => v.clone().sub(p).dot(across)
+    spots.sort((a, b) => Math.abs(x(b)) - Math.abs(x(a)))
     const other = spots.slice(1).sort((a, b) => Math.sign(x(spots[0])) * (x(a) - x(b)))[0]
     return [spots[0], other, ...spots.slice(1).filter((s) => s !== other)]
   }
@@ -147,6 +153,7 @@ export const waiting = nodes.map((p, i) => {
           if (spots.length === 5) return spread()
           const angle = facing[i] + (sign * (90 + delta) * Math.PI) / 180
           const candidate = along(p, angle, radius)
+          if (candidate.distanceTo(doorsteps[i]) < 1.04) continue
           if (sides.some((road) => distanceTo(candidate, road) < walkSpace)) continue
           if (spots.some((s) => s.distanceTo(candidate) < 1.13)) continue
           spots.push(candidate)

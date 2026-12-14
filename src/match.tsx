@@ -45,6 +45,8 @@ import { Key, Seal } from './seal'
 import { places } from './places'
 import { topOfApp } from './viewport'
 import { soundtrack } from './audio'
+import { Street, Mission } from './street'
+import { Receipt, Challenge } from './challenge'
 
 function Clock({ end }: { end: number }) {
   const [now, setNow] = useState(Date.now())
@@ -76,11 +78,12 @@ type MatchProps = {
   move: (action: Action) => void
   busy: boolean
   rematch: () => void
+  exit: () => void
   panel: string | null
   cue: Cue
   onCue: (cue: Cue) => void
 }
-export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCue }: MatchProps) {
+export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCue, exit }: MatchProps) {
   const [tab, setTab] = useState(0)
   const controls = useRef<MapHandle | null>(null)
   const [atlas, setAtlas] = useState(false)
@@ -95,6 +98,20 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
   const list = ranking(g),
     assets = holdings(g, id)
   const canImprove = mine && g.stage === 'roll' && !g.improved && !cue
+  const [overview, mapView] = useState(false)
+  const [perspective, changeView] = useState<import('./board').Perspective>('third')
+  const [near, proximity] = useState(true)
+  const [received, acknowledge] = useState(g.report?.turn)
+  const streetAllowed = mine && (g.stage === 'roll' || g.stage === 'explore')
+  const street = streetAllowed && !overview && (!cue || g.stage === 'explore')
+  useEffect(() => {
+    mapView(false)
+    if (mine && g.stage === 'roll') changeView('third')
+  }, [g.stage, g.turn, mine])
+  const go = (index: number) => {
+    if (controls.current) controls.current.go(index)
+    else move({ type: 'step', index })
+  }
   const turnPanel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (turnPanel.current) turnPanel.current.scrollTop = 0
@@ -107,6 +124,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
   const owner = tile === null ? undefined : g.players.find((p) => p.id === g.lots[tile]?.owner)
   const winner = list[0]
   const pick = (i: number) => {
+    mapView(true)
     setTile(i)
     topOfApp()
     setAtlas(false)
@@ -120,8 +138,28 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
   }
   const turn = mine ? 'Sua vez' : 'Vez de ' + player.name
   return (
-    <main className="match">
+    <main className={'match' + (street ? ' street-mode' : '')}>
+      {street && !cue && (
+        <Street
+          {...{ g, busy, move, show, exit, panel, near, perspective, changeView, go }}
+          center={() => controls.current?.command('fit')}
+          map={() => mapView(true)}
+        />
+      )}
+      {g.stage === 'challenge' && g.race && !g.race.closed && (
+        <Challenge key={g.race.id} race={g.race} {...{ id, g, busy, move }} />
+      )}
+      {g.report &&
+        (!g.report.personal || g.report.personal === id) &&
+        received !== g.report.turn &&
+        g.stage !== 'challenge' &&
+        !cue &&
+        !panel && <Receipt result={g.report} close={() => acknowledge(g.report!.turn)} />}
+
       <Board
+        {...{ perspective, changeView, busy, proximity }}
+        immersive={street}
+        arrive={(index) => move({ type: 'step', index })}
         g={g}
         id={id}
         select={pick}
@@ -282,7 +320,28 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                   {totalSteps(g.last) === 1 ? 'passo' : 'passos'}
                 </p>
               )}
-              <Decision {...{ g, move, busy, mine, demo }} preview={setHover} />
+              {streetAllowed && overview && (
+                <button
+                  className="green"
+                  onClick={() => {
+                    modalClose()
+                    controls.current?.command('fit')
+                    mapView(false)
+                  }}
+                >
+                  <MapPin />
+                  Fechar painel
+                </button>
+              )}
+              {g.stage === 'explore' ? (
+                <p>
+                  {player.name} explora {board[player.pos].name}. {g.walk?.tiles.length} casas liberadas.
+                </p>
+              ) : g.stage === 'challenge' ? (
+                <p>Desafio em andamento na praça.</p>
+              ) : (
+                <Decision {...{ g, move, busy, mine, demo }} preview={setHover} />
+              )}
             </>
           )}
         </div>
@@ -398,6 +457,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
         <Modal close={modalClose} title="Meus imóveis">
           <div className="stack">
             <Portfolio g={g} me={me} />
+            {!finished && <Mission p={me} />}
             {assets.length ? (
               <>
                 {!finished && (

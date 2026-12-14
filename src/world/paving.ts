@@ -12,7 +12,7 @@ function pavingTexture(type: Parameters<SurfaceTexture>[0]) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 512
   const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = bridge ? '#905131' : '#b99875'
+  ctx.fillStyle = bridge ? '#905131' : '#425c66'
   ctx.fillRect(0, 0, 512, 512)
   let state = 492
   const rand = () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296
@@ -21,7 +21,7 @@ function pavingTexture(type: Parameters<SurfaceTexture>[0]) {
     for (let x = bridge ? 0 : -(row % 2) * 32; x < 512; x += w) {
       ctx.fillStyle = bridge
         ? ['#dca466', '#dfab77', '#e0a76b', '#dda16a'][Math.floor(rand() * 4)]
-        : ['#eac690', '#f2d199', '#f2cf95', '#f4d7a3', '#eecd94'][Math.floor(rand() * 5)]
+        : ['#627883', '#607683', '#607681', '#627886', '#597381'][Math.floor(rand() * 5)]
       ctx.fillRect(x + 0.4, row * 32 + 0.4, w - 0.75, 31)
       ctx.fillStyle = '#fff5d866'
       ctx.fillRect(x + 1, row * 32 + 1, w - 2, 1.4)

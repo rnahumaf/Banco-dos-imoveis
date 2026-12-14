@@ -116,6 +116,8 @@ try {
   await visible(b, 'Regras salvas para esta partida.')
   await b.reload()
   await visible(b, 'Atalho · Comprar · Reserva de R$ 615')
+  await click(a, 'Menu da partida')
+  await click(a, 'Painel da partida')
   await visible(a, 'Via principal · Comprar · Reserva de R$ 300')
   await b.getByRole('button', { name: /Regras automáticas/ }).click()
   assert.equal(await b.getByLabel('Caminho quando o prazo acabar').inputValue(), '1')
@@ -170,6 +172,30 @@ try {
           .waitFor()
         continue
       }
+      if (state.stage === 'explore') {
+        if (p === a) {
+          await p.locator('.street-label').filter({ hasText: 'Ver-o-Peso' }).waitFor()
+          await click(p, 'Casas liberadas')
+          await p.getByRole('button', { name: /3 · Teatro Amazonas/ }).click()
+          await p.locator('.street-label').filter({ hasText: 'Teatro Amazonas' }).waitFor()
+          await p.reload()
+          await p.locator('.street-label').filter({ hasText: 'Teatro Amazonas' }).waitFor()
+          await click(p, 'Interagir')
+          await click(p, 'Comprar · R$ 220')
+          await click(p, 'Comprar por R$ 220')
+          await p.locator('.deed-reveal').getByText('Concerto na floresta').waitFor()
+        } else {
+          assert.equal(state.players[1].pos, 3)
+          await button(p, 'Interagir').tap()
+          await button(p, 'Aceitar missão').tap()
+          await button(p, 'Continuar').tap()
+          await p.reload()
+          await click(p, 'Imóveis (0)')
+          await dialog(p, 'Meus imóveis').getByText('Fitas da festa').waitFor()
+          await click(p, 'Fechar')
+        }
+        break
+      }
       if (state.stage === 'roll') break
       if (state.stage === 'rent') await p.locator('.turn .delinquency').waitFor()
       if (state.stage === 'buy') await button(p, trade).waitFor()
@@ -194,6 +220,8 @@ try {
   await visible(a, 'Sua vez')
   await noOverflow(b)
   await noOverflow(a)
+  await click(a, 'Menu da partida')
+  await click(a, 'Painel da partida')
   await click(a, 'Meu perfil')
   await click(a, 'Sair da conta')
   await load(a, path)

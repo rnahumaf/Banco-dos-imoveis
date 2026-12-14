@@ -33,8 +33,11 @@ try {
   const audible = () => p.waitForFunction(() => window.peak() > 0.003)
   const quiet = () => p.waitForFunction(() => window.peak() >= 0 && window.peak() < 0.00001)
   await p.goto('http://127.0.0.1:8788/treino')
-  await ready()
+  await p.locator('.street-view').waitFor()
   assert.equal(await p.evaluate(() => window.peak()), -1)
+  await tap('Menu da partida')
+  await tap('Painel da partida')
+  await ready()
   await tap('Som e música')
   await p.getByText('Maré de Belém').waitFor()
   await audible()
@@ -134,11 +137,60 @@ try {
     await p.getByRole('dialog', { name: 'Som e música' }).getByRole('button', { name: 'Fechar' }).tap()
     await tap('Fechar')
   }
+  // Um gesto no piso e um giro de câmera simultâneo não trocam o cenário.
+  await p.evaluate(() => {
+    const key = 'bdi:treino:v3'
+    const room = JSON.parse(localStorage.getItem(key))
+    room.stage = 'explore'
+    room.walk = { tiles: [1, 2, 3, 4, 5, 6], index: 1 }
+    room.players.forEach((player, i) => {
+      player.pos = i === 0 ? 2 : 0
+    })
+    room.last = { id: 'treino', n: 11, dice: [4, 2], steps: 6, from: 0, path: [], free: true }
+    room.lots = {}
+    localStorage.setItem(key, JSON.stringify(room))
+  })
+  await p.reload()
+  await ready()
+  const canvas = await p.locator('canvas').elementHandle()
+  await button('Conversar com Lia').waitFor()
+  const touch = await p.context().newCDPSession(p)
+  const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const start = { x: 92, y: 492, id: 1 }
+  const view = { x: 325, y: 462, id: 2 }
+  await send('touchStart', start)
+  await send('touchStart', start, view)
+  await send('touchMove', { x: 156, y: 520, id: 1 }, { ...view, y: 493 })
+  await p.locator('[data-stick]:visible').waitFor()
+  await p.locator('.street-label').filter({ hasText: 'Festival de balões' }).waitFor()
+  await send('touchEnd')
+  await p.locator('[data-stick]').waitFor({ state: 'hidden' })
+  await touch.detach()
+  await tap('Superior')
+  await p.locator('.aerial').waitFor()
+  await tap('Raio-X')
+  await button('Posições dos jogadores').waitFor()
+  await p.keyboard.press('v')
+  await p.locator('.chase').waitFor()
+  await tap('Casas liberadas')
+  await p.getByRole('button', { name: /4 · Festival de balões/ }).tap()
+  await button('Conversar com Bento').waitFor()
+  await p.keyboard.press('f')
+  await p.getByRole('dialog', { name: /Bento/ }).waitFor()
+  await tap('Fechar')
+  await tap('Casas liberadas')
+  await p.getByRole('button', { name: /3 · Teatro Amazonas/ }).tap()
+  await button('Conversar com Lia').waitFor()
+  await tap('Menu da partida')
+  await tap('Painel da partida')
+  await tap('Fechar painel')
+  assert.ok(await canvas.evaluate((c) => c === document.querySelector('canvas')))
+  await tap('Menu da partida')
   await tap('Voltar ao início')
   await quiet()
   assert.deepEqual(errors, [])
   console.log(
-    'OK · compra, melhorias, placa 3D por toque, Raio-X, quatro ilhas, passos, preferências e sinal de áudio.',
+    'OK · compra, melhorias, placa 3D por toque, Raio-X, quatro ilhas, passos, áudio, toque simultâneo, câmera única e conversa.',
   )
 } finally {
   await browser.close()

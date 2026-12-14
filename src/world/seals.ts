@@ -1,14 +1,14 @@
 import * as T from 'three'
 import { places } from '../places'
-import { colors, stars, type Room } from '../../shared/game'
+import { colors, board, money, stars, type Room } from '../../shared/game'
 import { drawStars } from './deeds'
-import { nodes, facing, plaza, addresses } from './streets'
+import { nodes, plaza, streetYaw } from './streets'
 import type { Kit, Parent } from './model'
 
 // Um único plano por praça. O desenho inteiro é impresso no mesmo atlas, sem discos sobrepostos.
 const columns = 6
 const rows = Math.ceil(places.length / columns)
-const size = 336
+const size = 512
 export const padHeight = 0.018
 export function sealTexture() {
   const canvas = document.createElement('canvas')
@@ -34,50 +34,51 @@ function paint(map: T.Texture, i: number, number = 0, rating = 0) {
     ctx.fillStyle = color
     ctx.fill()
   }
-  const ivory = '#fff4d3',
-    ink = '#243343'
-  disc(191, number ? colors[number - 1] : '#be844a')
-  disc(number ? 178 : 185, ivory)
-  disc(number ? 174 : 178, number ? colors[number - 1] : tint)
-  disc(number ? 169 : 172, '#f5d6a0')
-  disc(112, tint)
-  disc(100, ivory)
-  disc(95, tint)
-  disc(84, '#ffedc1')
-  function stamp(y: number, px: number) {
+  const ivory = '#fff3ce',
+    tile = board[i]
+  disc(192, number ? colors[number - 1] : tint)
+  disc(184, '#eee3c2')
+  // A parte transparente recebe a cor da praça no shader. Caminhar não reenvia o atlas inteiro.
+  ctx.globalCompositeOperation = 'destination-out'
+  disc(180, '#ffffff')
+  ctx.globalCompositeOperation = 'source-over'
+  const caption = (text: string, y: number, px: number, max: number, fill = ivory) => {
+    ctx.fillStyle = fill
     ctx.font = '900 ' + px + 'px Arial, sans-serif'
-    ctx.fillStyle = ink
-    ctx.fillText(symbol, 0, y + px * 0.044)
+    ctx.fillText(text.toLocaleUpperCase('pt-BR'), 0, y, max)
   }
-  stamp(0, 116)
-  for (let n = 0; n < 4; n++) {
-    if (number && n % 2 === 0) {
-      ctx.save()
-      if (n === 2) {
-        ctx.translate(0, 280)
-        ctx.rotate(Math.PI)
-      }
-      ctx.fillStyle = '#123745'
+  for (const side of [-1, 1]) {
+    ctx.save()
+    ctx.translate(139 * side, 0)
+    disc(29, tint)
+    disc(22, ivory)
+    caption(symbol, 2, 31, 40, '#163637')
+    ctx.restore()
+  }
+  const price = tile.price && !number ? '  ·  ' + money(tile.price) : ''
+  caption('Casa ' + (i + 1) + price, 62, 18, 133)
+  caption(tile.name, 84, 13, 130, '#dcf6e4')
+  if (number) {
+    ctx.fillStyle = '#163d43'
+    ctx.beginPath()
+    ctx.roundRect(-71, -122, 142, 53, 25)
+    ctx.fill()
+    ctx.save()
+    ctx.translate(-46, -95)
+    disc(19, colors[number - 1])
+    caption(String(number), 1, 26, 36)
+    ctx.restore()
+    drawStars(ctx, rating, 18, -95, 14)
+  } else {
+    for (const y of [-87, -109]) {
       ctx.beginPath()
-      ctx.roundRect(-68, 115, 136, 49, 25)
-      ctx.fill()
-      ctx.save()
-      ctx.translate(-43, -3)
-      disc(21, ivory, 143)
-      ctx.fillStyle = ink
-      ctx.font = '900 32px Arial, sans-serif'
-      ctx.fillText(String(number), 0, 145)
-      ctx.restore()
-      drawStars(ctx, rating, 19, 140, 14)
-      ctx.restore()
-    } else {
-      disc(29, tint, 143)
-      disc(23, ivory, 143)
-      stamp(143, 34)
+      ctx.moveTo(-31, y)
+      ctx.lineTo(0, y - 17)
+      ctx.lineTo(31, y)
+      ctx.lineWidth = 8
+      ctx.strokeStyle = '#caebdb'
+      ctx.stroke()
     }
-    ctx.rotate(Math.PI * 0.25)
-    for (const r of [124, 144, 164]) disc(5, tint, r)
-    ctx.rotate(Math.PI * 0.25)
   }
   ctx.restore()
   map.needsUpdate = true
@@ -85,21 +86,29 @@ function paint(map: T.Texture, i: number, number = 0, rating = 0) {
 export function plazas(k: Kit, scene: Parent, map: T.Texture) {
   const geo = new T.CircleGeometry(plaza - 0.008, 64).rotateX(-Math.PI / 2)
   const offsets = new Float32Array(nodes.length * 2)
+  const floors = new T.InstancedBufferAttribute(new Float32Array(nodes.length * 3), 3)
+  const muted = new T.Color('#586f80'),
+    open = new T.Color('#186875'),
+    here = new T.Color('#137557')
   const mat = new T.MeshLambertMaterial({ map })
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.muted = k.muted
     shader.vertexShader =
-      'attribute vec2 originUV;\n' +
+      'attribute vec2 originUV; attribute vec3 floorTint; varying vec3 vFloor;\n' +
       shader.vertexShader.replace(
         '#include <uv_vertex>',
         `#include <uv_vertex>
+    vFloor=floorTint;
     vMapUv=originUV+(.5+(vMapUv-.5)*.986)/vec2(${columns}.0,${rows}.0);`,
       )
     shader.fragmentShader =
-      'uniform float muted;\n' +
+      'uniform float muted; varying vec3 vFloor;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
-        '#include <map_fragment>\nif(muted>.5)diffuseColor.rgb=vec3(.04+.58*dot(diffuseColor.rgb,vec3(.21,.72,.07)));',
+        `#include <map_fragment>
+         diffuseColor.rgb=mix(vFloor,diffuseColor.rgb,diffuseColor.a);
+         diffuseColor.a=1.;
+         if(muted>.5)diffuseColor.rgb=vec3(.04+.58*dot(diffuseColor.rgb,vec3(.21,.72,.07)));`,
       )
   }
   const mesh = new T.InstancedMesh(geo, mat, nodes.length)
@@ -108,29 +117,30 @@ export function plazas(k: Kit, scene: Parent, map: T.Texture) {
   for (const [i, loc] of nodes.entries()) {
     offsets[2 * i] = (i % columns) / columns
     offsets[2 * i + 1] = 1 - (Math.floor(i / columns) + 1) / rows
-    const matrix = new T.Matrix4().makeRotationY(facing[i] + Math.PI)
+    const matrix = new T.Matrix4().makeRotationY(streetYaw(i))
     matrix.setPosition(loc.x, loc.y + padHeight, loc.z)
     mesh.setMatrixAt(i, matrix)
     mesh.setColorAt(i, color)
+    floors.setXYZ(i, muted.r, muted.g, muted.b)
   }
   geo.setAttribute('originUV', new T.InstancedBufferAttribute(offsets, 2))
+  geo.setAttribute('floorTint', floors)
   mesh.receiveShadow = true
   scene.add(mesh)
   return {
     update(g: Room) {
-      for (const [i, loc] of nodes.entries()) {
+      for (const i of nodes.keys()) {
         const lot = g.lots[i]
         const owner = lot && g.players.find((p) => p.id === lot.owner)
         const number = owner ? owner.color + 1 : 0
+        const tint = g.players[g.turn].pos === i ? here : g.walk?.tiles.includes(i) ? open : muted
+        floors.setXYZ(i, tint.r, tint.g, tint.b)
         const state = number * 4 + stars(lot)
         if (states[i] === state) continue
         states[i] = state
         paint(map, i, number, stars(lot))
-        const matrix = new T.Matrix4().makeRotationY(number ? addresses[i].yaw : facing[i] + Math.PI)
-        matrix.setPosition(loc.x, loc.y + padHeight, loc.z)
-        mesh.setMatrixAt(i, matrix)
-        mesh.instanceMatrix.needsUpdate = true
       }
+      floors.needsUpdate = true
     },
     highlight(colors: (string | null)[] | null) {
       for (const [i] of nodes.entries()) {

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { board, colors, ranking, regionOf, type Room } from '../../shared/game'
-import { shoreline, hazards } from './ambience'
+import { shoreline, hazards, lantern } from './ambience'
 import { journeys, exits, type Trip, type Way } from '../../shared/routes'
 import { chime, footstep, soundtrack } from '../audio'
 import { character, balloon, boat, plane } from './characters'
@@ -9,15 +9,22 @@ import { changeInProperty } from '../ownership'
 import type { Special } from '../../shared/attractions'
 import { group, kit, pos, tau } from './model'
 import { worldScale } from './layout'
-import { addresses, nodes as at, link, facing, waiting, plaza } from './streets'
+import { Roam, viewpoint } from './roam'
+import { controls } from './controls'
+import { addresses, doorsteps, nodes as at, link, facing, waiting, plaza } from './streets'
 import { padHeight } from './seals'
 import { floorArrow } from './paving'
 import { landscape, ocean } from './scenery'
-import { Navigation, clamp } from './navigation'
+import { Navigation, clamp, type MapCommand } from './navigation'
 import { diceOverlay } from './dice'
 
 export type Cue =
-  'dice' | 'walk' | 'travel' | 'event' | { tile: number; title: string; special?: Special } | null
+  | 'dice'
+  | 'walk'
+  | 'travel'
+  | 'event'
+  | { tile: number; title: string; special?: Special; fire?: boolean }
+  | null
 type Animation = { trip: Trip; start: number; dice: number; walk: number; flight: number; pause: number }
 const stepTime = 910
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -27,6 +34,7 @@ export function createMap(
   stage: HTMLElement,
   room: Room,
   onCue: (cue: Cue) => void,
+  session: { id: string; arrive: (index: number) => boolean; proximity: (near: boolean) => void },
 ) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -38,6 +46,18 @@ export function createMap(
     actors = kit(),
     scene = new T.Scene(),
     nav = new Navigation(stage)
+  const walk = new Roam()
+  const input = controls(
+    stage,
+    () => !cue && room.stage === 'explore' && room.players[room.turn].id === session.id,
+  )
+  let near = true
+  const aim = pos(0, 0, 0)
+  const setNear = (ready: boolean) => {
+    if (ready === near) return
+    near = ready
+    session.proximity(ready)
+  }
   renderer.autoClear = false
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
@@ -73,7 +93,8 @@ export function createMap(
   for (const route of Object.values(cruises)) for (const p of route.points) p.multiplyScalar(worldScale)
   const city = landscape(k, scene)
   const coast = shoreline(k, scene),
-    weather = hazards(k, scene)
+    weather = hazards(k, scene),
+    fire = lantern(k, scene)
   const dice = diceOverlay(k)
   const vehicles = {
     balloon: k.batch(balloon(k, scene, 0, 0, 0, 0.882), false),
@@ -212,25 +233,38 @@ export function createMap(
   function update(next: Room) {
     const old = room
     room = next
+    walk.reset(next)
     const last = next.last
     const isNew = !!last && last.n !== old.last?.n
     const previous = isNew ? 0 : (old.last?.path?.length ?? 0)
-    const steps = last?.path?.slice(previous) ?? []
+    const confirmed = !!old.walk && last?.free && !next.walk && last.n === old.last?.n
+    // O percurso livre já aconteceu no mundo. Não o reproduza depois da interação.
+    const entering = !!next.walk && (isNew || !old.walk || next.walk.tiles.length > old.walk.tiles.length)
+    const steps = entering
+      ? next.walk!.tiles.slice(isNew ? 0 : (old.walk?.tiles.length ?? 0), next.walk!.index + 1)
+      : confirmed
+        ? []
+        : (last?.path?.slice(previous) ?? [])
     const disaster = last?.event?.disaster && (isNew || !old.last?.event?.disaster)
-    if (last && (isNew || steps.length || disaster)) {
+    if (last && (isNew || steps.length || disaster || (confirmed && !!last.event))) {
       revealUntil = 0
       if (!nav.aerial) nav.reset()
       if (!reduced.matches) {
-        const from = previous ? last.path![previous - 1] : last.from
+        const from =
+          entering && !isNew && old.walk
+            ? old.players[old.turn].pos
+            : previous
+              ? last.path![previous - 1]
+              : last.from
         animation = {
           trip: { ...last, from, path: steps },
           start: performance.now(),
           dice: isNew ? 1010 : 0,
           walk: steps.length * stepTime,
-          flight: steps.length && last.travel !== undefined ? 2280 : 0,
+          flight: (steps.length || confirmed) && last.travel !== undefined ? 2280 : 0,
           pause: disaster ? 2350 : last.event ? 1550 : 0,
         }
-        setCue(isNew ? 'dice' : steps.length ? 'walk' : 'event')
+        setCue(isNew ? 'dice' : steps.length ? 'walk' : animation.flight ? 'travel' : 'event')
       }
     }
     if (next.status === 'finished' && old.status !== 'finished') cheer(ranking(next)[0].pos)
@@ -242,6 +276,22 @@ export function createMap(
     city.update(next)
     ownership.update(next)
     const change = changeInProperty(old, next)
+    const report = next.report
+    if (
+      report?.fire &&
+      report.tile !== undefined &&
+      report.turn !== old.report?.turn &&
+      !reduced.matches &&
+      !nav.aerial &&
+      next.status === 'playing'
+    ) {
+      animation = null
+      nav.reset()
+      revealStarted = performance.now()
+      revealUntil = revealStarted + 4000
+      setCue({ title: report.title, tile: report.tile, fire: true })
+      return
+    }
     if (change && !reduced.matches && !animation && !nav.aerial && next.status === 'playing') {
       nav.reset()
       if (!next.lots[change.tile].mortgage) cheer(change.tile)
@@ -334,9 +384,32 @@ export function createMap(
         )
     }
     if (cue && typeof cue === 'object' && now >= revealUntil) setCue(null)
+    const exploring = room.stage === 'explore' && room.walk && !cue
+    const own = active.id === session.id
+    if (exploring) {
+      const axis = input.read(nav.angle)
+      const foot = walk.step(Math.min(0.095, dt), axis)
+      if (foot && !reduced.matches) footstep(false, Math.floor(walk.stride / Math.PI) % 2 === 0)
+      if (
+        own &&
+        walk.requested === undefined &&
+        walk.index !== room.walk!.index &&
+        session.arrive(walk.index)
+      ) {
+        walk.requested = walk.index
+      }
+      setNear(walk.near && walk.index === room.walk!.index && walk.requested === undefined && !walk.walking)
+    } else {
+      input.clear()
+      setNear(true)
+    }
     const reveal = cue && typeof cue === 'object' ? cue.tile : undefined
     const effect = cue && typeof cue === 'object' ? cue.special : undefined
     const showTime = now - revealStarted
+    fire(
+      cue && typeof cue === 'object' && cue.fire && !nav.aerial ? addresses[cue.tile].pos : undefined,
+      showTime / 1000,
+    )
     const spread = effect?.moves?.length ? ease(clamp((3100 - showTime) / 1100, 0, 1)) : 0
     noteGroup.visible = effect?.tile === 2 && !nav.aerial
     if (noteGroup.visible)
@@ -373,6 +446,12 @@ export function createMap(
         ride = false
       const phase = time * 2.693 + p.color
       let scale = lead ? 1 : 0.73
+      if (lead && exploring) {
+        loc.copy(walk.point)
+        yaw = walk.heading
+        walking = walk.walking
+        stridePhase = walk.stride
+      } else if (lead && room.stage === 'roll' && !cue) yaw = viewpoint(p.pos)
       if (a && p === follow && animation) {
         const path = a.trip.path ?? []
         if (cue === 'dice' && a.walk) {
@@ -464,7 +543,11 @@ export function createMap(
         // Abre o enquadramento na decisão e quando há muita gente na praça.
         const crowded = peers.length >= 3
         const tile = reveal ?? p.pos
-        if (nav.follow && !nav.aerial && !animation && board[tile].price && !fork) {
+        if (exploring) nav.street(loc, walk.bearing)
+        else if (!cue && room.stage === 'roll' && room.status === 'playing') {
+          yaw = viewpoint(tile)
+          nav.street(loc, yaw)
+        } else if (nav.follow && !nav.aerial && !animation && board[tile].price && !fork) {
           nav.frameLot(tile, spread)
           if (!walking && p.pos === tile) yaw = addresses[tile].yaw + Math.PI
         } else if (walking) nav.chase(loc, yaw, 9.6, 0.95, 1.7)
@@ -516,6 +599,22 @@ export function createMap(
     soundtrack(room.status === 'playing' ? regionOf(nav.focus ?? musicTile) : null)
     nav.tick(dt)
     k.clearDistance.value = nav.nearScenery
+    const focus = nav.focus !== undefined ? at[nav.focus] : reveal !== undefined ? at[reveal] : markerAt
+    k.cull(nav.camera.position, focus, nav.aerial || nav.camera.position.y > 18)
+    const tag = stage.closest('main')?.querySelector<HTMLElement>('[data-npc]')
+    if (tag) {
+      aim.copy(doorsteps[active.pos]).y += 2.14
+      nav.project(aim)
+      tag.hidden = nav.aerial || !nav.contains(aim) || !near
+      if (!tag.hidden) {
+        const half = tag.offsetWidth / 2 + 5
+        const x = clamp(aim.x, half, w - half)
+        const y = clamp(aim.y - 5, 149, h - 135)
+        tag.style.transform =
+          'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) translate(-50%,-100%)'
+        tag.style.setProperty('--point', clamp(aim.x - x, -half + 22, half - 22) + 'px')
+      }
+    }
     ownership.draw(nav.camera, nav.nearScenery, nav.aerial)
     coast.update(time, nav.aerial, nav.camera)
     weather(
@@ -540,7 +639,8 @@ export function createMap(
       else alignChoice(sign, markers[i])
       markers[i].root.visible = room.stage === 'route' && !cue && !nav.aerial
     })
-    if (room.status === 'finished' || nav.aerial || nav.follow || cue === 'dice' || cue === 'travel')
+    if (nav.aerial && stage.closest('.street-mode .aerial:not(.xray)')) align(label, markerAt)
+    else if (room.status === 'finished' || nav.aerial || nav.follow || cue === 'dice' || cue === 'travel')
       label.hidden = true
     else align(label, markerAt)
     renderer.setViewport(0, 0, width, height)
@@ -553,6 +653,25 @@ export function createMap(
     update,
     highlight,
     nav,
+    resize,
+    command(key: MapCommand, i?: number) {
+      if (key === 'fit' && room.walk && !nav.aerial) walk.bearing = viewpoint(walk.tile)
+      nav.command(key, i)
+    },
+    go(index: number) {
+      if (!room.walk || cue || room.players[room.turn].id !== session.id) return
+      if (!nav.aerial) nav.reset()
+      walk.go(index)
+      setNear(false)
+    },
+    reconcile() {
+      if (walk.requested !== undefined && room.walk && room.walk.index !== walk.requested) {
+        walk.requested = undefined
+        walk.index = room.walk.index
+        walk.point.copy(at[walk.tile]).y += padHeight
+        walk.go(walk.index)
+      }
+    },
     skip,
     preview: (way?: Way) => {
       hover = way
@@ -561,6 +680,7 @@ export function createMap(
     dispose() {
       cancelAnimationFrame(frame)
       observer.disconnect()
+      input.dispose()
       nav.dispose()
       stage.removeEventListener('click', selectSign)
       ownership.dispose()

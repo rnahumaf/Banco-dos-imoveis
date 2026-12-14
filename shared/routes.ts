@@ -23,6 +23,7 @@ export type Trip = {
   id: string
   dice: number[]
   steps?: number
+  free?: boolean
   modifier?: string
   from: number
   n: number

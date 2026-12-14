@@ -574,7 +574,22 @@ export function Guide({ close }: { close: () => void }) {
     [
       Dices,
       'Lance os dados',
-      `Comece com R$ 1.800. Use dois dados para avançar de 2 a 12 casas ou escolha Passeio para ganhar ${money(strollReward)} e andar de 1 a 6 casas. Compre o imóvel ou passe a vez. Ao passar, ele continua à venda. Se tiver dono, confira o aluguel.`,
+      `Comece com R$ 1.800. Use dois dados para avançar de 2 a 12 casas ou escolha Passeio para ganhar ${money(strollReward)} e andar de 1 a 6 casas. O resultado libera um trecho da rua. Arraste na metade esquerda para andar e na direita para olhar ao redor. No teclado, use WASD ou as setas. Você também pode escolher um endereço em Casas liberadas. Voltar é grátis. A parada só se confirma quando você escolhe uma ação.`,
+    ],
+    [
+      Sparkles,
+      'Converse na calçada',
+      'Interagir abre uma missão. Ao aceitar, pare na casa indicada em outro turno para ganhar R$ 60. A mochila mostra o destino. Você também pode comprar, administrar, viajar ou passar a vez. Mesmo em uma atividade, você paga o aluguel se o imóvel for de um rival.',
+    ],
+    [
+      Dices,
+      'Dispute com a sala',
+      'O Desafio do bis embaralha seis notas. Na Soma da sorte, escolha três peças para alcançar o total sorteado. Todos os jogadores ativos podem resolver, mesmo fora de sua vez. A primeira solução válida recebe R$ 90. Se ninguém resolver, a partida continua após o prazo.',
+    ],
+    [
+      Coins,
+      'Visite as barracas e as praças',
+      'Na barraca, cada item custa R$ 25. Há 30% de chance de funcionar e 70% de perder um passo no próximo turno. Nas praças, você pode pagar por um mutirão, uma batida policial, um arrastão ou um balão clandestino. Confira o efeito antes de confirmar. Ele também pode atingir você.',
     ],
     [
       Signpost,

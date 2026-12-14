@@ -1,4 +1,4 @@
-# Banco dos Imóveis V7
+# Banco dos Imóveis V9
 
 [Jogue no navegador](https://bancodosimoveis.pages.dev). [O treino em 3D](https://bancodosimoveis.pages.dev/treino) funciona sem conta e fica salvo no navegador. As partidas online exigem cadastro com e-mail e senha.
 
@@ -12,22 +12,40 @@
 
 Cada link contém o código de acesso de uma sala privada. Compartilhe-o apenas com os convidados. As partidas não têm valor monetário real.
 
+## Na calçada
+
+No seu turno, use **Lançar dados** para liberar de 2 a 12 casas ou **Passeio** para ganhar R$ 25 e liberar de 1 a 6. A mochila mostra os efeitos que mudam esse alcance. Para caminhar em qualquer direção, arraste na metade esquerda da tela. Na metade direita, arraste para olhar ao redor. No teclado, ande com WASD ou com as setas. Em **Casas liberadas**, escolha um endereço para o personagem caminhar até lá. Você pode mudar de direção a qualquer momento.
+
+A sala registra cada casa que você alcança. Se sair no meio de uma rua, você volta à última casa registrada. A posição exata dentro da rua fica só no seu aparelho durante a caminhada.
+
+O piso verde indica onde você está. As outras casas liberadas têm piso turquesa. A rua mostra o preço ou, se o imóvel tiver dono, o nome e as estrelas. Chegue perto do morador e toque no nome dele, em **Interagir** ou pressione F. Use **Aproximar** se estiver longe. Você pode visitar a casa, conversar ou escolher a atividade local. A interação confirmada fixa a parada e cobra as tarifas do caminho percorrido. Se houver aluguel, você ainda precisa acertá-lo. Se o tempo do turno acabar, suas regras automáticas valem na casa em que você estiver.
+
+| Onde | Como jogar |
+| --- | --- |
+| Moradores | Toque no nome do morador ou em **Interagir**. Aceite uma missão e pare no endereço pedido em outro turno para receber R$ 60. A mochila guarda uma missão por vez. Cada morador paga uma vez por partida. |
+| Desafio do bis | Toque as seis notas em ordem crescente em até 15 segundos. |
+| Soma da sorte | Encontre três das nove peças que somam o valor sorteado em até 24 segundos. |
+| Barraca de ofertas | Uma tentativa custa R$ 25. Tênis, passe e capa de chuva funcionam em 30% das tentativas. Se falharem, você anda um passo a menos na próxima jogada, com mínimo de um. |
+| Eventos da praça | O balão causa dano a um imóvel aleatório, inclusive seu. O mutirão remove a lentidão e os atrasos dos dois menores patrimônios. O arrastão tira até R$ 60 dos dois maiores. A batida policial reduz pela metade a próxima rolagem de cada pessoa e arredonda para cima. |
+
+Os desafios sorteiam as peças a cada disputa. Todos os jogadores ativos com a sala aberta podem competir, mesmo fora da vez. O servidor paga R$ 90 pela primeira solução correta. Se o prazo acabar, a partida continua sem prêmio. No treino, Bia e Caio disputam com você.
+
 ## Explorar o arquipélago
 
-A câmera em **3ª pessoa** segue o personagem. Arraste para girar e inclinar, aproxime com a roda do mouse ou com dois dedos e use **Centralizar câmera** para retomar o acompanhamento. No teclado, use as setas com o foco no mapa, Q e E para girar, + e − para o zoom e 0 para centralizar.
+A câmera começa em **3ª pessoa**. Toque em **Superior** ou pressione V para ver os 36 endereços de cima. Você pode caminhar nas duas vistas. A névoa esconde os bairros distantes na rua. Os moradores ficam nas calçadas e aparecem à medida que você se aproxima.
+
+Use a roda do mouse ou dois dedos do lado direito para ajustar o zoom. Toque em **Centralizar câmera** para retomar o enquadramento. Para consultar saldo, regras e imóveis, abra **Menu da partida** e escolha **Painel da partida**. Use **Fechar painel** para continuar andando.
 
 No **Raio-X**, escolha **Preço**, **Aluguel** ou **IPTU** para comparar valores. Abra **Mais** para localizar imóveis à venda, seus imóveis, donos, danos, hipotecas, o festival da vez, viagens, eventos ou jogadores. Só as casas que correspondem ao realce ficam coloridas. Toque em uma casa para abrir a ficha.
 
-O mapa tem 36 casas e quatro bifurcações. Em condições normais, **Lançar dados** move o personagem de 2 a 12 casas. **Passeio** usa um só dado, de 1 a 6 casas, e dá R$ 25. Os botões mostram o alcance da próxima jogada, já com os efeitos ativos.
-
-Quando chegar a uma bifurcação com passos disponíveis, toque na seta pintada no chão ou escolha a direção no painel. Você usa todos os passos em qualquer uma das pistas. Os números de imóveis à venda e de imóveis que cobram aluguel abrangem todo o trecho até a próxima praça.
+Há quatro bifurcações. Se você começar em uma delas, escolha a direção no piso ou no painel. Ao encontrar outra na rua, use **Escolher caminho** para liberar as próximas casas. Só entram na lista os trechos que você abriu. Os números de imóveis à venda e de imóveis que cobram aluguel abrangem todo o trecho até a próxima praça.
 
 | Direção | Tarifa | Até a mesma praça | Imóveis no trecho |
 | --- | --- | --- | --- |
 | Esquerda, via azul | Grátis | 6 passos | 4 |
 | Direita, atalho rosa | R$ 43 ou um passe | 4 passos | 2 |
 
-Com cinco passos, por exemplo, pela esquerda ainda falta um passo para a praça. Pela direita, você já escolhe o próximo caminho e tem um passo para gastar. O atalho antecipa o bônus de R$ 300 por volta. Se faltar dinheiro para a tarifa, a diferença vira dívida. O servidor registra só o trecho percorrido. Você pode fechar o jogo e decidir a próxima direção ao voltar, dentro do mesmo prazo.
+Com cinco passos, por exemplo, pela esquerda ainda falta um passo para a praça. Pela direita, você já escolhe o próximo caminho e tem um passo para gastar. O atalho antecipa o bônus de R$ 300 por volta. Se faltar dinheiro para a tarifa, a diferença vira dívida. O servidor guarda o trecho liberado e a sua posição. Você pode fechar o jogo e decidir a próxima direção ao voltar, dentro do mesmo prazo.
 
 A **Legenda** reúne os símbolos impressos no piso. A letra e a cor de cada imóvel identificam seu par, de A a L. Se uma pessoa mantiver os dois imóveis do par ativos, os aluguéis sobem 50%. S marca a saída, V indica viagem, + dá bônus, − cobra taxa e ? indica a mina. No Raio-X, os números de jogador acompanham a posição de cada pessoa em todos os filtros. Abra a lista de posições e selecione um nome para centralizar a câmera.
 
@@ -37,7 +55,7 @@ O navegador carrega o módulo 3D ao abrir a partida. Se o dispositivo não tiver
 
 ## Som e música
 
-Use o alto-falante para ajustar música e efeitos separadamente ou silenciar tudo. O navegador guarda as preferências neste aparelho. O som começa após uma interação e pausa com a aba em segundo plano. Os passos alternam entre os pés e mudam de timbre nas pontes de madeira.
+Na rua, abra **Som e música** no menu. No mapa, use o alto-falante para ajustar música e efeitos separadamente ou silenciar tudo. O navegador guarda as preferências neste aparelho. O som começa após uma interação e pausa com a aba em segundo plano. Os passos alternam entre os pés e mudam de timbre nas pontes de madeira.
 
 A trilha acompanha a ilha em foco durante o percurso e ao consultar imóveis. O jogo sintetiza as quatro músicas originais e os efeitos no próprio navegador com a Web Audio API.
 
@@ -50,7 +68,7 @@ A trilha acompanha a ilha em foco durante o percurso e ao consultar imóveis. O 
 
 ## Atrações
 
-Ao cair num imóvel livre, escolha **Comprar** ou **Passar**. Se passar ou não tiver saldo suficiente, o imóvel continua à venda. Cada um dos 24 imóveis tem uma atração que entra em ação na compra e em cada uma das duas melhorias. A ficha mostra o efeito da próxima estrela. A regra vale também para ações automáticas e melhorias da colheita. Reparar, hipotecar ou quitar não ativa a atração.
+Para negociar um imóvel livre, abra a oferta e escolha **Comprar** ou **Passar a vez**. Se passar ou não tiver saldo suficiente, o imóvel continua à venda. Cada um dos 24 imóveis tem uma atração que entra em ação na compra e em cada uma das duas melhorias. A ficha mostra o efeito da próxima estrela. A regra vale também para ações automáticas e melhorias da colheita. Reparar, hipotecar ou quitar não ativa a atração.
 
 - **Teatro Amazonas** reúne os jogadores pelo caminho mais curto, inclusive na contramão. O limite é de 5, 6 ou 7 casas conforme as estrelas. Quem chega ao teatro para na entrada. O concerto e o bondinho dos Arcos da Lapa só mudam posições. O trajeto não cobra aluguéis nem tarifas, não rende bônus ou carimbos e não dispara novas viagens.
 - **Cristo Redentor** paga pelas fotos e reduz à metade a próxima rolagem de quem comprou ou melhorou o imóvel. Com 7 nos dados, o personagem anda 4 casas. Passos extras ficam guardados até a lentidão acabar. O café do Museu do Café tira a lentidão. Nas partidas salvas, o Cristo ocupa o terreno do Pão de Açúcar e mantém o par, o valor, o dono e as estrelas. O passeio de balão ainda passa pelo Pão de Açúcar.
@@ -81,15 +99,15 @@ npm run local
 
 Abra [a versão local](http://127.0.0.1:8788). Para recarregamento automático do frontend, mantenha o Pages aberto e execute `npm run dev -- --host 127.0.0.1` em outro terminal. A API funciona sem chave local de e-mail para partidas, contas e convites internos.
 
-- `npm test` verifica as regras, os prazos com relógio simulado, o espaço de circulação, as setas nas bifurcações e os filtros do Raio-X.
-- `npm run test:api` usa o Pages local para testar sete contas, a disputa entre ações simultâneas e o histórico.
+- `npm test` verifica as regras, os prazos com relógio simulado, a caminhada nas 40 pistas, as colisões, a visibilidade por distância, as setas nas bifurcações, os filtros do Raio-X, as missões, as ofertas, os eventos e os desafios.
+- `npm run test:api` usa o Pages local para testar sete contas, o prêmio único para respostas simultâneas e o histórico.
 - `npm run test:ui` usa dois contextos isolados do Chrome contra o Pages local. Os testes de integração criam dados fictícios no D1 local.
-- `npm run test:scene` exercita compra, melhorias, toque na placa, Raio-X e trilhas no treino local. O teste mede o sinal de áudio no navegador.
+- `npm run test:scene` exercita compra, melhorias, toque na placa, Raio-X e trilhas no treino local. O teste mede o sinal de áudio no navegador e verifica o movimento com dois dedos, as conversas com moradores e a continuidade da cena ao mudar de câmera.
 - `npm run test:viewport` verifica gestos nas bordas dos painéis e o mapa em quatro tamanhos de tela. Instale o WebKit do Playwright com `npx playwright install webkit`. A emulação não reproduz todos os gestos do sistema operacional.
 
 ## Simulação de estratégias
 
-Execute `npm run simulate` para comparar 10 combinações de estratégias em partidas de 8, 12 e 20 rodadas, com 2 a 6 pessoas. O padrão de 200 repetições por cenário totaliza 6.000 partidas. Para escolher outro número, use `npm run simulate -- 500`. O script usa dados locais, alterna a ordem inicial, controla o sorteio por pessoa e rodada e verifica os saldos, prazos e a conclusão das partidas.
+Execute `npm run simulate` para comparar 10 combinações de estratégias em partidas de 8, 12 e 20 rodadas, com 2 a 6 pessoas. O padrão de 200 repetições por cenário totaliza 6.000 partidas. Para escolher outro número, use `npm run simulate -- 500`. O script usa dados locais e deslocamento automático até o fim do trecho, alterna a ordem inicial, controla o sorteio por pessoa e rodada e verifica os saldos, prazos e a conclusão das partidas.
 
 Nas 15.000 partidas simuladas da V7, 1.500 duelos compararam duas estratégias que sempre escolhem a mesma direção, com dois dados e a mesma regra de compra. Com a tarifa de R$ 43, a direita venceu 47% dos duelos de 8 rodadas, 51% dos de 12 e 56,8% dos de 20. Foram 774 vitórias em 1.500 duelos (51,6%). Os percentuais medem essas estratégias fixas e podem variar quando as pessoas escolhem a cada bifurcação.
 

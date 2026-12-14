@@ -8,6 +8,7 @@ import { addresses, blocks, links, clearance, along } from './streets'
 import { pavement, type SurfaceTexture } from './paving'
 import { pos, deep, group, rose, tau, white, type Kit, type Parent } from './model'
 import { property } from './properties'
+import { neighborhood, neighbors, localFacade } from './frontage'
 import { landmarks } from './town'
 import { avenue } from './ambience'
 
@@ -62,6 +63,8 @@ export function ocean(k: Kit) {
       float w=.42+.58*sin(r*17.+t*3.);
       float sparkle=(1.-smoothstep(.5,.7,length(vec2((u.x-.15*sin(r*6.))*(4.-2.*w),(u.y-.19*sin(r*7.)+.026*cos(u.x*12.))*21.))))*max(w,0.);
       col+=sparkle*vec3(.42,.41,.34);
+      float haze=smoothstep(9.,32.,length(plane*vec2(1.,-1.)-cameraPosition.xz))*(1.-smoothstep(10.,22.,cameraPosition.y));
+      col=mix(col,vec3(.91,.92,.8),haze);
       gl_FragColor=vec4(mix(col,vec3(.095,.128,.141)+b*.086+sparkle*.055,muted),1.);
       #include <colorspace_fragment>
     }`,
@@ -72,7 +75,6 @@ export function ocean(k: Kit) {
 }
 function buildings(k: Kit, parent: Parent) {
   for (const [i, tile] of board.entries()) {
-    if (i === 0) continue
     const site = addresses[i],
       base = group(parent, site.pos.x, site.pos.y, site.pos.z, 1, site.yaw)
     base.userData.tile = i
@@ -82,7 +84,9 @@ function buildings(k: Kit, parent: Parent) {
     disc(base, places[i].tint, 0, 0.056, 0, 1.33, 0.081)
     disc(base, '#ffedc9', 0, 0.104, 0, 1.196, 0.036)
     const g = group(base, 0, 0.11, 0, 1.43)
-    if (tile.kind === 'property') {
+    if ([0, 1, 2].includes(i)) localFacade(k, base, i)
+    else if (tile.kind === 'property') {
+      g.scale.y = 2.12
       property(k, g, i, tile.group)
     } else if (journeys[i]) {
       const type = journeys[i].vehicle
@@ -132,6 +136,8 @@ export function landscape(k: Kit, scene: Parent, texture?: SurfaceTexture) {
   const { dispose, highlight, update } = pavement(k, scene, terrain, lots, texture)
   buildings(k, town)
   landmarks(k, town, lots)
+  neighborhood(k, town, lots)
+  neighbors(k, scene)
   avenue(k, town, lots)
   const { bulb, disc, rock, line } = k
   let seed = 72134
@@ -208,8 +214,18 @@ export function landscape(k: Kit, scene: Parent, texture?: SurfaceTexture) {
     k.disc(terrain, '#9efbde', x, 0.03, z, s * 1.22, 0.023)
     rock(town, '#53848b', x, 0, z, s, s * 1.4, s)
   }
+  // Prolonga a margem por baixo dos sobrados, sem elevar o terreno até o piso das pontes.
+  let shore = 0
+  for (const { pos: p, kind } of lots.occupied) {
+    if (kind !== 'casario' && kind !== 'sobrado') continue
+    const y = 0.57 + 0.003 * (shore++ % 19)
+    k.disc(terrain, '#f6ca83', p.x, y - 0.48, p.z, 4.76, 0.27, 0.92, 16)
+    k.disc(terrain, '#b9844f', p.x, y / 2, p.z, 4.34, y, 0.96, 16)
+    k.disc(terrain, '#81bb59', p.x, y, p.z, 4.18, 0.074, 1, 16)
+    k.disc(terrain, '#dfc49b', p.x, (p.y - 0.12) / 2, p.z, 2.81, p.y - 0.12, 0.96, 16)
+  }
   k.batch(terrain)
-  k.batch(town, true, true)
+  k.batch(town, true, true, 37)
   const floating = [
     [-16.86, 3.9, -0.9],
     [16.446, -1.7, 1.1],

@@ -13,6 +13,10 @@ export function Key() {
     <section className="place-key">
       <h3>Como ler o piso</h3>
       <p>
+        O verde marca a casa de quem está jogando. O turquesa indica as outras casas liberadas e o cinza
+        mostra as que ficaram fora do alcance dos dados.
+      </p>
+      <p>
         Cor e letra iguais formam um par, de A a L. Com os dois imóveis ativos, o aluguel de cada um sobe 50%.
       </p>
       <div>

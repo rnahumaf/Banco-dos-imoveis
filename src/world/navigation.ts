@@ -119,8 +119,11 @@ export class Navigation {
       c = canvas.getBoundingClientRect()
     const w = (this.width = r.width),
       h = (this.height = r.height)
-    const head = w < 750 ? 71 : 54,
-      foot = w < 750 ? 65 : 66
+    const immersive = !!this.stage.closest('.street-mode')
+    this.camera.fov = immersive ? (w / h < 0.84 ? 67 : 59) : 37
+    const landscape = w > h * 1.25 && h < 610
+    const head = immersive ? (this.aerial ? (landscape ? 54 : 118) : 0) : w < 750 ? 71 : 54,
+      foot = immersive ? (this.aerial ? (landscape ? 54 : 143) : 0) : w < 750 ? 65 : 66
     const viewH = Math.max(100, h - head - foot)
     this.camera.setViewOffset(w, viewH, c.x - r.x, c.y - r.y - head, c.width, c.height)
     const f = 2 * Math.tan((this.camera.fov * Math.PI) / 360)
@@ -181,6 +184,7 @@ export class Navigation {
   }
   mode(aerial: boolean) {
     this.aerial = aerial
+    this.resize(this.stage.querySelector('canvas')!)
     this.reset()
   }
   reset() {
@@ -201,6 +205,14 @@ export class Navigation {
     this.yaw = heading + Math.PI
     this.chasePitch = pitch
     this.target = range * Math.max(1, Math.min(1.75, (this.height - 120) / this.width))
+  }
+  street(loc: T.Vector3, heading: number) {
+    if (!this.follow || this.aerial) return
+    const close = !!this.stage.closest('.street-mode')
+    this.yaw = heading + Math.PI
+    this.target = close ? 5.45 : 8.5
+    this.chasePitch = 0.31
+    this.look.copy(loc).y += close ? 1.05 : 1.18
   }
   project(v: T.Vector3) {
     v.project(this.camera)

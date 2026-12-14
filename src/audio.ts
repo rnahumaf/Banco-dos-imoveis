@@ -254,7 +254,13 @@ function studio() {
       if (type === 'rent' || type === 'purchase' || type === 'keys') tone(effects, at, hz * 2.01, 0.31, 0.036)
     })
   }
-  return { ctx, sync, cue, step }
+  function melody(n: number) {
+    const hz = [261.63, 293.66, 329.63, 349.23, 392, 440][n - 1]
+    if (!hz) return
+    tone(effects, ctx.currentTime, hz, 0.39, 0.165, 'guitar')
+    tone(effects, ctx.currentTime, hz * 2, 0.27, 0.062, 'keys')
+  }
+  return { ctx, sync, cue, step, melody }
 }
 
 type Effect =
@@ -322,6 +328,9 @@ export function setMix(settings: Mix) {
 function audible() {
   return !document.hidden && !mix.muted && mix.effects > 0 && player
 }
+export function playNote(n: number) {
+  if (audible()) player!.melody(n)
+}
 export function footstep(wood: boolean, right: boolean) {
   if (audible()) player!.step(wood, right)
 }
@@ -330,6 +339,8 @@ export function chime(type: Effect = 'click') {
 }
 export function actionSound(before: Room, after: Room, action?: Action) {
   if (after.status === 'finished') return chime('win')
+  if (after.report && before.report?.turn !== after.report.turn)
+    return chime(after.report.fire || after.report.detail.includes('perdeu tempo') ? 'loss' : 'bonus')
   const changed = changeInProperty(before, after)
   if (changed) {
     if (changed.special && changed.tile === 2) return chime('concert')

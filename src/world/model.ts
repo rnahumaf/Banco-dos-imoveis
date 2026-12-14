@@ -43,29 +43,34 @@ export function kit() {
   }
   const mats = new Map<string, T.MeshLambertMaterial>()
   const instanced: T.InstancedMesh[] = []
-  const palettes: { pack: T.InstancedMesh; source: Float32Array; tiles: Int16Array }[] = []
+  type Palette = { pack: T.InstancedMesh; source: Float32Array; tiles: Int16Array; indices?: Uint32Array }
+  const palettes: Palette[] = []
+  const districts: Array<(camera: T.Vector3, focus: T.Vector3, aerial: boolean) => void> = []
+  let accents: (T.Color | null)[] | undefined
   const muted = { value: 0 }
+  const base = new T.Color()
+  const fade = (color: T.Color) => {
+    const l = 0.032 + 0.49 * (color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722)
+    return color.setRGB(l * 0.92, l, l * 1.025)
+  }
+  function paint({ pack, source, tiles, indices }: Palette) {
+    for (let i = 0; i < pack.count; i++) {
+      const orig = indices ? indices[i] : i
+      base.fromArray(source, orig * 3)
+      if (accents) {
+        const accent = accents[tiles[orig]]
+        if (accent) base.lerp(accent, 0.76).multiplyScalar(1.3)
+        else fade(base)
+      }
+      pack.setColorAt(i, base)
+    }
+    pack.instanceColor!.needsUpdate = true
+  }
   // Atualiza apenas as cores das instâncias ao mudar de realce. A malha permanece a mesma.
   function highlight(colors: (string | null)[] | null) {
     muted.value = colors ? 1 : 0
-    const accents = colors?.map((c) => (c ? new T.Color(c) : null))
-    const base = new T.Color()
-    const fade = (color: T.Color) => {
-      const l = 0.032 + 0.49 * (color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722)
-      return color.setRGB(l * 0.92, l, l * 1.025)
-    }
-    for (const { pack, source, tiles } of palettes) {
-      for (let i = 0; i < pack.count; i++) {
-        base.fromArray(source, i * 3)
-        if (accents) {
-          const accent = accents[tiles[i]]
-          if (accent) base.lerp(accent, 0.76).multiplyScalar(1.3)
-          else fade(base)
-        }
-        pack.setColorAt(i, base)
-      }
-      pack.instanceColor!.needsUpdate = true
-    }
+    accents = colors?.map((c) => (c ? new T.Color(c) : null))
+    palettes.forEach(paint)
     for (const [original, mat] of mats) {
       mat.color.set(original)
       if (accents) fade(mat.color)
@@ -176,7 +181,7 @@ export function kit() {
     return m
   }
   // Uma chamada de desenho por geometria compartilhada, mesmo em bairros com centenas de peças.
-  function batch(g: T.Group, shadows = true, street = false) {
+  function batch(g: T.Group, shadows = true, street = false, radius = 0) {
     g.updateWorldMatrix(true, true)
     const inverse = g.matrixWorld.clone().invert()
     const sets = new Map<T.BufferGeometry, T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>[]>()
@@ -186,7 +191,7 @@ export function kit() {
       sets.get(m.geometry)!.push(m as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>)
     })
     const obstacles = new Map<Parent, T.Vector4>()
-    if (street)
+    if (street || radius)
       for (const block of g.children) {
         const bounds = new T.Box3().setFromObject(block).applyMatrix4(inverse)
         const c = bounds.getCenter(new T.Vector3()),
@@ -195,7 +200,7 @@ export function kit() {
       }
     const start = instanced.length
     for (const [geo, items] of sets) {
-      const volumes = street ? new Float32Array(items.length * 4) : null
+      const volumes = street || radius ? new Float32Array(items.length * 4) : null
       const pack = new T.InstancedMesh(geo, street ? streets : whiteMat, items.length)
       const tiles = new Int16Array(items.length).fill(-1)
       items.forEach((m, i) => {
@@ -209,8 +214,41 @@ export function kit() {
         }
         pack.setColorAt(i, m.material.color)
       })
-      if (volumes) geo.setAttribute('obstacle', new T.InstancedBufferAttribute(volumes, 4))
-      palettes.push({ pack, tiles, source: Float32Array.from(pack.instanceColor!.array) })
+      const palette: Palette = { pack, tiles, source: Float32Array.from(pack.instanceColor!.array) }
+      palettes.push(palette)
+      const bounds = street && volumes ? new T.InstancedBufferAttribute(volumes.slice(), 4) : null
+      if (bounds) geo.setAttribute('obstacle', bounds)
+      if (radius && volumes) {
+        // Compacta o lote de instâncias antes do envio à GPU. Cada fachada ou morador entra por inteiro.
+        const source = Float32Array.from(pack.instanceMatrix.array)
+        const indices = (palette.indices = Uint32Array.from(items, (_, i) => i))
+        districts.push((camera, focus, aerial) => {
+          if (aerial && street && pack.count === indices.length) return
+          const center = street ? camera : focus
+          let count = 0
+          let changed = false
+          for (let j = 0; j < indices.length; j++) {
+            const v = j * 4,
+              dx = volumes[v] - center.x,
+              dz = volumes[v + 2] - center.z
+            const range = radius + volumes[v + 3]
+            if (!(aerial && street) && dx * dx + dz * dz > range * range) continue
+            if (indices[count] !== j) {
+              changed = true
+              for (let n = 0; n < 16; n++) pack.instanceMatrix.array[count * 16 + n] = source[j * 16 + n]
+              if (bounds) for (let n = 0; n < 4; n++) bounds.array[count * 4 + n] = volumes[v + n]
+              indices[count] = j
+            }
+            count++
+          }
+          const added = count > pack.count
+          pack.count = count
+          if (changed || added) paint(palette)
+          if (!changed) return
+          pack.instanceMatrix.needsUpdate = true
+          if (bounds) bounds.needsUpdate = true
+        })
+      }
       pack.castShadow = shadows
       pack.receiveShadow = shadows
       pack.computeBoundingSphere()
@@ -220,6 +258,17 @@ export function kit() {
     for (const item of instanced.slice(start)) g.add(item)
     return g
   }
+  const eye = pos(Infinity, 0, 0),
+    anchor = eye.clone()
+  let overview = false
+  function cull(camera: T.Vector3, focus: T.Vector3, aerial: boolean) {
+    if (overview === aerial && eye.distanceToSquared(camera) < 6.25 && anchor.distanceToSquared(focus) < 4)
+      return
+    eye.copy(camera)
+    anchor.copy(focus)
+    overview = aerial
+    for (const update of districts) update(eye, anchor, aerial)
+  }
   function dispose() {
     for (const geo of geos.values()) geo.dispose()
     for (const mat of mats.values()) mat.dispose()
@@ -228,6 +277,7 @@ export function kit() {
     whiteMat.dispose()
   }
   return {
+    cull,
     clearDistance,
     muted,
     highlight,

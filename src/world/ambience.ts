@@ -72,15 +72,16 @@ export function shoreline(k: Kit, scene: T.Scene) {
       for (const { wing, side } of wings) wing.rotation.z = side * (0.26 + Math.sin(t * 4 + i) * 0.34)
     }
   })
-  const fog = new T.Fog('#bbf1f9', 10, 63)
+  const fog = new T.Fog('#e9f5ed', 8, 29)
   scene.fog = fog
   return {
     update(t: number, aerial: boolean, camera: T.Camera) {
       sky.position.copy(camera.position)
       clouds.rotation.y = t * 0.004
       sky.visible = ridge.visible = clouds.visible = !aerial
-      fog.near = aerial ? 430 : 17
-      fog.far = aerial ? 530 : 94
+      const height = Math.max(0, camera.position.y - 9)
+      fog.near = aerial ? 430 : 8 + height * 1.1
+      fog.far = aerial ? 530 : 29 + height * 1.45
       birds.forEach((fn) => fn(t))
     },
     dispose() {
@@ -167,6 +168,46 @@ export function avenue(k: Kit, root: Parent, lots: Lots) {
           rock(g, n % 2 ? white : shades[area], s, 0.177 + 0.037 * Math.sin(n * 2), 0, 0.062)
         }
       }
+}
+
+// Balão de papel, labaredas e fumaça ficam no lote sorteado, fora da faixa de circulação.
+export function lantern(k: Kit, scene: Parent) {
+  const root = group(scene),
+    paper = group(root)
+  root.visible = false
+  k.disc(paper, '#fd6129', 0, 0.53, 0, 0.19, 0.74, 3.1, 8)
+  k.disc(paper, '#ffcb46', 0, 1.09, 0, 0.59, 0.38, 0.2, 8)
+  k.disc(paper, '#ffea89', 0, 0.13, 0, 0.2, 0.11, 1, 8)
+  const embers = Array.from({ length: 34 }, (_, i) =>
+    k.disc(root, i % 4 === 0 ? '#ffdf47' : i % 2 ? '#fc4422' : '#ff9326', 0, 0, 0, 0.26, 0.92, 0.04, 6),
+  )
+  const smoke = Array.from({ length: 12 }, (_, i) =>
+    k.rock(root, i % 2 ? '#665655' : '#918585', 0, 0, 0, 0.39, 0.4, 0.37, 1),
+  )
+  return (lot: T.Vector3 | undefined, seconds: number) => {
+    root.visible = !!lot
+    if (!lot) return
+    root.position.copy(lot)
+    const t = Math.min(1, seconds / 1.54)
+    paper.visible = t < 1
+    paper.position.set((1 - t) * 1.7, 4.15 - 3.18 * t * t, Math.sin(t * Math.PI))
+    paper.rotation.z = 0.35 * Math.cos(t * 7)
+    const heat = Math.min(1, Math.max(0, (seconds - 1.3) * 3), Math.max(0, (4 - seconds) * 2))
+    embers.forEach((m, i) => {
+      const a = i * 2.4,
+        f = (seconds * 1.85 + 0.397 * i) % 1,
+        r = 1.2 - 0.31 * f
+      m.position.set(r * Math.sin(a), 0.46 + 1.8 * f, r * Math.cos(a))
+      const size = heat * (1 - f)
+      m.scale.set(0.34 * size, (1.36 + (i % 3) * 0.42) * size, 0.34 * size)
+      m.rotation.z = 0.33 * Math.sin(seconds * 16 + i)
+    })
+    smoke.forEach((m, i) => {
+      const f = (seconds * 0.72 + i * 0.213) % 1
+      m.position.set(0.77 * Math.sin(i * 2.4) + f, 1.45 + 2.37 * f, 0.75 * Math.cos(i * 2.4))
+      m.scale.setScalar(0.39 * heat * Math.sin(Math.PI * f))
+    })
+  }
 }
 
 export function hazards(k: Kit, root: Parent) {

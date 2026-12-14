@@ -210,7 +210,10 @@ function App() {
         running = false
       }
     }
-    const handle = window.setInterval(poll, room && room.status !== 'finished' ? 4500 : 15000)
+    const handle = window.setInterval(
+      poll,
+      room?.stage === 'challenge' ? 850 : room && room.status !== 'finished' ? 2200 : 15000,
+    )
     document.addEventListener('visibilitychange', poll)
     window.addEventListener('focus', poll)
     return () => {
@@ -295,6 +298,7 @@ function App() {
   }
   function move(action: Action) {
     if (!room) return
+    if (action.type === 'roll') action = { ...action, free: true }
     void run(async () => {
       const next = demo
         ? playDemo(action)
@@ -495,6 +499,7 @@ function App() {
           kick={kick}
           busy={busy}
           panel={panel}
+          exit={() => exit(true)}
           rematch={() => rematch(room.players.filter((p) => p.id !== id).map((p) => p.id))}
         />
       )}

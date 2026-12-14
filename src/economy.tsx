@@ -146,8 +146,10 @@ export function DirectionButtons({
         })}
       </div>
       <p>
-        Você usa todos os passos nas duas pistas. O atalho encurta a volta em 2 passos e aproxima o bônus de{' '}
-        {money(300 + (player.perks?.lap ?? 0))}.
+        {g.last?.free
+          ? 'Você pode parar em qualquer casa liberada.'
+          : 'Você usa todos os passos nas duas pistas.'}{' '}
+        O atalho encurta a volta em 2 passos e aproxima o bônus de {money(300 + (player.perks?.lap ?? 0))}.
       </p>
       {mine && !player.perks?.passes && player.cash < shortcutFare && (
         <p>A parte da tarifa que faltar sai do próximo bônus de volta.</p>
