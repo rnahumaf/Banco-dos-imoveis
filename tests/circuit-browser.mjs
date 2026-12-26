@@ -502,6 +502,97 @@ async function diceTraining(browser, options) {
   }
 }
 
+async function inspectCards(browser, options) {
+  const context = await browser.newContext({ ...options, reducedMotion: 'reduce' })
+  const touch = options.hasTouch
+  try {
+    const page = await open(context)
+    const tap = selector => press(page.locator(selector), touch)
+    const read = async (at) => {
+      await tap('[data-space="' + at + '"]')
+      const card = page.locator('[data-inspection="' + at + '"]')
+      await card.waitFor()
+      assert.ok(await card.locator('h2').innerText())
+      assert.equal(await page.locator('[data-inspected]').getAttribute('data-space'), String(at))
+      return card.innerText()
+    }
+    await page.goto(base + '/treino')
+    await press(button(page, 'Iniciar treino'), touch)
+    await turn(page, 0)
+    const state = await practice(page)
+    assert.equal(await page.locator('[data-space][role="button"]').count(), 24)
+    await tap('button[data-power="paddle"]')
+    const info = page.locator('.picker-info')
+    assert.match(await info.innerText(), /na mesma jogada/)
+    assert.match(await info.innerText(), /Mercado.*Feira de artesanato.*Porto/)
+    await press(button(page, 'Voltar'), touch)
+    for (let i = 0; i < 24; i++) {
+      const text = await read(i)
+      assert.match(text, /moeda/)
+      if (i === 7) assert.match(text, /\+10 moedas[\s\S]*−4 moedas/)
+      if (i === 8) assert.match(text, /carta Trânsito/)
+    }
+    await page.keyboard.press('Escape')
+    assert.ok(await button(page, 'Jogar dado').isEnabled())
+    assert.deepEqual(await practice(page), state)
+
+    state.players[0].pos = 5
+    state.circuit.city.die = 3
+    state.circuit.city.players.treino.hand = ['shield', 'boat']
+    await resume(page, state)
+    const details = page.locator('.die-info')
+    await tap('button[data-power="shield"]')
+    assert.match(await details.innerText(), /Quiosque de sucos ou na Horta comunitária/)
+    assert.match(await details.innerText(), /Saldo continua em 20/)
+    await tap('button[data-power="boat"]')
+    assert.match(await details.innerText(), /Torre de observação ou na Banca de lembranças/)
+    assert.match(await details.innerText(), /20 para 18/)
+    assert.match(await details.innerText(), /→ Arena/)
+    assert.deepEqual(await practice(page), state)
+
+    state.round = 4
+    state.players[0].pos = 15
+    state.circuit.city.active = { event: 'submerged', owner: 'bot1', until: 3 }
+    state.circuit.city.players.treino.hand = ['paddle', 'jam']
+    await resume(page, state)
+    await page.locator('[data-space="17"]').press('Enter')
+    const dock = page.locator('[data-inspection="17"]')
+    assert.match(await dock.innerText(), /2 moedas, como o Quiosque/)
+    assert.match(await dock.innerText(), /só passa por aqui/)
+    const withPaddle = await read(16)
+    assert.match(withPaddle, /Com o Remo, recue 2 casas/)
+    assert.match(withPaddle, /20 para 21/)
+    assert.match(withPaddle, /ganha a carta Escudo/)
+    await press(button(page, 'Voltar à jogada'), touch)
+    await tap('button[data-power="jam"]')
+    assert.match(await info.innerText(), /anda 3 casas.*gasta a carta ao confirmar/)
+    assert.match(await info.innerText(), /ação extra · 0 moedas/)
+    assert.match(await info.innerText(), /A carta Trânsito não volta sozinha.*Lanchonete ou na Feira da Banana/)
+    await layout(page)
+    await tap('[data-target="1"]')
+    assert.match(await details.innerText(), /Bia ganha até 2 moedas a menos/)
+    assert.match(await details.innerText(), /gasta a carta Trânsito e guarda o Remo/)
+    assert.match(await read(18), /20 para 23/)
+    await press(button(page, 'Voltar à jogada'), touch)
+    assert.equal(await page.locator('[data-power="jam"]').getAttribute('aria-pressed'), 'true')
+    assert.deepEqual(await practice(page), state)
+    await tap('[data-confirm]')
+    await button(page, 'Continuar').waitFor()
+    const end = await practice(page)
+    assert.equal(end.players[0].pos, 18)
+    assert.equal(end.players[0].cash, 23)
+    assert.equal(end.circuit.city.players.bot1.jam, 'Você')
+    assert.deepEqual(end.circuit.city.players.treino.hand, ['paddle'])
+    assert.match(await page.locator('#story-body').innerText(), /Saldo de 20 para 23/)
+    await read(8)
+    await press(button(page, 'Voltar à história'), touch)
+    await button(page, 'Continuar').waitFor()
+    assert.deepEqual(await practice(page), end)
+  } finally {
+    await context.close()
+  }
+}
+
 async function airport(browser) {
   const context = await browser.newContext({ ...mobile, reducedMotion: 'reduce' })
   try {
@@ -544,6 +635,8 @@ async function run() {
   const metrics = {}
   const chrome = await chromium.launch({ channel: 'chrome', chromiumSandbox: true })
   try {
+    await inspectCards(chrome, desktop)
+    await inspectCards(chrome, mobile)
     metrics.dice = await diceTraining(chrome, desktop)
     metrics.diceMobile = await diceTraining(chrome, mobile)
     await airport(chrome)
@@ -558,6 +651,7 @@ async function run() {
   }
   const safari = await webkit.launch()
   try {
+    await inspectCards(safari, phone)
     metrics.diceWebkit = await diceTraining(safari, phone)
     await airport(safari)
     metrics.webkit = await training(safari, phone)

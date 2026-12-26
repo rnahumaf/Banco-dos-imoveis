@@ -21,6 +21,8 @@ type Props = {
   current?: Player
   selected?: number
   choose?: (steps: number) => void
+  inspect?: (index: number) => void
+  inspected?: number
   moving?: CircuitMove
   onArrive: () => void
   camera: RefObject<BoardCamera | null>
@@ -111,7 +113,8 @@ function BoardBase({ city }: Pick<Props, 'city'>) {
   </>
 }
 
-function Tile({ index, count, steps, choose, selected, full }: Pick<Props, 'choose' | 'selected' | 'full'> & {
+function Tile({ index, count, steps, choose, selected, full, inspect, inspected }:
+  Pick<Props, 'choose' | 'selected' | 'full' | 'inspect' | 'inspected'> & {
   index: number
   count: number
   steps?: number
@@ -125,10 +128,15 @@ function Tile({ index, count, steps, choose, selected, full }: Pick<Props, 'choo
   const size = marked ? 49 : count ? 45 : corners[index] ? 86 : 73
   const iconX = marked ? 29 : count ? -33 : 0
   const label = marked ? `${steps} ${Math.abs(steps) === 1 ? 'casa' : 'casas'}, ${tile.name}` : tile.name
-  const pick = steps && choose ? () => choose(steps) : undefined
-  return <g transform={`translate(${x} ${y})`} color={palettes[theme][3]} data-board-step={steps} data-space={index}
-    role={marked && !full ? 'button' : 'img'} tabIndex={pick ? 0 : undefined} aria-label={label}
-    aria-pressed={marked && !full ? active : undefined} aria-disabled={marked && !full && !pick ? true : undefined}
+  const select = marked && !full && choose && inspected === undefined
+  const pick = select ? () => choose(steps) : inspect ? () => inspect(index) : undefined
+  const open = inspected === index
+  return <g transform={`translate(${x} ${y})`} color={open ? '#07584f' : palettes[theme][3]}
+    data-board-step={steps} data-space={index} data-inspected={open || undefined}
+    role={pick || (marked && !full) ? 'button' : 'img'} tabIndex={pick ? 0 : undefined}
+    aria-label={inspect && !select ? 'Consultar ' + tile.name : label}
+    aria-pressed={select ? active : undefined} aria-expanded={pick && !select ? open : undefined}
+    aria-disabled={marked && !full && !pick ? true : undefined}
     onClick={pick} onKeyDown={event => {
       if (pick && (event.key === 'Enter' || event.key === ' ')) {
         event.preventDefault()
@@ -141,6 +149,7 @@ function Tile({ index, count, steps, choose, selected, full }: Pick<Props, 'choo
     <rect x="-65" y="-58" width="130" height="115" rx="18" fill={`url(#bd-${theme})`}/>
     <path d="M-62 -31v-8q0 -16 16 -16h92q13 0 15 13" stroke="white" strokeOpacity=".62" fill="none" strokeWidth="4" strokeLinecap="round"/>
     {active && <rect x="-65" y="-58" width="130" height="116" rx="18" fill="none" stroke="#ffdd46" strokeWidth="6"/>}
+    {open && <rect x="-65" y="-58" width="130" height="116" rx="18" fill="#c6fff2" stroke="#23a67b" strokeWidth="9"/>}
     {marked && <text x={count ? -37 : -28} y="27" textAnchor="middle" fill="currentColor"
       fontFamily="var(--display)" fontSize={steps < 0 ? 54 : count > 2 ? 68 : 81} stroke="currentColor" strokeWidth="2">{steps}</text>}
     {(!count || (!marked && count === 1)) && <Icon x={iconX - size / 2} y={(count ? -17 : 0) - size / 2}
@@ -336,7 +345,7 @@ function useCamera(camera: Props['camera'], move?: number) {
     if (event.button !== 0 || points.size >= 2) return
     dragged.current = points.size > 0
     points.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    const target = (event.target as Element).closest('[data-board-step]') ?? event.currentTarget
+    const target = (event.target as Element).closest('[data-space]') ?? event.currentTarget
     target.setPointerCapture(event.pointerId)
   }
 
@@ -382,7 +391,8 @@ function useCamera(camera: Props['camera'], move?: number) {
   }
 }
 
-export default function CircuitBoard({ players, previous, city, current, selected, choose, moving, onArrive, camera, full, focus }: Props) {
+export default function CircuitBoard({ players, previous, city, current, selected, choose, moving, onArrive, camera,
+  full, focus, inspect, inspected }: Props) {
   const { gestures, board } = useCamera(camera, moving?.n)
   const tiles = circuitTiles.map((_, index) => {
     const distance = current && (index - current.pos + circuitTiles.length) % circuitTiles.length
@@ -403,10 +413,10 @@ export default function CircuitBoard({ players, previous, city, current, selecte
     <svg ref={board} viewBox="0 0 1060 1000" role="group" aria-label="Tabuleiro de Manaus">
       <BoardBase city={city}/>
       {tiles.map(({ index, steps, occupants }) => (
-        <Tile key={index} index={index} count={occupants.length} steps={steps} choose={choose} selected={selected} full={full}/>
+        <Tile key={index} index={index} count={occupants.length} {...{ steps, choose, selected, full, inspect, inspected }}/>
       ))}
       {focus?.other !== undefined && <rect x={position(focus.other).x - 65} y={position(focus.other).y - 58}
-        width="130" height="116" rx="18" fill="#d6b4ff66" stroke="#7924ae" strokeWidth="9"/>}
+        width="130" height="116" rx="18" fill="#d6b4ff66" stroke="#7924ae" strokeWidth="9" pointerEvents="none"/>}
       <g pointerEvents="none">
         {pawns.map(({ player, seat, spot, move }) => (
           <Pawn key={player.id} player={player} seat={seat} spot={spot}

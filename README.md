@@ -13,7 +13,7 @@
 
 Cada volta vale **8 moedas**, mesmo se você passar direto pelo Teatro. Quem fecha a terceira volta recebe o bônus e o resultado da casa antes da contagem final. A partida acaba ali, sem completar a rodada.
 
-O tabuleiro tem 24 casas. Saia do Centro Histórico, suba até a Ponta Negra, passe pelo Jardim Botânico e pela Reserva Ducke e desça até o Encontro das Águas. Para ver de perto, afaste dois dedos ou use **Aproximar**. Arraste o mapa e toque em **Ver tudo** para voltar.
+Toque em qualquer uma das 24 casas para ver os prêmios, custos e eventos daquele horário. Consultar uma casa não move seu peão nem gasta a vez. Para ver de perto, afaste dois dedos ou use **Aproximar**. Arraste o mapa e toque em **Ver tudo** para voltar.
 
 ## O dia em Manaus
 
@@ -23,14 +23,29 @@ De dia, o Mapinguari pode fazer os peões correrem na mata. Se a tempestade dest
 
 A partir das 18h, o Teatro pode receber uma visagem e o Porto pode receber um navio encantado. Ao ouvir o canto místico, o Urutau pode proteger você, a Matinta pode oferecer uma carona em troca de café ou a coruja pode revelar um resultado da próxima vez. Caronas contam para completar voltas e não ativam outra casa.
 
+Quando a **Cidade submersa** aparece, seis casas mudam de prêmio até as 6h. No Porto da Ceasa, por exemplo, você ganha as mesmas 2 moedas do Quiosque de sucos. No Encontro das Águas, ganha as 3 moedas da Ponta Negra. Seu peão fica na casa onde parou.
+
 ## Ações guardadas
 
-Você pode guardar até duas ações diferentes. Depois de jogar o dado, toque em uma delas para preparar o uso e toque nela de novo para desistir. O jogo só gasta a ação quando você confirma o destino. O aviso **Guarde** indica que você recebe uma ação ao chegar.
+Além de andar, você pode usar **uma ação extra por turno**. Dá para guardar duas cartas diferentes. Usar uma carta não custa moedas. Ela sai da sua mão quando você confirma a jogada e não volta sozinha. Se preferir, jogue sem usar nenhuma e guarde as duas.
 
-- Com o **Remo**, escolha seu peão ou o de outra pessoa. Toque em **Avançar 2** ou **Recuar 2**. No seu peão, o ajuste muda o destino do dado. Os outros peões mudam de lugar sem ativar a casa. O Remo pode completar uma volta e dar o bônus, mas não desfaz uma volta já concluída.
+Antes de jogar o dado, toque em uma carta para ver como funciona. Depois do dado, toque nela para preparar o uso. Toque de novo para desistir.
+
+- Com o **Remo**, escolha um peão e toque em **Avançar 2** ou **Recuar 2**. Se mover seu peão, você troca de destino e pode cair em uma casa que cobra moedas. Se mover outro peão, ele não ativa a casa. Se completar uma volta, ele ganha 8 moedas e pode até encerrar a partida. O Remo preserva as voltas já completas.
 - O **Escudo** evita perdas na chegada, anula o trânsito e impede novos ataques até sua próxima vez.
 - A **Lancha** leva você mais duas casas depois do evento.
-- Com **Trânsito**, escolha outro jogador. O prêmio da casa na próxima jogada dele diminui em até duas moedas. O bônus de volta continua inteiro. No Aeroporto e na Arena, você também pode mandar trânsito de graça.
+- Com **Trânsito**, escolha outro jogador. Na próxima jogada dele, um prêmio de 5 moedas cai para 3 e um de 1 cai para zero. Você não recebe a diferença. Se a casa cobrar moedas, o preço fica igual. O bônus de volta continua inteiro.
+
+Para ganhar uma carta, pare em uma destas casas com espaço na mão.
+
+| Carta | Onde ganhar |
+| --- | --- |
+| Remo | Mercado Adolpho Lisboa, Feira de artesanato, Parque do Mindu, Pomar de cupuaçu, Porto da Ceasa ou Passeio de canoa |
+| Trânsito | Lanchonete ou Feira da Banana |
+| Escudo | Quiosque de sucos ou Horta comunitária |
+| Lancha | Torre de observação ou Banca de lembranças |
+
+Se usar o **Remo**, você não recebe outro na mesma jogada. Com as outras cartas, é possível gastar uma e ganhar outra igual na chegada. No **Aeroporto** e na **Arena**, você pode enviar Trânsito mesmo sem ter a carta. Isso conta como a ação extra do turno e preserva as cartas que você guardou.
 
 Quem já está no trânsito não recebe outro. O Escudo também impede que os outros movam seu peão com o Remo.
 

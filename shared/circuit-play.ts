@@ -21,7 +21,8 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
   const p = g.players[g.turn]
   const previous = statusOf(g, p.id)
   check(power === undefined || previous.hand.includes(power), 'Essa ação não está guardada.')
-  const { tile, from, to, canJam, freeJam, grant, swap, steps: distance } = previewTurn(g, steps, power, target, shift)
+  const trip = previewTurn(g, steps, power, target, shift)
+  const { tile, from, to, canJam, spent, grant, hand, swap, steps: distance } = trip
   const victim = target === undefined || shift ? undefined : targets(g).find((q) => q.id === target)
   check(shift || target === undefined || (victim && (power === 'jam' || canJam)), 'Escolha outro adversário.')
   check(power !== 'jam' || victim, 'Escolha quem vai pegar trânsito.')
@@ -29,22 +30,28 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
   // Um único sorteio por chegada. A parte que sobra decide o aviso da coruja ou o pouso das araras.
   const n = nextMove(g)
   const draw = tile.outcomes.length > 1 ? pick(6) : 0
-  const result = tile.outcomes[Math.floor(draw * tile.outcomes.length / 6)]
+  const index = Math.floor(draw * tile.outcomes.length / 6)
+  const result = tile.outcomes[index]
   const { event } = result
-  const spent = freeJam && power === 'jam' ? undefined : power
-  const state: CityPlayer = { hand: previous.hand.filter((key) => key !== spent) }
-  if (grant) state.hand.push(grant)
+  const state: CityPlayer = { hand }
   if (power === 'shield') state.shield = true
   const notes: string[] = []
   if (victim) {
     city.players[victim.id] = { ...statusOf(g, victim.id), jam: p.name }
-    notes.push('Trânsito para ' + victim.name + '.')
+    notes.push((spent ? p.name + ' gastou a carta Trânsito. ' : 'Trânsito grátis. ') + victim.name +
+      ' ganha até 2 moedas a menos na próxima jogada.')
   }
-  if (power === 'shield') notes.push('Escudo ativado.')
-  if (power === 'boat') notes.push('Lancha +2 casas.')
-  if (grant) notes.push('Guardou ' + powers[grant].name + '.')
-  if (previous.jam) notes.push(power === 'shield' || previous.omen === 'urutau' ? 'Trânsito evitado.' : 'Fim do trânsito.')
-  if (swap) notes.push('Troca do Curupira.')
+  if (power === 'shield') notes.push(p.name + ' usou o Escudo. Até a próxima vez, o Trânsito e o Remo dos outros não têm efeito.')
+  if (power === 'boat') notes.push(p.name + ' avançou mais 2 casas de Lancha sem ativar outra parada.')
+  if (grant) notes.push(p.name + ' ganhou ' + (grant === spent ? 'outra' : 'a') + ' carta ' + powers[grant].name + ' para usar depois.')
+  if (previous.jam) {
+    const cut = trip.discounts[index]
+    notes.push(power === 'shield' || previous.omen === 'urutau' ? 'A proteção bloqueou o Trânsito.' :
+      cut > 0 ? 'O Trânsito reduziu o prêmio em ' + cut + (cut === 1 ? ' moeda.' : ' moedas.') :
+        'O Trânsito acabou sem desconto porque não havia prêmio.')
+  }
+  if (trip.fee) notes.push('O saldo já inclui a taxa de ' + trip.fee + ' moedas da Djalma Batista.')
+  if (swap) notes.push('O Curupira trocou o efeito de ' + tile.short + ' pelo de ' + circuitTiles[trip.source].short + '.')
   city.players[p.id] = state
   const last: CircuitMove = {
     n, from, to, steps, id: p.id, name: p.name, automatic, result, laps: p.laps ?? 0, bonus: 0,
@@ -65,7 +72,7 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
   }
   if (shift) {
     const rower = g.players.find((q) => q.id === target)!
-    notes.push(rower.name + (shift > 0 ? ' avançou' : ' recuou') + ' 2 casas com o Remo.')
+    notes.push('Com o Remo, ' + rower.name + (shift > 0 ? ' avançou' : ' recuou') + ' 2 casas.')
     accompany(rower, shift)
   }
   // A posição de quem chegou já foi considerada na prévia. Ninguém dispara uma segunda parada.
@@ -130,7 +137,7 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
   last.bonus = travel(p, distance + (result.extra ?? 0))
   if (event === 'matinta') {
     state.coffee = coffeeStop(p.pos)
-    notes.push('Café em ' + circuitTiles[state.coffee].short + '.')
+    notes.push('Na próxima vez, parar em ' + circuitTiles[state.coffee].name + ' dá 2 moedas e uma carona de 3 casas.')
   }
   last.laps = p.laps!
   p.cash += result.coins

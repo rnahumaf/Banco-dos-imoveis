@@ -1,23 +1,40 @@
-import { automaticSteps, circuitLaps, lapBonus } from '../../shared/circuit'
+import { automaticSteps, circuitLaps, lapBonus, startingCoins } from '../../shared/circuit'
+import { powers, type Power } from '../../shared/circuit-events'
+import { cardEffect, refill } from './explain'
 
 export function CircuitGuide({ close, city, dice }: { close: () => void; city: boolean; dice: boolean }) {
+  const cards: Power[] = dice ? ['paddle', 'jam', 'shield', 'boat'] : ['jam', 'shield', 'boat']
   return (
     <div className="stack">
-      <h3>Junte mais moedas que seus amigos</h3>
+      <h3>Como ganhar</h3>
+      <p>Você começa com {startingCoins} moedas. Cada volta dá mais {lapBonus}. Quando alguém completa {circuitLaps} voltas,
+        a partida acaba. Vence quem tiver mais moedas.</p>
+      <p>Se o saldo empatar, vence quem andou mais. Se a distância também for igual, é empate.</p>
+      <h3>Na sua vez</h3>
       {dice ? <>
-        <p>Jogue o dado. Seu peão anda o número que sair, de 1 a 6. Veja a casa e escolha se quer usar uma ação antes de confirmar.</p>
-        <p>O Remo move um peão 2 casas para frente ou para trás. No seu peão, ele muda a casa da parada. Os outros peões só mudam de lugar. Ninguém perde uma volta já completa.</p>
-        <p>Leia a história com calma e toque em Continuar. No treino, os colegas esperam você.</p>
-      </> : <p>Toque em uma das cinco casas amarelas. Veja quanto pode ganhar ou perder. Pode trocar de ideia até confirmar.</p>}
-      <p>Só vale a casa onde você parar. Se aparecerem dois valores, os dois têm a mesma chance.</p>
+        <p>Toque em qualquer casa para consultar seus prêmios e custos. Isso não move o peão nem gasta a vez.</p>
+        <p>Jogue o dado uma vez. Se sair 3, você anda 3 casas. Antes de confirmar, pode usar uma carta além de andar.
+          Toque na mesma carta de novo para desistir.</p>
+      </> : <p>Toque em uma das cinco casas amarelas. Confira os prêmios e os custos. Você pode mudar de ideia até confirmar.</p>}
+      <p>Só a casa onde você para dá o prêmio ou cobra o custo. Se aparecerem duas ou três opções, todas têm a mesma chance.
+        Uma carona pode render o bônus de volta, mas não ativa outra casa.</p>
       {city && <>
-        <p>Quando todos jogam, o relógio avança 6 horas. De noite, procure as lendas. Cada carona só move o peão.</p>
-        <p>O sinal de mais junto a uma ação indica que você pode guardá-la. Cabem duas ações diferentes. Toque em uma para usá-la e de novo para desistir. Só vale quando confirmar o destino.</p>
-        <p>O Escudo protege você. A Lancha anda mais 2 casas. O Trânsito tira até 2 moedas do próximo prêmio de alguém. No Aeroporto e na Arena, pode mandar trânsito sem gastar uma ação.</p>
+        <h3>Quando gastar uma carta</h3>
+        <p>Você pode guardar duas cartas diferentes. Além de andar, você pode usar uma só ação extra por turno.
+          Usar uma carta não custa moedas. Quando você confirma, ela sai da sua mão e não volta sozinha.</p>
+        {cards.map(key => <div key={key}>
+          <h3>{powers[key].name}</h3>
+          <p>{cardEffect(key, dice)} {key === 'paddle' && 'Se mover outro peão, ele não ativa a casa, mas pode completar uma volta e ganhar ' + lapBonus + ' moedas. '}
+            {key === 'jam' && 'O Trânsito não aumenta custos nem reduz o bônus de volta. No Aeroporto e na Arena, você pode enviá-lo sem gastar carta. Isso conta como sua ação extra. '}
+            {refill(key)} {key === 'paddle' && 'Se chegar usando o Remo, não recebe outro nessa mesma jogada.'}</p>
+        </div>)}
+        <h3>Dia e noite</h3>
+        <p>Depois que todos jogam, o relógio avança 6 horas. Os prêmios podem mudar. Durante a Cidade submersa,
+          por exemplo, o Porto paga 2 moedas até amanhecer.</p>
+        <p>Toque em Continuar quando terminar de ler. No treino, os colegas esperam. Na sala online, os outros jogadores podem seguir.</p>
       </>}
-      <p>Cada volta dá mais {lapBonus} moedas. Assim que alguém completar {circuitLaps} voltas, vence quem tiver mais moedas.</p>
-      <p>Se as moedas empatarem, ganha quem andou mais. Se os dois andaram o mesmo tanto, é empate.</p>
-      <p>Nas salas online, se o prazo acabar, {dice ? 'o jogo usa o resultado do dado e guarda suas ações.' : 'o jogo avança ' + automaticSteps + ' casas por você.'}</p>
+      <p>Se o prazo online acabar, {dice ? 'o jogo usa o número que saiu ou lança o dado por você. Suas cartas ficam guardadas.' :
+        'o jogo avança ' + automaticSteps + ' casas por você.'}</p>
       <button className="green" onClick={close}>Entendi</button>
     </div>
   )

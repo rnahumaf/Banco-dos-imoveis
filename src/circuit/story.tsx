@@ -1,53 +1,54 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MoonStar, Sun } from 'lucide-react'
 import { circuitTiles, type CircuitMove } from '../../shared/circuit'
-import { clockHour, events, night, powers, type EventKey, type Power } from '../../shared/circuit-events'
+import { clockHour, events, night, powers, prizeChange, type EventKey, type Power } from '../../shared/circuit-events'
 import type { Room } from '../../shared/game'
 import { chime } from '../audio'
 import { Scene, type Landscape } from './scene'
 import { powerIcon, signed } from './city'
+import { cardEffect, coins, place, reasons, stepsText } from './explain'
 
 const tales: Record<EventKey, [Landscape, string]> = {
   ship: ['ship', 'Um apito corta a noite. Um barco todo iluminado surge da neblina e leva quem está no Porto até o Encontro das Águas.'],
-  ghost: ['ghost', 'A cortina se abre sozinha. Lá no palco, uma sombra repete cada passo de quem chegou.'],
+  ghost: ['ghost', 'A cortina se abriu sozinha. A sombra no palco repetiu os passos do dado e o peão andou de novo.'],
   tropical: ['ghost', 'No corredor do antigo hotel, um vulto passa pela janela. Quem está só corre mais 2 casas.'],
-  matinta: ['bird', 'Um assobio longo atravessa as árvores. Na próxima vez, a Matinta troca uma carona por um café.'],
+  matinta: ['bird', 'Um assobio atravessou as árvores. A Matinta prometeu uma carona em troca de café.'],
   urutau: ['bird', 'O galho abriu os olhos! O canto do urutau protege quem o ouviu de perder moedas na próxima vez.'],
-  owl: ['bird', 'Um rasgo branco cruza o céu. Na próxima vez, a coruja revela o resultado de uma casa de sorte.'],
-  forecast: ['bird', 'As asas da coruja já tinham contado como essa história ia acabar.'],
-  coffee: ['coffee', 'A água ferveu e o café está pronto. A Matinta voltou para cumprir a promessa.'],
-  song: ['bird', 'Os bichos param para ouvir o uirapuru. Enquanto ele canta, ninguém paga para andar na mata.'],
-  calm: ['bird', 'O canto do uirapuru ainda ecoa entre as folhas. A passagem saiu de graça.'],
+  owl: ['bird', 'Uma coruja cruza o céu. Na próxima jogada, se a casa tiver dois resultados, ela revela qual vai sair antes da confirmação.'],
+  forecast: ['bird', 'A coruja acertou. O prêmio ou o custo foi o que ela mostrou antes da jogada.'],
+  coffee: ['coffee', 'O café ficou pronto. A Matinta voltou e deu uma carona de 3 casas.'],
+  song: ['bird', 'Os bichos param para ouvir o uirapuru. Até a próxima vez de quem ouviu o canto, ninguém paga pelos binóculos da Torre.'],
+  calm: ['bird', 'O canto do uirapuru ainda ecoa entre as folhas. O aluguel dos binóculos saiu de graça.'],
   flock: ['macaws', 'As araras pintam o céu de vermelho. Uma delas pousou no caminho para dar carona.'],
-  taxi: ['macaws', 'A revoada levanta voo. Lá do alto, dá para ver a curva do rio!'],
+  taxi: ['macaws', 'As araras levantaram voo e levaram o peão até o próximo canto do tabuleiro.'],
   beast: ['beast', 'O chão treme e dois olhos brilham no mato. Todo mundo na floresta corre 2 casas!'],
-  curupira: ['tracks', 'Pegadas ao contrário! Na próxima vez, andar 1 casa vale o efeito de andar 5, e vice-versa.'],
-  monkeys: ['tracks', 'Um bando de macacos pulou entre as bancas e trocou os prêmios do Mercado e da Feira.'],
-  swap: ['market', 'Os macacos deixaram aqui o prêmio da outra banca.'],
-  cuts: ['lab', 'Faltou dinheiro para a pesquisa no INPA. Se alguém ajudar no Jardim, os dois ganham 4 moedas cada.'],
-  research: ['lab', 'Uma folha minúscula esconde uma descoberta. Se alguém ajudar aqui, os dois ganham 4 moedas cada.'],
+  curupira: ['tracks', 'Pegadas ao contrário! Na próxima jogada, o Curupira troca os prêmios e os custos da primeira e da quinta casa.'],
+  monkeys: ['tracks', 'Os macacos trocaram as caixas de dinheiro. Agora o Mercado paga 1 moeda e a Feira paga 2.'],
+  swap: ['market', 'Os macacos trocaram os prêmios. O Mercado paga 1 moeda e a Feira paga 2.'],
+  cuts: ['lab', 'Faltou dinheiro para a pesquisa no INPA.'],
+  research: ['lab', 'Uma folha minúscula no Bosque esconde uma descoberta.'],
   help: ['lab', 'Juntos, os pesquisadores acharam a resposta. Cada um recebe 4 moedas.'],
   dolphin: ['dolphin', 'Um boto saltou bem perto da canoa! Ele dá carona a quem está por último se a água estiver a até 5 casas.'],
   pink: ['dolphin', 'O boto cor-de-rosa nada depressa para alcançar o próximo peão na mesma volta.'],
-  spawn: ['fish', 'Cardumes inteiros sobem o rio. Nos passeios de barco, os peixes levam os peões mais 2 casas.'],
+  spawn: ['fish', 'Os peixes sobem o rio. Quem parar no Igarapé, nos Botos, no Encontro ou na Canoa ganha 2 moedas e avança mais 2 casas.'],
   swim: ['fish', 'Os peixes nadam tão depressa que a canoa vai junto.'],
   mother: ['lily', 'A Mãe-d’Água canta baixinho. A correnteza leva a canoa até a Ponta Negra.'],
   lily: ['lily', 'As vitórias-régias abrem um caminho sobre a água até a Ponta Negra.'],
   snake: ['snake', 'A Cobra Grande se enrolou na ponte. Até amanhecer, quem parar ali segue até o Igarapé.'],
   crossing: ['snake', 'A ponte está fechada. A Cobra Grande dá uma carona até o Igarapé.'],
-  submerged: ['river', 'Há uma cidade brilhando no fundo do rio. Até amanhecer, cada casa na água vale a casa do lado oposto.'],
-  echo: ['river', 'No espelho do rio, o prêmio veio da margem oposta.'],
-  low: ['lily', 'O rio baixou tanto que apareceu um banco de areia. O restaurante virou uma praia grátis.'],
-  beach: ['lily', 'Em vez da conta do almoço, um dia de praia no meio do rio.'],
-  warning: ['flood', 'Os bichos sobem para os galhos mais altos. Na próxima rodada, a água vai cobrir o Porto.'],
+  submerged: ['river', 'Luzes brilham no fundo do rio. Até as 6h, seis casas mudam de prêmio. O Porto agora dá 2 moedas e o Encontro das Águas dá 3.'],
+  echo: ['river', 'A cidade submersa mudou o prêmio desta parada até as 6h.'],
+  low: ['lily', 'O rio baixou e apareceu uma praia. O Restaurante flutuante agora dá 4 moedas em vez de cobrar 2.'],
+  beach: ['lily', 'O rio baixou e o restaurante virou uma praia. O passeio rendeu 4 moedas em vez da conta do almoço.'],
+  warning: ['flood', 'Os bichos subiram nos galhos mais altos. Na próxima rodada, quem parar no Porto avança mais 4 casas no barco de resgate.'],
   flood: ['flood', 'O rio subiu e a água cobriu o cais. O barco de resgate leva quem chegou mais 4 casas.'],
-  storm: ['storm', 'A ventania arrancou o telhado da Feira! As bancas foram para o Quiosque. Quem parar na Feira pode ajudar.'],
+  storm: ['storm', 'A ventania arrancou o telhado da Feira! As bancas foram para o Quiosque, que agora paga 3 moedas.'],
   repair: ['market', 'Com a ajuda dos vizinhos, cada telha voltou ao lugar. Os dois ganham 3 moedas cada.'],
-  market: ['market', 'As duas bancas dividiram o mesmo teto. Hoje o Quiosque paga pelas duas.'],
+  market: ['market', 'As duas bancas dividiram o mesmo teto. O Quiosque paga 3 moedas pelas vendas das duas.'],
   blackout: ['lights', 'Um bairro depois do outro fica no escuro. As casas de sorte ficam sem prêmio nem prejuízo.'],
   dark: ['lights', 'As luzes continuam apagadas. Nesta parada ninguém ganha nem perde moedas.'],
   festival: ['festival', 'Os refletores se acendem e a praça vira palco. Todo mundo no Centro ganha 3 moedas.'],
-  rush: ['traffic', 'A fila de carros dobrou a esquina. Na próxima vez, andar 4 ou mais custa 2 moedas.'],
+  rush: ['traffic', 'A fila de carros dobrou a esquina. Na próxima vez, andar 4 ou 5 casas custa 2 moedas.'],
 }
 
 const actions: Record<Power, Landscape> = { shield: 'shield', jam: 'traffic', boat: 'ship', paddle: 'paddle' }
@@ -62,7 +63,7 @@ function storyKey(room: Room) {
   return last?.n + '/' + (room.version - Number(!!room.circuit?.city?.die))
 }
 
-export function useStory(room: Room, id: string, moving: boolean, setReading: (value: boolean) => void) {
+export function useStory(room: Room, id: string, moving: boolean) {
   const [story, setStory] = useState<Room>()
   const seen = useRef<string>('')
   const key = 'bdi:historia:' + room.code + ':' + id
@@ -75,11 +76,6 @@ export function useStory(room: Room, id: string, moving: boolean, setReading: (v
     } catch { /* Leitura disponível mesmo sem armazenamento local. */ }
     setStory(room)
   }, [key, room, moving, story])
-  useLayoutEffect(() => {
-    if (!story) return
-    setReading(true)
-    return () => setReading(false)
-  }, [story, setReading])
   function dismiss() {
     seen.current = storyKey(story!)
     try { localStorage.setItem(key, seen.current) } catch { /* O marcador continua em memória. */ }
@@ -88,14 +84,56 @@ export function useStory(room: Room, id: string, moving: boolean, setReading: (v
   return { story, dismiss }
 }
 
-function outcome(last: CircuitMove) {
-  const { bonus, result } = last
-  const extra = (result.extra ?? 0) - (last.power === 'boat' ? 2 : 0)
+function outcome(last: CircuitMove, room: Room) {
+  const { bonus, result, id } = last
+  const player = room.players.find(p => p.id === id)!
+  const before = player.cash - result.coins - bonus
   return [
     signed(result.coins) + (Math.abs(result.coins) === 1 ? ' moeda' : ' moedas'),
-    bonus && 'Volta +' + bonus,
-    extra && '+' + extra + (extra === 1 ? ' casa' : ' casas'),
+    bonus && '+' + bonus + ' pela volta',
+    before === player.cash ? 'Saldo continua em ' + player.cash : 'Saldo de ' + before + ' para ' + player.cash,
   ].filter(Boolean).join(' · ')
+}
+
+function storyText(room: Room, last: CircuitMove, id: string) {
+  const { result, to, name, granted } = last
+  const { active, die } = room.circuit!.city!
+  const key = result.event
+  if (!key) {
+    if (last.id !== id) return last.result.label ?? reasons[to]
+    const gain = granted && !last.power && !last.target ? ' ' + cardEffect(granted, die !== undefined) : ''
+    return (last.power === 'shield' && result.coins === 0 ? 'O Escudo evitou o custo desta parada.' : result.text) + gain
+  }
+  if (key === 'echo') return result.text.startsWith('Até amanhecer') ? result.text : prizeChange('echo', to) || tales.echo[1]
+  if (key === 'rush' && die !== undefined)
+    return 'A fila de carros dobrou a esquina. Na próxima jogada, tirar 4, 5 ou 6 no dado custa 2 moedas.'
+  if (key === 'curupira') {
+    const pos = room.players.find(p => p.id === last.id)!.pos
+    const first = circuitTiles[(pos + 1) % circuitTiles.length].short
+    const fifth = circuitTiles[(pos + 5) % circuitTiles.length].short
+    return tales.curupira[1] + ' Parar em ' + first + ' dá o efeito de ' + fifth + ' e parar em ' + fifth + ' dá o de ' + first + '.'
+  }
+  const turn = (last.id === id ? 'você' : name) + ' jogar de novo'
+  if (key === 'storm' || key === 'research' || key === 'cuts') {
+    const site = key === 'storm' ? 'na Feira de artesanato' : key === 'research' ? 'no Bosque' : 'no Jardim'
+    return tales[key][1] + ' Se alguém parar ' + site + ' antes de ' + turn + ', os dois ganham ' + (key === 'storm' ? 3 : 4) + ' moedas cada.'
+  }
+  if (['monkeys', 'blackout', 'low', 'spawn'].includes(key))
+    return tales[key][1] + ' Isso vale até ' + turn + '.'
+  if ((key === 'submerged' || key === 'snake') && active?.event !== key)
+    return 'A noite terminou. A partir das 6h, as casas voltam a ter os prêmios e os custos de dia.'
+  if (key === 'flock' && active?.at !== undefined)
+    return 'As araras pousaram ' + place(active.at) + '. A primeira pessoa que parar lá antes de ' + turn +
+      ' ganha 2 moedas e uma carona até o próximo canto.'
+  if (key === 'tropical') return (result.extra ?? 0) > (last.power === 'boat' ? 2 : 0) ?
+    'Um vulto passou pela janela. Como estava só na praia, ' + name + ' correu mais 2 casas.' :
+    'Um vulto passou pela janela. Como havia companhia na praia, ninguém precisou correr.'
+  if (key === 'pink' && (result.extra ?? 0) === (last.power === 'boat' ? 2 : 0))
+    return 'O boto procurou outro peão à frente na mesma volta. Não encontrou ninguém para alcançar.'
+  if (key === 'dolphin' && !last.effects?.some(e => e.steps !== (e.id === last.target ? last.shift ?? 0 : 0)) &&
+    (result.extra ?? 0) === (last.power === 'boat' ? 2 : 0))
+    return 'O boto não conseguiu dar carona. A próxima casa de água estava a mais de 5 casas do último peão.'
+  return tales[key][1]
 }
 
 export function Story({ room, id, dismiss }: { room: Room; id: string; dismiss: () => void }) {
@@ -103,7 +141,9 @@ export function Story({ room, id, dismiss }: { room: Room; id: string; dismiss: 
   const { result, granted, power, target, to } = last
   const event = result.event
   const action = power ?? (target ? 'jam' : granted!)
-  const [scene, body] = event ? tales[event] : [actions[action], last.id === id ? result.text : '']
+  const scene = event ? tales[event][0] : actions[action]
+  const body = storyText(room, last, id)
+  const actor = room.players.find(p => p.id === last.id)!
   const round = storyRound(room)
   const Hour = night(round) ? MoonStar : Sun
   const Icon = action && powerIcon[action]
@@ -127,7 +167,15 @@ export function Story({ room, id, dismiss }: { room: Room; id: string; dismiss: 
         {last.notice && <p className="story-action" data-award={granted}>
           {Icon && <Icon />}{last.notice}
         </p>}
-        <p className="story-coins"><i className="circuit-coin" />{outcome(last)}</p>
+        {!!result.extra && <p className="space-detail">{last.name} {power === 'boat' ?
+          'terminou a jogada ' : 'avançou mais ' + stepsText(result.extra) + ' e parou '}{place(actor.pos)}.</p>}
+        {last.effects?.map(effect => {
+          const q = room.players.find(p => p.id === effect.id)!
+          if (!effect.steps && !effect.coins) return <p className="space-detail" key={q.id}>{q.name} voltou à casa de onde saiu.</p>
+          return <p className="space-detail" key={q.id}>{q.name} {effect.steps ? 'parou ' + place(q.pos) : ''}
+            {!!effect.coins && (effect.steps ? ' e ganhou ' : 'ganhou ') + coins(effect.coins)}.</p>
+        })}
+        <p className="story-coins"><i className="circuit-coin" />{outcome(last, room)}</p>
       </div>
       <button className="gold" onClick={dismiss}>Continuar</button>
     </section>

@@ -7,62 +7,105 @@ import {
 import type { Action, Player, Room } from '../../shared/game'
 import { chime } from '../audio'
 import type { Destination } from './board'
-import { condition, hint, PowerBar, signed, type Trip } from './city'
+import { condition, PowerBar } from './city'
+import { cardEffect, cardUse, handChange, nextBalance, place, signed, stepsText, type Trip } from './explain'
+import { Odds, SpaceCard } from './space-card'
 import { Result } from './turn'
 
 const faces = [Dice1, Dice2, Dice3, Dice4, Dice5, Dice6]
 type Selection = { power?: Power; target?: string; shift?: -2 | 2 }
-type Picker = { kind: 'jam' | 'paddle'; player?: Player }
+type Picker = { kind: Power; player?: Player }
 
-function PickPlayer({ room, picker, open, arm }: {
-  room: Room; picker: Picker; open: (picker?: Picker) => void; arm: (choice: Selection) => void
+function PaddleChoices({ room, player, arm }: {
+  room: Room; player: Player; arm: (choice: Selection) => void
+}) {
+  const self = player === room.players[room.turn]
+  const face = room.circuit!.city!.die!
+  return <>
+    <p>{self ? 'O dado deu ' + face + '. Com o Remo, você troca de destino. Veja como seu saldo pode mudar.' :
+      'Você anda ' + stepsText(face) + '. ' + player.name + ' muda de casa sem ativar o evento. Se completar a volta, ganha ' + lapBonus + ' moedas.'}</p>
+    <div className="die-picks">
+      {([-2, 2] as const).map(shift => {
+        const stop = paddleStop(room, player, shift)
+        const Icon = shift < 0 ? ArrowLeft : ArrowRight
+        const trip = self && stop >= 0 ? previewTurn(room, face, 'paddle', player.id, shift) : undefined
+        const values = trip?.tile.outcomes.map(o => signed(nextBalance(room, trip, o).cash - player.cash))
+        const total = values ? [...new Set(values)].join(' ou ') +
+          (new Set(values).size === 1 && ['+1', '−1'].includes(values[0]) ? ' moeda' : ' moedas') :
+          stop >= circuitTiles.length ? '+' + lapBonus + ' pela volta' : 'Sem prêmio nem custo'
+        return <button key={shift} data-shift={shift} disabled={stop < 0}
+          onClick={() => arm({ power: 'paddle', target: player.id, shift })}>
+          <span><Icon />{shift < 0 ? 'Recuar 2' : 'Avançar 2'}</span>
+          <span>{stop < 0 ? 'Não pode desfazer a volta' : circuitTiles[stop % circuitTiles.length].short}</span>
+          {stop >= 0 && <span>{total}</span>}
+        </button>
+      })}
+    </div>
+  </>
+}
+
+function PickPlayer({ room, picker, free, open, arm }: {
+  room: Room; picker: Picker; free: boolean; open: (picker?: Picker) => void; arm: (choice: Selection) => void
 }) {
   const { kind, player } = picker
   const row = kind === 'paddle'
   const list = row ? paddleTargets(room) : targets(room)
   const current = room.players[room.turn]
+  const face = room.circuit!.city!.die!
+  const choosing = face > 0 && (kind === 'jam' || row)
   return <>
-    <small>{row ? 'Remo' : 'Trânsito'} · Dado {room.circuit!.city!.die}</small>
-    <h2>{player ? player === current ? 'Seu peão' : player.name : row ? 'Mover quem?' : 'Trânsito para quem?'}</h2>
-    {!player && <p>{row ? 'Escolha um peão para mover 2 casas. Quem tem Escudo está protegido.' : powers.jam.help}</p>}
-    <div className="die-picks">
-      {player ? ([-2, 2] as const).map((shift) => {
-        const stop = paddleStop(room, player, shift)
-        const Icon = shift < 0 ? ArrowLeft : ArrowRight
-        return <button key={shift} data-shift={shift} disabled={stop < 0}
-          onClick={() => arm({ power: kind, target: player.id, shift })}>
-          <span><Icon />{shift < 0 ? 'Recuar 2' : 'Avançar 2'}</span>
-          <span>{stop < 0 ? 'Antes da saída' : circuitTiles[stop % circuitTiles.length].short}</span>
-        </button>
-      }) : list.map((q) => <button key={q.id} data-target={room.players.indexOf(q)} title={q.name}
+    <div className="picker-info">
+      <small>{powers[kind].name}{free ? ' grátis · ação extra' : ' · ação extra · 0 moedas'}</small>
+      <h2>{player ? player === current ? 'Seu peão' : player.name : !choosing ? 'Como usar' :
+        row ? 'Mover quem?' : 'Trânsito para quem?'}</h2>
+      {player ? <PaddleChoices {...{ room, player, arm }} /> : <>
+        <p>{!face ? 'Você anda e pode gastar uma carta na mesma jogada. Só gasta se confirmar.' :
+          row ? 'Gaste o Remo sem perder a jogada.' :
+          'Você anda ' + stepsText(face) + (free ? ' e envia Trânsito.' : ' e gasta a carta ao confirmar.')}</p>
+        <p>{cardEffect(kind)}</p>
+        <p className="space-detail">{cardUse(kind, free)}</p>
+        {choosing && !list.length && <p>Todos os outros peões já estão no trânsito ou têm Escudo.</p>}
+      </>}
+    </div>
+    {!player && choosing && list.length > 0 && <div className="die-picks">
+      {list.map(q => <button key={q.id} data-target={room.players.indexOf(q)} title={q.name}
         onClick={() => row ? open({ kind, player: q }) : arm({ power: kind, target: q.id })}>
         <b>{room.players.indexOf(q) + 1} · {q === current ? 'Você' : q.name}</b>
       </button>)}
-    </div>
-    <button className="die-back" onClick={() => open(player ? { kind } : undefined)}>Voltar</button>
+      <button className="die-back" onClick={() => open(undefined)}>Voltar</button>
+    </div>}
+    {(player || !choosing || !list.length) &&
+      <button className="die-back" onClick={() => open(player ? { kind } : undefined)}>Voltar</button>}
   </>
 }
 
-function Odds({ trip, room }: { trip: Trip; room: Room }) {
-  const { tile, grant, bonus, to } = trip
-  return <div className="die-odds">
-    {tile.outcomes.map((o, i) => {
-      const lap = !!bonus || (o.extra ?? 0) + to >= circuitTiles.length
-      const end = lap && (room.players[room.turn].laps ?? 0) + 1 >= circuitLaps
-      return <p key={i}>{i > 0 && 'ou '}
-        <strong className={o.coins < 0 ? 'circuit-loss' : 'circuit-gain'}>{signed(o.coins)}</strong>
-        {' · '}{o.event ? hint[o.event] : o.label ?? tile.action}
-        {!!o.extra && ' → ' + circuitTiles[(to + o.extra) % circuitTiles.length].short}
-        {lap && ' · Volta +' + lapBonus + (end ? ' · Fim' : '')}
-      </p>
-    })}
-    {grant && <small>Guarde {powers[grant].name}</small>}
-  </div>
+function decision(room: Room, trip: Trip, choice: Selection, who?: Player) {
+  const { power, shift } = choice
+  if (!power) return ''
+  const use = handChange(trip, power)
+  const face = room.circuit!.city!.die!
+  if (power === 'jam') return who!.name + ' ganha até 2 moedas a menos na próxima jogada. ' + use
+  if (power === 'paddle' && who && shift) {
+    if (who === room.players[room.turn]) {
+      const original = circuitTiles[(who.pos + face) % circuitTiles.length].short
+      return 'Você troca ' + original + ' por ' + trip.tile.short + '. ' + use
+    }
+    const stop = paddleStop(room, who, shift)
+    const end = (who.laps ?? 0) + 1 >= circuitLaps
+    const reward = stop >= circuitTiles.length ? ' Ganha ' + lapBonus + ' moedas pela volta.' + (end ? ' A partida termina.' : '') :
+      ' A casa não paga nem cobra.'
+    return who.name + (shift > 0 ? ' avança' : ' recua') + ' 2 casas e para ' + place(stop % circuitTiles.length) +
+      '.' + reward + ' ' + use
+  }
+  const effect = power === 'shield' ? 'Você evita perdas agora e bloqueia Trânsito e Remo até sua próxima vez.' :
+    'Depois desta casa, avance mais 2 sem outro prêmio ou custo.'
+  return effect + ' ' + (trip.grant === power ? use : 'Você gasta ' + (power === 'shield' ? 'o Escudo.' : 'a Lancha.'))
 }
 
-export function DiceTurn({ room, id, disabled, moving, confirm, focus, rolled }: {
+export function DiceTurn({ room, id, disabled, moving, confirm, focus, rolled, inspected, closeCard }: {
   room: Room; id: string; disabled: boolean; moving?: CircuitMove; rolled: boolean
   confirm: (action: Action) => void; focus: (dest?: Destination) => void
+  inspected?: number; closeCard: () => void
 }) {
   const [choice, setChoice] = useState<Selection>({})
   const [picker, open] = useState<Picker>()
@@ -75,7 +118,7 @@ export function DiceTurn({ room, id, disabled, moving, confirm, focus, rolled }:
   const { power, target, shift } = choice
   const trip = face ? previewTurn(room, face, power, target, shift) : undefined
   const last = room.circuit?.last
-  const who = room.players.find((q) => q.id === target)
+  const who = room.players.find(q => q.id === target)
   const moved = shift && who && who !== current ? paddleStop(room, who, shift) : undefined
   const to = trip?.to
   const steps = trip?.steps
@@ -86,53 +129,60 @@ export function DiceTurn({ room, id, disabled, moving, confirm, focus, rolled }:
   }, [to, steps, moved, focus])
   useEffect(() => { if (tumble) chime('roll') }, [tumble])
   const hand = statusOf(room, id).hand
-  const note = condition(room)
+  const note = mine && !trip && condition(room)
   function arm(next: Selection) {
     setChoice(next)
     open(undefined)
   }
   function select(key: Power) {
     if (key === power) arm({})
-    else if (key === 'jam' || key === 'paddle') open({ kind: key })
+    else if (!face || key === 'jam' || key === 'paddle') open({ kind: key })
     else arm({ power: key })
   }
-  const free = trip?.freeJam && !(shift && who === current) && targets(room).length > 0
-  const movement = moved !== undefined ? who!.name + ' → ' + circuitTiles[moved % circuitTiles.length].short +
-    (moved >= circuitTiles.length ? ' · Volta +' + lapBonus + ((who!.laps ?? 0) + 1 >= circuitLaps ? ' · Fim' : '') : '') : ''
-  const action = shift ? (movement || 'Seu peão') + ' · Remo ' + signed(shift) :
-    who ? 'Trânsito para ' + who.name + (free ? ' · Grátis' : '') :
-      power === 'shield' ? 'Sem perdas. Bloqueia ataques.' : power === 'boat' ? 'Após a parada, avance mais 2.' : ''
-  return <section className="play-card die-panel" aria-live="polite" data-die={face}
-    onKeyDown={(e) => { if (e.key === 'Escape') picker ? open(undefined) : arm({}) }}>
-    {picker ? <PickPlayer {...{ room, picker, open, arm }} /> : <>
-      <div className="die-info">
-        <div className="die-title">
-          {face > 0 && <span className="die-face" data-rolled={tumble} aria-label={'Dado ' + face} role="img"><Face /></span>}
-          <div>
-            {face > 0 && <small>{mine ? 'Você tirou ' : current.name + ' tirou '}{face}</small>}
-            <h2>{trip ? <><span>{trip.tile.name}</span><span>{trip.tile.short}</span></> :
-              mine ? 'Sua vez' : 'Vez de ' + current.name}</h2>
+  const free = !!trip && (shift && who === current ? previewTurn(room, face).freeJam : trip.freeJam) && targets(room).length > 0
+  const action = trip && decision(room, trip, choice, who)
+  const hint = free ? 'Trânsito grátis não gasta carta. Só cabe uma ação extra por turno.' :
+    hand.length > 1 ? 'Você pode gastar uma carta por turno ou guardar as duas. Usar uma carta não custa moedas.' :
+    'Você pode gastar a carta sem pagar moedas ou guardá-la para depois.'
+  return <>
+    <section className="play-card die-panel" aria-live="polite" data-die={face} inert={inspected !== undefined}
+      onKeyDown={(e) => { if (e.key === 'Escape') picker ? open(undefined) : arm({}) }}>
+      {picker ? <PickPlayer {...{ room, picker, open, arm }} free={picker.kind === 'jam' && free} /> : <>
+        <div className="die-info" key={power ?? 'plain'}>
+          <div className="die-title">
+            {face > 0 && <span className="die-face" data-rolled={tumble} aria-label={'Dado ' + face} role="img"><Face /></span>}
+            <div>
+              {face > 0 && <small>{mine ? 'Seu destino · Dado ' : current.name + ' tirou '}{face}</small>}
+              <h2>{trip ? <><span>{trip.tile.name}</span><span>{trip.tile.short}</span></> :
+                mine ? 'Sua vez' : 'Vez de ' + current.name}</h2>
+            </div>
           </div>
+          {!trip && last && <Result last={last} me={id} />}
+          {!trip && !last && <p>Toque em qualquer casa para ver o que acontece ali. O dado decide quantas casas você anda.</p>}
+          {note && <small>{note}</small>}
+          {mine && action && <small>{action}</small>}
+          {trip && <Odds {...{ room, id, trip, power }} />}
+          {mine && (power === 'shield' || power === 'boat') && trip?.grant !== power &&
+            <p className="space-detail">{cardUse(power)}</p>}
+          {mine && !action && (hand.length > 0 || free) && <p className="space-detail">
+            {face ? hint : 'Toque numa carta para conhecê-la. Depois do dado, você pode usar uma e ainda andar.'}
+          </p>}
         </div>
-        {!trip && last && <Result last={last} me={id} />}
-        {!trip && !last && <p>Jogue de 1 a 6. Depois, escolha se quer usar uma ação.</p>}
-        {note && <small>{note}</small>}
-        {trip && <Odds trip={trip} room={room} />}
-        {mine && action && <small>{action}</small>}
-      </div>
-      {mine && <>
-        {(hand.length > 0 || free) && <div className="die-actions">
-          {hand.length > 0 && <PowerBar room={room} id={id} disabled={disabled || !face} selected={power} use={select} free={free} />}
-          {free && !hand.includes('jam') && <button className="city-target" disabled={disabled}
-            aria-pressed={power === 'jam'} onClick={() => select('jam')}><TrafficCone />Trânsito grátis</button>}
-        </div>}
-        <button className="gold" data-confirm={face || undefined} disabled={disabled}
-          onClick={() => confirm(face ? { type: 'advance', steps: face,
-            ...(free && power === 'jam' ? { target } : choice) } : { type: 'rollDie' })}>
-          {moving ? 'A caminho…' : !face ? <><Dices />Jogar dado</> :
-            shift && who === current ? 'Ir para ' + trip!.tile.short : 'Ir ' + face + (face === 1 ? ' casa' : ' casas')}
-        </button>
+        {mine && <>
+          {(hand.length > 0 || free) && <div className="die-actions">
+            {hand.length > 0 && <PowerBar room={room} id={id} disabled={disabled} selected={power} use={select} free={free} />}
+            {free && !hand.includes('jam') && <button className="city-target" disabled={disabled}
+              aria-pressed={power === 'jam'} onClick={() => select('jam')}><TrafficCone />Trânsito grátis</button>}
+          </div>}
+          <button className="gold" data-confirm={face || undefined} disabled={disabled}
+            onClick={() => confirm(face ? { type: 'advance', steps: face,
+              ...(free && power === 'jam' ? { target } : choice) } : { type: 'rollDie' })}>
+            {moving ? 'A caminho…' : !face ? <><Dices />Jogar dado</> :
+              shift && who === current ? 'Ir para ' + trip!.tile.short : 'Ir ' + stepsText(face)}
+          </button>
+        </>}
       </>}
-    </>}
-  </section>
+    </section>
+    {inspected !== undefined && <SpaceCard key={inspected} at={inspected} {...{ room, id, trip, power }} close={closeCard} />}
+  </>
 }

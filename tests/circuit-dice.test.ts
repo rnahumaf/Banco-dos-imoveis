@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { act, create, expire, HOUR, join, RuleError, type Game } from '../shared/game'
 import { circuitTiles, circuitWinners, lapBonus } from '../shared/circuit'
-import { paddleTargets, previewTurn, statusOf, type Advance } from '../shared/circuit-events'
+import { copiedPrize, inspectSpace, paddleTargets, previewTurn, statusOf, type Advance } from '../shared/circuit-events'
 
 const a = 'a', b = 'b'
 function play(pos = 0, other = 0, round = 1) {
@@ -27,6 +27,72 @@ function roll(g: Game, face: number) {
   assert.equal(g.deadline, deadline)
   assert.equal(g.circuit!.city!.die, face)
 }
+
+test('Consultar as 24 casas respeita o horário e não lança o dado, escolhe ações ou altera a partida', () => {
+  for (let round = 1; round <= 4; round++) {
+    for (let pos = 0; pos < circuitTiles.length; pos++) {
+      const g = play((pos + circuitTiles.length - 3) % circuitTiles.length, 0, round)
+      const state = structuredClone(g)
+      const shown = inspectSpace(g, pos)
+      assert.deepEqual(g, state)
+      assert.equal(shown.tile.name, circuitTiles[pos].name)
+      roll(g, 3)
+      const trip = previewTurn(g, 3)
+      assert.equal(shown.freeJam, trip.freeJam)
+      assert.equal(trip.grant, shown.grant === 'paddle' ? undefined : shown.grant)
+      assert.deepEqual(shown.tile.outcomes.map(o => [o.event, o.coins]), trip.tile.outcomes.map(o => [o.event, o.coins]))
+      const pending = structuredClone(g)
+      assert.deepEqual(inspectSpace(g, pos), shown)
+      assert.deepEqual(g, pending)
+    }
+  }
+})
+
+test('O cartão identifica a origem de cada prêmio da cidade submersa e da troca na feira', () => {
+  const g = play(15, 0, 4)
+  g.circuit!.city!.active = { event: 'submerged', owner: b, until: 3 }
+  for (const [at, source] of [[3, 15], [15, 3], [17, 5], [18, 6], [19, 7], [20, 8]]) {
+    const stop = inspectSpace(g, at)
+    assert.equal(copiedPrize('echo', at), source)
+    assert.ok(stop.tile.outcomes.every(o => o.event === 'echo'))
+    assert.deepEqual(stop.tile.outcomes.map(o => o.coins), circuitTiles[source].outcomes.map(o => o.coins))
+  }
+  assert.equal(inspectSpace(g, 19).freeJam, false)
+  assert.equal(inspectSpace(g, 17).grant, 'paddle')
+  assert.equal(inspectSpace(g, 18).tile.outcomes[0].coins, 3)
+  assert.equal(inspectSpace(g, 17).tile.outcomes[0].coins, 2)
+  g.circuit!.city!.active = { event: 'monkeys', owner: b, until: 3 }
+  assert.equal(inspectSpace(g, 1).tile.outcomes[0].coins, 1)
+  assert.equal(inspectSpace(g, 4).tile.outcomes[0].coins, 2)
+})
+
+test('Consultar uma casa de sorte não antecipa a previsão da coruja para o destino real', () => {
+  const g = play(1)
+  Object.assign(statusOf(g, a), { omen: 'owl', prediction: 1 })
+  assert.equal(inspectSpace(g, 7).tile.outcomes.length, 2)
+  roll(g, 6)
+  assert.equal(inspectSpace(g, 7).tile.outcomes.length, 2)
+  assert.deepEqual(previewTurn(g, 6).tile.outcomes.map(o => o.coins), [-4])
+  assert.throws(() => previewTurn(g, 3), RuleError)
+})
+
+test('A prévia de usos distingue Trânsito guardado, gratuito e reposto na chegada', () => {
+  for (const [pos, free, replacement] of [[0, false, false], [4, true, false], [7, true, false], [5, false, true]] as const) {
+    const g = play(pos)
+    statusOf(g, a).hand.push('jam')
+    roll(g, 3)
+    const before = structuredClone(g)
+    const trip = previewTurn(g, 3, 'jam', b)
+    assert.equal(trip.spent, free ? undefined : 'jam')
+    assert.equal(trip.grant, replacement ? 'jam' : undefined)
+    assert.deepEqual(trip.hand, free || replacement ? ['paddle', 'jam'] : ['paddle'])
+    assert.deepEqual(g, before)
+    act(g, a, { type: 'advance', steps: 3, power: 'jam', target: b }, 6, () => 0)
+    assert.deepEqual(statusOf(g, a).hand, trip.hand)
+    assert.equal(g.circuit!.last!.power, trip.spent)
+    assert.equal(statusOf(g, b).jam, 'Ana')
+  }
+})
 
 test('Cada face de 1 a 6 fixa uma única distância, sem antecipar a chegada ou renovar o prazo', () => {
   for (let steps = 1; steps <= 6; steps++) {

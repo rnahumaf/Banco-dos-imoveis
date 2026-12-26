@@ -23,15 +23,15 @@
 .circuit-board[data-zoomed="true"]:active {
   cursor: grabbing;
 }
-.circuit-board [data-board-step][tabindex] {
+.circuit-board [data-space][tabindex] {
   cursor: pointer;
 }
-.circuit-board [data-board-step]:focus-visible {
+.circuit-board [data-space]:focus-visible {
   outline: 6px solid #fff;
   outline-offset: 1px;
 }
 @media (hover: hover) {
-  .circuit-board [data-board-step][tabindex]:hover {
+  .circuit-board [data-space][tabindex]:hover {
     filter: brightness(1.09);
   }
 }

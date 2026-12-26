@@ -12,6 +12,7 @@ import type { Player, Room } from '../../shared/game'
 import { training } from '../client'
 import { previewTurn, type Advance, type Power } from '../../shared/circuit-events'
 import { Aim, CityInfo, describe, detailOf, Mark, PowerBar, signed } from './city'
+import { reasons } from './explain'
 
 const distance = (steps: number) => steps + (steps === 1 ? ' casa' : ' casas')
 
@@ -40,7 +41,7 @@ export function Result({ last, me }: { last: CircuitMove; me: string }) {
       <div>
         <b>{last.id === me ? 'Você' : last.name} · {tile.short}</b>
         <div>{last.automatic ? 'Jogada automática · ' : ''}
-          {detailOf(last) || (last.id === me ? last.result.text : last.result.label)}</div>
+          {detailOf(last) || (last.id === me ? last.result.text : last.result.label ?? reasons[last.to])}</div>
       </div>
       <div className="circuit-change">
         <Amount value={last.result.coins + last.bonus} />

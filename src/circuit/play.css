@@ -45,21 +45,48 @@
   line-height: 1.28;
   overflow-wrap: anywhere;
 }
-.die-panel:has(.die-info) {
+.die-panel, .space-card, .story-card {
   display: flex;
   flex-direction: column;
-  overflow: visible;
+  overflow: hidden;
 }
-.die-panel > .die-info {
+.die-info, .picker-info, .space-info, #story-body {
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
-.die-panel > :is(.die-actions,.gold) {
+.die-panel > :is(.die-actions, .gold, .die-picks, .die-back), .space-card button, .story-card > :is(button, small, h2) {
   flex: none;
 }
-.play-card > * + *, .die-info > * + *, .story-card p + p {
-  margin-top: 9px;
+.play-card > * + *, :is(.die-info, .picker-info, .space-info) > * + *, .story-card p + p {
+  margin-top: 8px;
+}
+[data-inspecting] :is(.die-panel, .story-card, .story-scene, .circuit-dock, .city-overlay) {
+  visibility: hidden;
+  pointer-events: none;
+}
+.space-card:focus { outline: none }
+.space-card button {
+  margin-top: 13px;
+  min-height: 46px;
+  color: #07584f;
+  background: #d4f2e9;
+}
+.play-card p.space-route { color: #56368a }
+.play-card p.space-detail {
+  color: #375761;
+  font-size: 14px;
+}
+.die-reason { display: block; margin-top: 2px }
+.die-panel .die-back { align-self: stretch }
+.die-panel .die-picks .die-back { color: #07584f; background: #d4f2e9 }
+.die-panel:has(.picker-info) { max-height: min(56dvh, 480px) }
+.die-actions .uses { white-space: nowrap }
+.die-actions:has(.city-target) .uses { display: none }
+.die-panel .die-actions .city-hand button {
+  padding-inline: 5px;
+  font-size: 14px;
 }
 .play-card h2 {
   font: 27px/1.06 var(--display);
@@ -111,6 +138,7 @@
 .die-picks {
   flex-wrap: wrap;
 }
+.picker-info .die-picks { padding-bottom: 2px }
 .die-actions .city-hand {
   display: contents;
 }
@@ -134,6 +162,10 @@
   flex: 1 1 28%;
   overflow-wrap: anywhere;
 }
+.die-picks:has(button:nth-child(7)) button {
+  flex-basis: 21%;
+  padding-inline: 4px;
+}
 .die-picks button b {
   max-width: 100%;
   overflow: hidden;
@@ -152,7 +184,7 @@
   width: 18px;
   height: 18px;
 }
-.die-title { gap: 12px; padding: 3px 1px 5px }
+.die-title { gap: 10px; padding: 1px 1px 4px }
 .die-title h2 span + span { display: none }
 .die-title small { margin-bottom: 3px }
 .die-face {
@@ -175,7 +207,7 @@
   padding-block: 3px;
   font-size: 15px;
 }
-.die-odds p + *, .die-odds small { margin-top: 4px }
+.die-odds p + *, .die-odds small { margin-top: 6px }
 .die-odds strong { font: 18px/1 var(--display) }
 .die-panel .circuit-result {
   min-height: 0;
@@ -251,7 +283,7 @@
   }
   .play-card h2 { font-size: 23px }
   .play-card .gold { font-size: 19px; min-height: 44px; margin-top: 8px }
-  .play-card > * + *, .die-info > * + *, .story-card p + p { margin-top: 6px }
+  .play-card > * + *, :is(.die-info, .picker-info, .space-info) > * + *, .story-card p + p { margin-top: 5px }
   .story-card p { font-size: 16px }
   .play-card :is(.city-hand button, .city-target, .die-picks button, .die-back) {
     font-size: 14px;
@@ -266,9 +298,26 @@
   .die-info small, .die-odds p { font-size: 14px }
   .die-odds p + * { margin-top: 2px }
   .die-actions { gap: 4px }
+  .die-actions .uses { display: none }
+  .picker-info p, .space-info p { font-size: 14px }
+  .die-panel { max-height: 56dvh }
+}
+@media (max-height: 620px) {
+  .die-title:has(.die-face) small { display: none }
+  .die-face svg { width: 24px; height: 24px }
+  .die-face { border-radius: 9px }
+  .die-panel .die-info > * + *, .picker-info > * + * { margin-top: 3px }
+  .die-info .die-title { padding-bottom: 0 }
+  .die-info .die-odds strong { font-size: 16px }
+  .die-info .die-odds small { margin-top: 2px }
+  .die-reason { margin-top: 0 }
+  .die-info .space-detail, .die-info small, .picker-info p { line-height: 1.12 }
+  .die-panel .gold, .picker-info > p:first-of-type { margin-top: 5px }
 }
 @media (max-height: 620px) and (orientation: portrait) {
-  .play-card { max-height: 52dvh }
+  .play-card { max-height: 55dvh }
+  .die-panel:has(.picker-info) { max-height: 60dvh }
+  .die-panel { padding: 8px 11px 7px }
   .die-panel .die-title { gap: 8px }
 }
 @media (min-width: 540px) and (max-height: 580px) and (orientation: landscape) {
@@ -276,13 +325,18 @@
     grid-template:
       'bar options' auto
       'score options' auto
-      'map options' minmax(0, 1fr) / minmax(0, 1fr) clamp(260px, 46vw, 420px);
+      'map options' minmax(0, 1fr) / minmax(0, 1fr) clamp(260px, 50vw, 420px);
     padding-bottom: 0;
   }
   .circuit-game:is([data-dice], [data-reading]) .circuit-scores { margin-bottom: 0 }
-  .play-card { max-height: calc(100% - 16px); margin-inline: 1px }
-  .die-panel { padding-inline: 10px }
+  .play-card, .die-panel:has(.picker-info) { max-height: calc(100% - 16px); margin-inline: 1px }
+  .die-panel { padding: 9px 10px 10px }
+  .picker-info :is(p, p.space-detail, small) { font-size: 13px; line-height: 1.17 }
   .play-card .die-picks [data-target] { padding-inline: 4px; font-size: 13px }
   .die-odds p { line-height: 1.18 }
-  .die-info small { font-size: 13px }
+  .die-info small, .die-info p.space-detail { font-size: 13px }
+  .die-panel .die-actions .city-hand button { font-size: 13px }
+}
+@media (min-height: 736px) and (orientation: portrait) and (max-width: 859px) {
+  .play-card { max-height: min(50dvh, 490px) }
 }

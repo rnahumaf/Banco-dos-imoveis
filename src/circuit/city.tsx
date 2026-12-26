@@ -5,10 +5,12 @@ import {
 } from 'lucide-react'
 import { circuitTiles, lapBonus, type CircuitMove } from '../../shared/circuit'
 import {
-  activeText, clockHour, events, powers, statusOf, targets, type EventKey, type Power, type previewTurn,
+  activeText, clockHour, events, powers, statusOf, targets, type EventKey, type Power,
 } from '../../shared/circuit-events'
 import type { Room } from '../../shared/game'
 import { Modal } from '../common'
+import { eventRule, place, signed, type Trip } from './explain'
+export { signed } from './explain'
 
 export const powerIcon = { paddle: ArrowLeftRight, boat: Sailboat, jam: TrafficCone, shield: Shield }
 export const eventIcon: Record<EventKey, LucideIcon> = {
@@ -24,7 +26,7 @@ export function Day({ round }: { round: number }) {
   const hour = clockHour(round)
   const Icon = { 6: Sunrise, 12: Sun, 18: Sunset, 0: MoonStar }[hour]
   return <small className="city-clock" key={hour}><Icon />{hour}h
-    <em> · {({ 6: 'Manhã', 12: 'Dia', 18: 'Tarde', 0: 'Noite' })[hour]}</em>
+    <em> · {({ 6: 'Manhã', 12: 'Dia', 18: 'Noite', 0: 'Noite' })[hour]}</em>
   </small>
 }
 
@@ -32,14 +34,15 @@ export function PowerBar({ room, id, selected, disabled, use, free }: {
   room: Room; id: string; selected?: Power; disabled: boolean; use: (power: Power) => void; free?: boolean
 }) {
   const hand = statusOf(room, id).hand
+  const dice = room.circuit?.city?.die !== undefined
   if (!hand.length) return <span>Volta <i className="circuit-coin" aria-hidden="true" /> +{lapBonus}</span>
   return <div className="city-hand" role="group" aria-label="Ações guardadas">
     {hand.map((key) => {
       const Icon = powerIcon[key]
       const blocked = key === 'jam' && !targets(room).length
       return <button key={key} data-power={key} title={blocked ? 'Todos já estão no trânsito ou protegidos.' : powers[key].help}
-        disabled={disabled || blocked} aria-pressed={selected === key} onClick={() => use(key)}>
-        <Icon />{powers[key].name}{key === 'jam' && free ? ' grátis' : ''}
+        disabled={disabled || (blocked && !dice)} aria-pressed={selected === key} onClick={() => use(key)}>
+        <Icon /><span>{powers[key].name}{key === 'jam' && free ? ' grátis' : dice && <span className="uses" aria-hidden="true"> · 1 carta</span>}</span>
       </button>
     })}
   </div>
@@ -56,7 +59,6 @@ export function Aim({ room, pick, close }: { room: Room; pick: (id: string) => v
   </Modal>
 }
 
-export type Trip = ReturnType<typeof previewTurn>
 export function Mark({ trip }: { trip: Trip }) {
   const { grant, title, canJam, tile } = trip
   const key = tile.outcomes[0].event
@@ -66,37 +68,20 @@ export function Mark({ trip }: { trip: Trip }) {
 
 export function condition(room: Room) {
   const state = statusOf(room, room.players[room.turn].id)
-  if (state.jam) return state.jam + ' mandou trânsito. Até 2 moedas a menos.'
+  if (state.jam) return state.jam + ' mandou Trânsito. Seu prêmio cai em até 2 moedas só nesta jogada.'
   switch (state.omen) {
-    case 'matinta': return 'Café em ' + circuitTiles[state.coffee!].short + ' dá carona.'
-    case 'urutau': return 'Urutau protege contra perdas.'
-    case 'owl': return 'A coruja avisou o resultado.'
-    case 'curupira': return 'Curupira trocou os efeitos de 1 e 5.'
-    case 'rush': return room.circuit?.city?.die !== undefined ? 'Trânsito. Tirar 4 ou mais custa 2.' : 'Trânsito. Andar 4 ou mais custa 2.'
+    case 'matinta': return 'Pare ' + place(state.coffee!) + ' para ganhar 2 moedas e avançar mais 3 casas.'
+    case 'urutau': return 'O urutau impede perdas nesta jogada.'
+    case 'owl': return 'Se houver dois resultados, a coruja revela qual vai sair.'
+    case 'curupira': return 'O Curupira trocou os efeitos de ' + circuitTiles[(room.players[room.turn].pos + 1) % circuitTiles.length].short + ' e ' + circuitTiles[(room.players[room.turn].pos + 5) % circuitTiles.length].short + '.'
+    case 'rush': return room.circuit?.city?.die !== undefined ? 'Na Djalma Batista, tirar 4, 5 ou 6 custa 2 moedas.' : 'Na Djalma Batista, andar 4 ou 5 casas custa 2 moedas.'
   }
   return activeText(room)
 }
 
-export const hint: Record<EventKey, string> = {
-  urutau: 'Urutau protege', matinta: 'Matinta dá carona pelo café', owl: 'Coruja prevê a sorte',
-  ghost: 'Repita os passos', ship: 'Todos no Porto avançam 1', mother: 'Vá à Ponta Negra',
-  tropical: 'Corra 2 se estiver só', snake: 'Pule a Ponte até amanhecer', submerged: 'O rio copia o lado oposto',
-  beast: 'Todos na mata correm 2', curupira: 'Depois, 1 e 5 trocam efeitos', song: 'Mata sem perdas',
-  flock: 'Carona em casa surpresa', warning: 'Cheia na próxima rodada', lily: 'Vá à Ponta Negra',
-  monkeys: 'Feira e Mercado trocam ganhos', research: 'Ajuda aqui rende 4 a cada um',
-  dolphin: 'Carona ao último até a água', pink: 'Alcance o próximo na volta', flood: 'Resgate de 4 casas',
-  blackout: 'Casas de sorte zeradas', storm: 'Feira muda para o Quiosque', cuts: 'Ajuda no Jardim dá 4 a cada um',
-  spawn: 'Carona de 2 nos passeios', rush: 'Depois, andar 4 ou mais custa 2', festival: 'Todos no Centro ganham 3',
-  repair: 'Os dois ganham 3', low: 'Praia grátis no restaurante', help: 'Os dois ganham 4',
-  coffee: 'Avance mais 3', taxi: 'Voe com as araras', crossing: 'Avance até o Igarapé', calm: 'Sem custo',
-  beach: 'Passeio na praia', market: 'Ganhe pelas duas bancas', echo: 'Vale a casa oposta',
-  swim: 'Carona de 2 casas', dark: 'Sem ganho nem perda', swap: 'Ganhos trocados', forecast: 'Resultado certo',
-}
-export const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n)
-
 export function describe(trip: Trip) {
   const { tile, grant, canJam } = trip
-  const rewards = tile.outcomes.map((o) => (o.event ? events[o.event] + '. ' + hint[o.event] : o.label ?? tile.action)
+  const rewards = tile.outcomes.map((o) => (o.event ? events[o.event] + '. ' + eventRule(o.event, trip.source, o, trip) : o.label ?? tile.action)
     + ' ' + signed(o.coins) + ' moedas' + (o.extra ? ', avance mais ' + o.extra : ''))
   return rewards.join(' ou ') + (grant ? '. Guarde ' + powers[grant].name : '') +
     (canJam ? '. Pode enviar trânsito' : '')
@@ -118,7 +103,8 @@ export function CityInfo({ room, trip, power, victim }: { room: Room; trip?: Tri
         <span key={i}>{i > 0 && 'ou '}
           {trip.tile.outcomes.some((r) => r.coins !== o.coins) &&
             <strong className={o.coins < 0 ? 'circuit-loss' : 'circuit-gain'}>{signed(o.coins)} · </strong>}
-          {o.event ? hint[o.event] : o.label ?? trip.tile.action}
+          {o.event === 'rush' ? 'Na próxima jogada, andar 4 ou 5 casas custa 2 moedas.' :
+            o.event ? eventRule(o.event, trip.source, o, trip) : o.label ?? trip.tile.action}
         </span>)}
       {detail && trip.grant && <b>Guarde {powers[trip.grant].name}</b>}
       {detail && trip.canJam && !who && <span>Se quiser, mande trânsito de graça.</span>}
