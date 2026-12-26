@@ -16,8 +16,7 @@ import {
   Footprints,
   Layers,
 } from 'lucide-react'
-import { board, colors, money, regionOf, type Room } from '../shared/game'
-import { soundtrack } from './audio'
+import { board, colors, money, type Room } from '../shared/game'
 import { exits, directions, type Way } from '../shared/routes'
 import { filters, highlights, type Filter } from './xray'
 import { Rating } from './rating'
@@ -213,9 +212,6 @@ export function Board({
   const actor = (cue ? g.players.find((p) => p.id === cue.shot.actor) : null) ?? g.players[g.turn]
   const fork = (g.stage === 'route' || extension) && !cue
   const flat = mode === 'flat'
-  useEffect(() => {
-    if (flat) soundtrack(g.status === 'playing' ? regionOf(g.players[g.turn].pos) : null)
-  }, [flat, g])
   const command = (key: MapCommand) => {
     if (key === 'fit' || key === 'player') close()
     engine.current?.nav.command(key, key === 'player' ? g.players.find((p) => p.id === id)?.pos : undefined)
@@ -370,13 +366,13 @@ export function Board({
           tabIndex={0}
           className={'map-stage ' + mode}
           role="group"
-          aria-label="Mapa do Brasil"
+          aria-label="Mapa da cidade"
         >
           <canvas ref={canvas} aria-hidden="true" />
           <div data-stick="" hidden aria-hidden="true">
             <i />
           </div>
-          {mode === 'launch' && <div className="opening">Preparando as ilhas…</div>}
+          {mode === 'launch' && <div className="opening">Preparando a cidade…</div>}
           {flat && (
             <svg viewBox="0 0 100 100" preserveAspectRatio="none">
               {board.flatMap((_, i) =>

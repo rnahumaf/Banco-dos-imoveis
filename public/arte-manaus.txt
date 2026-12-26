@@ -1,0 +1,54 @@
+Banco dos Imóveis
+Maquete de Manaus
+
+As fachadas, o casario, os veículos, as plantas e a água são modelos originais
+feitos no projeto com Three.js. A ilustração de referência fornecida por
+Rodrigo orientou a escala dos marcos, o desenho dos passeios e a paleta.
+O código de construção usa a licença MIT do projeto. Os sites a seguir
+serviram para estudo. Nenhum arquivo de modelo, textura, código ou imagem
+desses acervos foi incorporado à maquete.
+
+A cidade amplia os marcos em relação ao casario. As avenidas visíveis são
+uma síntese gráfica. As rotas do jogo usam a malha descrita em geografia.txt.
+Atribuição da cartografia © OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+
+Arquitetura e paisagem
+
+Teatro Amazonas e Largo de São Sebastião. Prefeitura de Manaus e Secretaria de
+Cultura e Economia Criativa do Amazonas. Fachada, cúpula e monumento do Largo.
+https://www.manaus.am.gov.br/turismo/o-que-ver-e-fazer-em-manaus/
+https://cultura.am.gov.br/wp-content/uploads/2020/10/Manual-Instrucoes-MAPA-DAS-ARTES-compactado.pdf
+https://omeka.cultura.am.gov.br/files/original/90b4469a2267f6d140ac57f94be5316109df377d.pdf
+
+Mercado Adolpho Lisboa. Prefeitura de Manaus. Pavilhões de ferro e relógio.
+https://www.manaus.am.gov.br/noticia/manaus/serie-conheca-manaus-destaca-o-mercado-municipal-adolpho-lisboa-como-atrativo-do-centro-historico/
+https://www.manaus.am.gov.br/noticia/manaus/esta-aberto-o-periodo-de-visitacao-as-obras-do-mercado-adolpho-lisboa/
+
+Porto de Manaus. Ministério de Portos e Aeroportos. Armazéns e cais flutuante.
+https://www.gov.br/portos-e-aeroportos/pt-br/centrais-de-conteudo/1relatriofinal-pdf
+
+Ponte Rio Negro. Estudo prévio de impacto ambiental, UFAM e IPAAM.
+Mastro em diamante e distribuição dos estais.
+https://www.ipaam.am.gov.br/wp-content/uploads/2018/09/Texto-FINAL-do-Capitulo-I-Caracterizacao.pdf
+
+Arena da Amazônia. gmp Architekten. Cobertura e trama estrutural.
+https://www.gmp.de/en/projects/535/arena-da-amazonia
+
+Museu da Amazônia. Estrutura da torre e três plataformas de observação.
+https://museudaamazonia.org.br/torre-de-observacao/
+
+Encontro das Águas. NASA Earth Observatory. Cores dos rios e limite das
+correntes a partir da ponta do Catalão.
+https://science.nasa.gov/earth/earth-observatory/meeting-of-the-waters-79111/
+
+Referências técnicas
+
+Cozywater. Distância à margem e reflexos na água.
+https://github.com/LeanEntropy/cozywater
+
+Three.js Wind Tree. Vento em malhas instanciadas.
+https://github.com/NSTCG/threejs-wind-tree
+
+Three.js. Geometrias compartilhadas e instanciamento.
+https://threejs.org/docs/pages/InstancedMesh.html

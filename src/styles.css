@@ -511,6 +511,8 @@ h1 strong:before {
 }
 .diorama img {
   width: 100%;
+  border: 5px solid #fff5dd;
+  border-radius: 44% 48% 40% 49% / 42% 41% 50% 45%;
   height: auto;
   display: block;
   position: relative;

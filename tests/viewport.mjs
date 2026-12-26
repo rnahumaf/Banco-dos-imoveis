@@ -11,7 +11,9 @@ try {
   const failures = []
   p.on('pageerror', (e) => failures.push(e.message))
   const tap = (name) => p.getByRole('button', { name, exact: true }).tap()
-  await p.goto('http://127.0.0.1:8788/treino')
+  await p.goto('http://127.0.0.1:8788/treino/classico')
+  await p.getByRole('dialog', { name: 'Treino', exact: true }).waitFor()
+  await tap('Iniciar treino')
   await p.locator('.street-view').waitFor()
   await tap('Menu da partida')
   await tap('Painel da partida')

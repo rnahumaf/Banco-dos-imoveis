@@ -64,7 +64,9 @@ try {
     await session.send('Emulation.setCPUThrottlingRate', { rate: cpu })
     const heap = async () => round((await session.send('Runtime.getHeapUsage')).usedSize / 1048576)
     await page.addInitScript(watchScene)
-    await page.goto('http://127.0.0.1:8788/treino')
+    await page.goto('http://127.0.0.1:8788/treino/classico')
+    const training = page.getByRole('dialog', { name: 'Treino', exact: true })
+    await training.getByRole('button', { name: 'Iniciar treino', exact: true }).click()
     const ready = async () => {
       await page.locator('.map-stage.detailed:not(.launch)').waitFor()
       await page.waitForFunction(() => window.sceneMeter.frames.length >= 2)

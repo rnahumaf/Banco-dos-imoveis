@@ -1,0 +1,110 @@
+Legado de Manaus
+Referências das conversas
+
+Os moradores, as histórias pessoais e os projetos do jogo são fictícios.
+As falas foram escritas para a partida. As fontes abaixo documentam os
+lugares, os ofícios, as manifestações culturais e os fenômenos naturais
+que inspiraram as histórias.
+
+Os preços, as demandas, a população dos bairros, os eventos e as condições
+das rotas pertencem à simulação. Para consultar as fontes cartográficas,
+veja /geografia.txt.
+
+
+Centro, arquitetura e feira de domingo
+
+Prefeitura de Manaus, Largo de São Sebastião, Teatro Amazonas, Mercadão e Ponta Negra
+https://www.manaus.am.gov.br/turismo/o-que-ver-e-fazer-em-manaus/
+
+Secretaria de Cultura do Amazonas, cúpula e pinturas do Teatro Amazonas
+https://cultura.am.gov.br/wp-content/uploads/2020/10/Manual-Instrucoes-MAPA-DAS-ARTES-compactado.pdf#page=6
+
+Prefeitura de Manaus, Feira de Artesanato da Avenida Eduardo Ribeiro
+https://www.manaus.am.gov.br/noticia/emprego/prefeito-de-manaus-em-exercicio-marcos-rotta-visita-feira-da-eduardo-ribeiro/
+
+Iphan, patrimônio de Manaus e cais flutuante do porto
+https://www.gov.br/iphan/pt-br/patrimonio-cultural/patrimonio-material/bens-tombados/conjuntos-urbanos-tombados-cidades-historicas/norte/manaus-am
+
+
+Cozinhas e feiras de bairro
+
+Secretaria Municipal de Saúde, ingredientes do x-caboquinho
+https://www.manaus.am.gov.br/semsa/programas-e-servicos/saude-do-turista/
+
+Iphan, ofício das tacacazeiras
+https://www.gov.br/iphan/pt-br/assuntos/noticias/iphan-reconhece-oficio-das-tacacazeiras-como-patrimonio-cultural-do-brasil
+
+Prefeitura de Manaus, pirarucu de casaca e outros pratos do Passo a Paço
+https://www.manaus.am.gov.br/noticia/gastronomia/chefs-do-passo-a-paco/
+
+Prefeitura de Manaus, feirantes do Parque Dez
+https://www.manaus.am.gov.br/noticia/abastecimento/prefeito-feiraparque10-abastecimento/
+
+Prefeitura de Manaus, feira da Panair em Educandos
+https://www.manaus.am.gov.br/noticia/reforma/feira-da-panair-revitalizada-zona-sul/
+
+Prefeitura de Manaus, feira e porto da Ceasa em Vila Buriti
+https://www.manaus.am.gov.br/semcom/medida-emergencial-feira-porto-ceasa-apos-fortes-chuvas/
+
+
+Da avenida ao barracão
+
+Prefeitura de Manaus, a escola de samba A Grande Família e o São José
+https://www.manaus.am.gov.br/noticia/comemoracao/bairros-comemoram-aniversario-na-zona-leste-de-manaus/
+
+Prefeitura de Manaus, escolas de samba no desfile de 2023, incluindo Unidos do Alvorada
+https://www.manaus.am.gov.br/noticia/folia/carnaval-de-manaus-2023-mesmo-com-chuva-escolas-de-samba-do-grupo-especial-levam-brilho-criatividade-e-homenagens-para-a-avenida/
+
+ManausCult, manifestações e grupos do Festival Folclórico do Amazonas
+https://www.manaus.am.gov.br/semcom/pautas/68o-festival-folclorico/
+
+Conselho Municipal de Cultura, cinema de rua em São João do Tupé
+https://concultura.manaus.am.gov.br/noticia/cinema-de-rua-em-comunidade-ribeirinha-tem-apoio-da-prefeitura-de-manaus
+
+Prefeitura de Manaus, Festival Cultural Pirão e travessia da Marina do Davi à Praia da Lua
+https://www.manaus.am.gov.br/noticia/cultura/praia-da-lua-pirao/
+
+
+Escolas, rios e floresta urbana
+
+Prefeitura de Manaus, trabalho de alunos da rede municipal no projeto Salve o Mindu
+https://www.manaus.am.gov.br/noticia/manaus/alunos-da-rede-municipal-participam-de-mais-uma-edicao-do-projeto-salve-o-mindu/
+
+INPA, atividades de educação e divulgação científica no Bosque da Ciência
+https://bosque.inpa.gov.br/
+
+INPA, pesquisa na Reserva Florestal Adolpho Ducke
+https://peld.inpa.gov.br/pt-br/sitios/ducke
+
+Museu da Amazônia, torre de observação
+https://museudaamazonia.org.br/torre-de-observacao/
+
+Secretaria de Estado do Meio Ambiente, Parque Estadual Sumaúma na Cidade Nova
+https://www.sema.am.gov.br/parque-sumauma-completa-16-anos-com-programacao-gratuita-e-inclusiva-neste-sabado-289/
+
+UFAM, fragmento de floresta no campus universitário de Manaus
+https://www.ufam.edu.br/noticias/7906-fragmento-florestal-da-ufam-mantem-700-hectares-de-floresta-amazonica-na-area-urbana-de-manaus.html
+
+Ministério da Educação, encontro do Negro com o Solimões
+https://portaldoprofessor.mec.gov.br/storage/recursos/10958/EncontroDasAguas/Encontro_das_aguas.html
+
+IPAAM, complexo fluvial do Janauari
+https://www.ipaam.am.gov.br/wp-content/uploads/2026/06/Relatorio_Diagnostico_Lago_Janauari_V.2_FINAL_26-05-2026_ok.pdf
+
+ICMBio, efeitos da oferta de alimento aos botos
+https://www.gov.br/icmbio/pt-br/centrais-de-conteudo/artigobotos-pdf#page=2
+
+
+Trabalho e deslocamentos
+
+Prefeitura de Manaus, Terminal 1 na Constantino Nery
+https://www.manaus.am.gov.br/noticia/servicos/novos-assentos-e-lixeiras-sao-instalados-nos-terminais-de-onibus/
+
+Prefeitura de Manaus, avenida Governador José Lindoso, conhecida como avenida das Torres
+https://www.manaus.am.gov.br/semcom/prefeitura-immu-pesquisa-transito-avenida-das-torres/
+
+Prefeitura de Manaus, Ponte Jornalista Phelippe Daou
+https://www.manaus.am.gov.br/noticia/limpeza/cartao-postal-de-manaus-ponte-sobre-o-rio-negro-recebe-servicos-de-limpeza/
+
+Suframa, produção de bicicletas elétricas no Polo Industrial de Manaus
+https://www.gov.br/suframa/pt-br/assuntos/noticias/suframa-visita-sousa-motos-e-conhece-expansao-da-producao-de-veiculos-eletricos

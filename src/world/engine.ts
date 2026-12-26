@@ -1,9 +1,9 @@
 import * as T from 'three'
-import { board, colors, ranking, regionOf, type Room } from '../../shared/game'
+import { avatarOf, board, colors, ranking, type Room } from '../../shared/game'
 import { pendingTurn } from '../../shared/neighborhood'
 import { shoreline, hazards, lantern } from './ambience'
 import { journeys, exits, type Way } from '../../shared/routes'
-import { footstep, soundtrack } from '../audio'
+import { footstep } from '../audio'
 import { character, balloon, boat, plane, type Gesture } from './characters'
 import { daylight } from './lighting'
 import { visit } from './visit'
@@ -39,7 +39,6 @@ export function createMap(
     powerPreference: 'high-performance',
   })
   const k = kit(),
-    actors = kit(),
     scene = new T.Scene(),
     nav = new Navigation(stage)
   const walk = new Roam()
@@ -106,37 +105,36 @@ export function createMap(
     transparent: true,
     depthWrite: false,
   })
-  const pieces = colors.map((_, index) => {
-    const actor = character(actors, scene, index)
-    const token = group(scene)
-    const shadow = new T.Mesh(
-      k.geometry('contact', () => new T.CircleGeometry(0.48, 24)),
-      contact,
+  // A cor identifica o assento mesmo quando várias pessoas escolhem o mesmo animal.
+  function createPlayers(players: Room['players']) {
+    const actors = kit()
+    const pieces = new Map(
+      players.map((player) => {
+        const { color } = player
+        const species = avatarOf(player)
+        const actor = character(actors, scene, species, color)
+        const token = group(scene)
+        const shadow = new T.Mesh(
+          k.geometry('contact', () => new T.CircleGeometry(0.48, 24)),
+          contact,
+        )
+        shadow.rotation.x = -Math.PI / 2
+        shadow.scale.y = 0.8
+        token.add(shadow)
+        return [color, { ...actor, token, species }] as const
+      }),
     )
-    shadow.rotation.x = -Math.PI / 2
-    shadow.scale.y = 0.8
-    token.add(shadow)
-    return { ...actor, token }
-  })
-  // Os retratos são desenhados com os próprios modelos, uma vez por partida.
-  const portraitScene = new T.Scene()
-  const portraitCamera = new T.OrthographicCamera(-0.696, 0.696, 0.696, -0.696, 0.1, 12)
-  portraitCamera.position.set(-0.66, 1.264, 4)
-  portraitCamera.lookAt(0, 0.937, 0)
-  const key = new T.DirectionalLight('#ffefdf', 2.07)
-  key.position.set(-3, 5, 4)
-  portraitScene.add(key, new T.HemisphereLight('#ffffff', '#eddef0', 2.43))
-  renderer.setSize(96, 96, false)
-  pieces.forEach(({ outer }, i) => {
-    portraitScene.add(outer)
-    portraitScene.background = new T.Color(colors[i])
-    renderer.clear()
-    renderer.render(portraitScene, portraitCamera)
-    stage
-      .closest('main')
-      ?.style.setProperty('--portrait-' + i, 'url(' + canvas.toDataURL('image/webp', 0.92) + ')')
-    scene.add(outer)
-  })
+    return {
+      pieces,
+      highlight: actors.highlight,
+      dispose() {
+        for (const piece of pieces.values()) scene.remove(piece.outer, piece.token)
+        actors.dispose()
+      },
+    }
+  }
+  let players = createPlayers(room.players)
+  let actorPalette: (string | null)[] | null = null
   const ownership = signsFor(k, scene, city.roofs)
   // Um toque na própria placa abre a mesma ficha do selo no piso.
   function selectSign(event: MouseEvent) {
@@ -236,12 +234,28 @@ export function createMap(
     const old = room
     room = next
     cue = current
+    if (
+      old.code !== next.code ||
+      players.pieces.size !== next.players.length ||
+      next.players.some((p) => players.pieces.get(p.color)?.species !== avatarOf(p))
+    ) {
+      players.dispose()
+      players = createPlayers(next.players)
+      players.highlight(actorPalette)
+    }
     const active = next.players[next.turn]
     const venue =
       !cue && next.stage === 'explore' && active.id === session.id && stage.closest('.street-mode.inside')
         ? next.walk?.inside
         : undefined
-    if (inside && (!venue || inside.tile !== venue.tile || inside.color !== active.color)) {
+    if (
+      inside &&
+      (!venue ||
+        old.code !== next.code ||
+        inside.tile !== venue.tile ||
+        inside.color !== active.color ||
+        inside.species !== avatarOf(active))
+    ) {
       inside.dispose()
       inside = undefined
       lastView = ''
@@ -249,7 +263,7 @@ export function createMap(
     }
     if (venue) {
       if (!inside) {
-        inside = visit(canvas, venue.tile, active.color)
+        inside = visit(canvas, venue.tile, active)
         input.clear()
         for (const sign of signs) sign.hidden = true
         label.hidden = true
@@ -294,7 +308,8 @@ export function createMap(
     paletteKey = key
     k.highlight(colors)
     city.highlight(colors)
-    actors.highlight(people ? null : colors)
+    actorPalette = people ? null : colors
+    players.highlight(actorPalette)
 
     renderer.shadowMap.needsUpdate = true
   }
@@ -345,7 +360,6 @@ export function createMap(
     else celebrate = -10
     if (inside) {
       stage.classList.add('detailed')
-      soundtrack(regionOf(inside.tile))
       renderer.setViewport(0, 0, width, height)
       inside.draw(renderer, dt, time, reduced.matches)
       return
@@ -353,7 +367,7 @@ export function createMap(
     k.clock.value = time
     city.animate(time)
     for (const obj of Object.values(vehicles)) obj.visible = false
-    pieces.forEach((m) => {
+    players.pieces.forEach((m) => {
       m.outer.visible = false
       m.token.visible = false
     })
@@ -405,12 +419,11 @@ export function createMap(
         note.quaternion.copy(nav.camera.quaternion)
         note.rotateZ(0.25 * Math.cos(4 * u + i))
       })
-    let musicTile = reveal ?? active.pos
     const markerAt = pos(0, 0, 0)
     const lastWalker = follow
     for (const p of room.players) {
       if (p.out && p !== lastWalker) continue
-      const { outer, pose, token } = pieces[p.color]
+      const { outer, pose, token } = players.pieces.get(p.color)!
       const lead = p === (lastWalker || active)
       const peers = room.players.filter(
         (other) => !other.out && other !== (lastWalker || active) && other.pos === p.pos,
@@ -466,12 +479,10 @@ export function createMap(
             step = contactIndex
             if (step > 0) footstep(road.bridge && near > plaza, step % 2 === 0)
           }
-          musicTile = t < 0.5 ? from : path[i]
         }
         if (shot.kind === 'travel' && room.last?.travel !== undefined && fraction < 0.79) {
           ride = true
           const origin = room.last.travel
-          if (fraction < 0.43) musicTile = origin
           const kind = journeys[origin].vehicle
           const vehicle = vehicles[kind]
           const pose = journeyPose(origin, clamp(fraction / 0.79, 0, 1))
@@ -581,7 +592,6 @@ export function createMap(
         .add(pos(Math.sin(angle) * r, 2.12 + progress * (1 - progress) * (9 + (i % 9)), Math.cos(angle) * r))
       bit.rotation.set(angle + time * 4, angle, time * 5)
     })
-    soundtrack(room.status === 'playing' ? regionOf(nav.focus ?? musicTile) : null)
     nav.tick(dt, reduced.matches)
     k.clearDistance.value = nav.nearScenery
     const focus =
@@ -690,7 +700,7 @@ export function createMap(
       sea.material.dispose()
       sea.geometry.dispose()
       shadow.dispose()
-      actors.dispose()
+      players.dispose()
       k.dispose()
       renderer.dispose()
     },

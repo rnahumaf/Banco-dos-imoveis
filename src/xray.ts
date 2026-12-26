@@ -2,10 +2,11 @@ import {
   board,
   colors,
   festival,
+  festivalPlace,
   festivalReward,
+  isCity,
   money,
   wonFestival,
-  islandNames,
   regionOf,
   rent,
   starLabel,
@@ -34,7 +35,8 @@ export type Highlight = { color: string; caption: string; detail: string }
 
 export function highlights(room: Room, user: string, filter: Filter) {
   const visitor = room.players.find((p) => p.id === user)
-  const prize = visitor && !visitor.out && room.status !== 'finished' && !wonFestival(visitor, room.round)
+  const prize =
+    !isCity(room) && visitor && !visitor.out && room.status !== 'finished' && !wonFestival(visitor, room.round)
   return board.map<Highlight | null>((tile, i) => {
     const lot = room.lots[i],
       owner = room.players.find((p) => p.id === lot?.owner)
@@ -59,7 +61,7 @@ export function highlights(room: Room, user: string, filter: Filter) {
     if (filter === 'Festival') {
       const destination = journeys[i]?.to ?? i
       if (regionOf(destination) !== festival(room.round)) return null
-      const label = 'Festival em ' + islandNames[festival(room.round)]
+      const label = 'Festival ' + festivalPlace(room)
       if (tile.price)
         return tag(
           '#ab3066',

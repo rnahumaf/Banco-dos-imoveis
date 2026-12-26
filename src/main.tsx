@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Info, Mail, X } from 'lucide-react'
-import { type Action, type Options, type Player, type Room } from '../shared/game'
+import { avatarOf, isCity, type Action, type Options, type Player, type Room } from '../shared/game'
 import { codePattern, cleanCode, link, type Home } from '../shared/api'
 import { credential } from '../shared/password'
-import { api, ApiError, listenPractice, playDemo, practice, training } from './client'
+import { api, ApiError, hasPractice, listenPractice, playDemo, practice, training } from './client'
+import { CharacterPicker } from './characters'
 import { chime, listenToAudio } from './audio'
 import { usePlayback } from './usePlayback'
+import { ManausGuide } from './manaus/guide'
+import { manausTrack } from './manaus/sound'
 import { Challenge } from './challenge'
 import {
   Auth,
@@ -29,7 +32,11 @@ import { keepViewport, topOfApp } from './viewport'
 import './styles.css'
 import './guide.css'
 
+const ManausMatch = lazy(() => import('./manaus/match'))
+const classic = '/treino/classico'
+const practicePage = () => location.pathname === '/treino' || location.pathname === classic
 const titles: Record<Panel, string> = {
+  practice: 'Treino',
   help: 'Como jogar',
   audio: 'Som e música',
   create: 'Criar sala',
@@ -56,6 +63,10 @@ const route = (path: string) => {
   history.replaceState(null, '', path)
   topOfApp()
 }
+function preferredAvatar(id: string) {
+  const value = localStorage.getItem('bdi:avatar:' + id)
+  return value && /^[0-5]$/.test(value) ? Number(value) : undefined
+}
 
 function App() {
   useEffect(keepViewport, [])
@@ -72,17 +83,21 @@ function App() {
   const [notice, setNotice] = useState('')
   const [offline, setOffline] = useState(false)
   const [invitees, setInvitees] = useState<string[]>([])
+  const [trainee, setTrainee] = useState(0)
+  const [practiceId, setPracticeId] = useState(0)
+  const restartVersion = useRef<number | undefined>(undefined)
   const serial = useRef(0)
   const timer = useRef<number | undefined>(undefined)
   const demo = room?.code === training
+  const practiceWorld = demo ? (room.manaus ? 'manaus' : undefined) : location.pathname === classic ? undefined : 'manaus'
   const id = demo ? training : (home?.user.id ?? '')
   const liveRace = room?.stage === 'challenge' && room.race && !room.race.closed ? room.race : null
   const { unread, onRead } = useReturn(room, id, panel, show)
-  const { cue, showing, advance, greet } = usePlayback(room, id, !!panel || !!liveRace)
+  const { cue, showing, advance, greet } = usePlayback(room?.manaus ? null : room, id, !!panel || !!liveRace)
   const presenting = showing?.code === room?.code && showing?.status !== 'lobby' ? showing : null
   useEffect(() => {
-    if (!cue && presenting?.status === 'finished') chime('win')
-  }, [presenting?.status, !!cue])
+    if (!cue && (presenting ?? room)?.status === 'finished') chime('win')
+  }, [presenting?.status, room?.status, !!cue])
   function notify(message: string) {
     setNotice(message)
     clearTimeout(timer.current)
@@ -112,7 +127,7 @@ function App() {
     if (home && toList && !demo) setPanel('rooms')
   }
   function enter(g: Room) {
-    route(g.code === training ? '/treino' : link(g.code))
+    route(g.code === training ? (g.manaus ? '/treino' : classic) : link(g.code))
     setRoom(g)
     setPending('')
     setIntention(null)
@@ -120,16 +135,29 @@ function App() {
     setNotice('')
   }
   function updatePractice(next: Room) {
-    setRoom((current) => (current?.code === training && next.version > current.version ? next : current))
+    setRoom((current) =>
+      current?.code === training && !!current.manaus === !!next.manaus && next.version > current.version ? next : current,
+    )
   }
   useEffect(() => {
     if (!demo) return
-    return listenPractice(updatePractice)
-  }, [demo])
-  async function startPractice(fresh = false) {
+    return listenPractice(updatePractice, practiceWorld)
+  }, [demo, practiceWorld])
+  async function startPractice(fresh = false, avatar?: number, legacy = practiceWorld !== 'manaus') {
+    const world = legacy ? undefined : 'manaus'
+    if (avatar === undefined && (fresh || !hasPractice(world))) {
+      restartVersion.current = fresh ? room?.version : undefined
+      const me = room?.players.find((p) => p.id === training)
+      setTrainee(me ? avatarOf(me) : preferredAvatar(training) ?? 0)
+      show('practice')
+      return
+    }
     const n = serial.current
-    const next = await practice(fresh, fresh ? room?.version : undefined)
-    if (n === serial.current) enter(next)
+    const next = await practice(fresh, fresh ? restartVersion.current : undefined, avatar, world)
+    if (n !== serial.current) return
+    if (fresh) setPracticeId(next.version)
+    enter(next)
+    if (avatar !== undefined) localStorage.setItem('bdi:avatar:' + training, String(avatar))
   }
   async function run(job: () => Promise<void>) {
     if (busy) return false
@@ -152,7 +180,10 @@ function App() {
         setPanel('login')
       }
       if (e instanceof ApiError && e.status === 409 && room) {
-        const refreshed = await (demo ? practice() : api<Room>('room', { code: room.code })).catch(() => null)
+        const refreshed = await (demo
+          ? practice(false, undefined, undefined, practiceWorld)
+          : api<Room>('room', { code: room.code })
+        ).catch(() => null)
         if (n !== serial.current) return false
         if (refreshed) {
           if (demo) updatePractice(refreshed)
@@ -181,7 +212,7 @@ function App() {
       return
     }
     const n = serial.current
-    const result = await api<Room>('join', { code }).catch((e) => {
+    const result = await api<Room>('join', { code, avatar: preferredAvatar(user.user.id) }).catch((e) => {
       if (n === serial.current && !room && pending) {
         setPending('')
         route('/')
@@ -195,7 +226,7 @@ function App() {
   useEffect(() => {
     void run(async () => {
       const n = serial.current
-      if (location.pathname === '/treino') await startPractice()
+      if (practicePage()) await startPractice()
       if (n !== serial.current) return
       const user = await refresh()
       if (n !== serial.current) return
@@ -213,20 +244,34 @@ function App() {
   // Uma atualização iniciada antes de outra ação nunca substitui a versão nova.
   useEffect(() => {
     if (!ready || busy || !home || demo) return
+    const asynchronous = !!room?.manaus && room.status === 'playing'
+    const interval = room?.stage === 'challenge' ? 850 : room && room.status !== 'finished' ? 2200 : 15000
+    let delay = asynchronous ? 4000 : interval
+    let handle: number | undefined
     let active = true,
       running = false
+    function schedule() {
+      if (!active || document.hidden) return
+      const deadline = asynchronous && room?.deadline
+      const wait = deadline && deadline > Date.now() ? Math.min(delay, deadline - Date.now() + 200) : delay
+      handle = window.setTimeout(poll, wait)
+    }
     async function poll() {
+      clearTimeout(handle)
       if (document.hidden || running) return
       running = true
       const n = serial.current
       try {
-        const next = room ? await api<Room>('room', { code: room.code }) : null
+        const next = room
+          ? await api<Room | null>('room', { code: room.code, knownVersion: asynchronous ? room.version : undefined })
+          : null
+        if (asynchronous && !next) delay = Math.min(30000, delay * 1.6)
         const account =
           !room ||
           panel === 'profile' ||
           panel === 'rooms' ||
           panel === 'invite' ||
-          next?.status !== room.status
+          (next && next.status !== room.status)
             ? await api<Home | null>('me')
             : undefined
         if (!active || n !== serial.current) return
@@ -239,6 +284,7 @@ function App() {
         setOffline(false)
       } catch (e) {
         if (!active || n !== serial.current) return
+        if (asynchronous) delay = Math.min(30000, delay * 2)
         if (e instanceof ApiError && [401, 403, 404].includes(e.status)) {
           if (e.status === 401) setHome(null)
           exit(false)
@@ -246,17 +292,15 @@ function App() {
         } else setOffline(true)
       } finally {
         running = false
+        schedule()
       }
     }
-    const handle = window.setInterval(
-      poll,
-      room?.stage === 'challenge' ? 850 : room && room.status !== 'finished' ? 2200 : 15000,
-    )
+    schedule()
     document.addEventListener('visibilitychange', poll)
     window.addEventListener('focus', poll)
     return () => {
       active = false
-      clearInterval(handle)
+      clearTimeout(handle)
       document.removeEventListener('visibilitychange', poll)
       window.removeEventListener('focus', poll)
     }
@@ -276,7 +320,7 @@ function App() {
     const play = async () => {
       const n = serial.current
       try {
-        const next = await playDemo(undefined, room.version)
+        const next = await playDemo(undefined, room.version, practiceWorld)
         if (n === serial.current) updatePractice(next)
       } catch (e) {
         if (n === serial.current)
@@ -285,7 +329,7 @@ function App() {
     }
     const schedule = () => {
       clearTimeout(handle)
-      if (!document.hidden) handle = window.setTimeout(play, room.stage === 'route' ? 1550 : 1810)
+      if (!document.hidden) handle = window.setTimeout(play, room.manaus ? 580 : room.stage === 'route' ? 1550 : 1810)
     }
     schedule()
     document.addEventListener('visibilitychange', schedule)
@@ -322,7 +366,7 @@ function App() {
   }
   async function createRoom(options: Options) {
     const n = serial.current
-    const g = await api<Room>('create', options)
+    const g = await api<Room>('create', { ...options, world: 'manaus', avatar: preferredAvatar(id) })
     if (n !== serial.current) return
     enter(g)
     const targets = invitees
@@ -351,22 +395,43 @@ function App() {
     setInvitees(ids)
     show('create')
   }
+  async function sendMove(initial: Room, action: Action, n: number) {
+    const { code } = initial
+    if (action.type !== 'avatar') return api<Room>('act', { code, version: initial.version, action })
+    // Até cinco colegas podem escolher ao mesmo tempo. Nunca sobrescreva uma escolha de outra aba.
+    const me = initial.players.find((p) => p.id === id)
+    let version = initial.version
+    for (let retry = 0; ; retry++) {
+      try {
+        return await api<Room>('act', { code, version, action })
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 409) || !me || retry >= 5 || n !== serial.current)
+          throw error
+        const fresh = await api<Room>('room', { code })
+        const player = fresh.players.find((p) => p.id === id)
+        if (n !== serial.current || fresh.status !== 'lobby' || fresh.version <= version || !player) throw error
+        if (avatarOf(player) === action.avatar) return fresh
+        if (avatarOf(player) !== avatarOf(me)) throw error
+        version = fresh.version
+      }
+    }
+  }
   async function move(action: Action) {
     if (!room || (cue && !['solve', 'raceEnd', 'rules', 'kick', 'propose', 'respond'].includes(action.type)))
       return false
-    if (action.type === 'roll') action = { ...action, free: true }
+    if (action.type === 'roll' && !room.manaus) action = { ...action, free: true }
     return run(async () => {
       const n = serial.current
-      const next = demo
-        ? await playDemo(action, room.version)
-        : await api<Room>('act', { code: room.code, version: room.version, action })
+      const next = demo ? await playDemo(action, room.version, practiceWorld) : await sendMove(room, action, n)
       if (n !== serial.current) return
       if (demo) updatePractice(next)
       else setRoom(next)
       setPanel((current) => (current === panel || next.status !== room.status ? null : current))
       if (action.type === 'rules' || action.type === 'route' || action.type === 'start') chime()
       if (action.type === 'rules') notify('Regras salvas para esta partida.')
+      if (action.type === 'avatar') localStorage.setItem('bdi:avatar:' + id, String(action.avatar))
       if (action.type === 'propose') notify('Proposta enviada. A troca depende do aceite de quem recebeu.')
+      if (room.manaus && action.type === 'respond' && action.decision === 'accept') chime('deal')
       if (action.type === 'respond')
         notify(
           { accept: 'Troca concluída.', decline: 'Proposta recusada.', cancel: 'Proposta cancelada.' }[
@@ -380,7 +445,7 @@ function App() {
     const myTurn = room?.status === 'playing' && room.players[room.turn].id === id
     document.title =
       (myTurn ? 'Sua vez · ' : '') +
-      (room ? 'Banco dos Imóveis' : 'Banco dos Imóveis · Jogo de tabuleiro online')
+      (room && !room.manaus ? 'Banco dos Imóveis' : 'Banco dos Imóveis · Legado de Manaus')
   }, [room, id])
   const kick = (p: Player) => {
     setRemove(p)
@@ -397,7 +462,19 @@ function App() {
   if (room && panel === 'proposals')
     content = <Proposals g={room} id={id} move={move} busy={busy} tile={proposalTile} onRead={onRead} />
   if (room && panel === 'recap') content = <Recap g={room} id={id} show={show} />
-  if (panel === 'help') content = <Guide close={() => show(null)} />
+  if (panel === 'help')
+    content = room && !room.manaus
+      ? <Guide city={isCity(room)} close={() => show(null)} />
+      : <ManausGuide close={() => show(null)} />
+  if (panel === 'practice')
+    content = (
+      <div className="stack">
+        <CharacterPicker selected={trainee} choose={setTrainee} busy={busy} />
+        <button className="gold" disabled={busy} onClick={() => void run(() => startPractice(demo, trainee))}>
+          Iniciar treino
+        </button>
+      </div>
+    )
   if (panel && ['signup', 'login', 'forgot', 'reset'].includes(panel))
     content = (
       <Auth
@@ -409,7 +486,7 @@ function App() {
         submit={(data) => void run(() => auth(data))}
       />
     )
-  if (panel === 'audio') content = <SoundSettings />
+  if (panel === 'audio') content = <SoundSettings title={room && !room.manaus ? undefined : manausTrack.title} />
   if (panel === 'verify')
     content = (
       <div className="stack">
@@ -502,7 +579,7 @@ function App() {
     )
   if (room && panel === 'rules')
     content = (
-      <Settings busy={busy} settings={room.settings} submit={(rules) => move({ type: 'rules', rules })} />
+      <Settings manaus={!!room.manaus} busy={busy} settings={room.settings} submit={(rules) => move({ type: 'rules', rules })} />
     )
   if (room && (panel === 'kick' || panel === 'close'))
     content = (
@@ -545,29 +622,56 @@ function App() {
   )
   // A leitura do treino aguarda a trava entre abas. Um link direto também
   // aguarda a sessão. Mantenha a abertura do mapa durante as duas leituras.
-  if (!ready && !room && !panel && (initialCode || location.pathname === '/treino'))
+  if (!ready && !room && !panel && (initialCode || practicePage()))
     return (
       <div className="app playing">
         <div className="match">
           <div className="opening" role="status">
-            Preparando as ilhas…
+            Preparando a cidade…
           </div>
         </div>
       </div>
     )
   return (
     <div className={'app ' + (room ? 'playing' : 'cover')}>
-      <Header name={home?.user.name} show={show} inGame={!!room} exit={() => exit(!!room)} />
+      {(!room?.manaus || room.status === 'lobby') && (
+        <Header name={home?.user.name} show={show} inGame={!!room} exit={() => exit(!!room)} />
+      )}
       {!room ? (
         <Hero
           account={!!home}
           rooms={home?.rooms.filter((r) => r.status !== 'finished').length ?? 0}
           invites={home?.invites.length ?? 0}
           show={show}
-          start={() => void run(() => startPractice())}
+          start={() => void run(() => startPractice(false, undefined, false))}
+          resumeClassic={hasPractice() ? () => void run(() => startPractice(false, undefined, true)) : undefined}
         />
       ) : room.status === 'lobby' ? (
-        <Lobby g={room} id={id} show={show} start={() => move({ type: 'start' })} kick={kick} busy={busy} />
+        <Lobby
+          g={room}
+          id={id}
+          show={show}
+          start={() => move({ type: 'start' })}
+          choose={(avatar) => move({ type: 'avatar', avatar })}
+          kick={kick}
+          busy={busy}
+        />
+      ) : room.manaus ? (
+        <Suspense fallback={<div className="opening" role="status">Preparando Manaus…</div>}>
+          <ManausMatch
+            key={demo ? practiceId : room.code}
+            room={room}
+            id={id}
+            busy={busy}
+            act={move}
+            show={show}
+            kick={kick}
+            paused={!!panel}
+            exit={() => exit(true)}
+            restart={() => void run(() => startPractice(true))}
+            rematch={() => rematch(room.players.filter((p) => p.id !== id).map((p) => p.id))}
+          />
+        </Suspense>
       ) : (
         <Match
           key={room.code}

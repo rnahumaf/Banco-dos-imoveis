@@ -8,6 +8,7 @@ export type Summary = Pick<
   players: Person[]
   current: Person
   winner: Person | null
+  winners?: Person[]
   pendingProposals?: number
 }
 export type Contact = Person & { games: number; friend: boolean }

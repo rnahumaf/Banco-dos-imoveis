@@ -1,4 +1,4 @@
-import { bar, themes, type Note } from './music'
+import { music } from './music'
 import { samples } from './samples'
 import type { Setting } from '../shared/venues'
 
@@ -15,55 +15,35 @@ export function readMix(): Mix {
   }
 }
 let mix = readMix()
-let island: number | null = null
-let interior: Setting | null = null
-let transition: number | undefined
+let playing = false
 const listeners = new Set<() => void>()
-export const scene = () => island
 export const levels = () => mix
-export function onScene(callback: () => void) {
+export function onMix(callback: () => void) {
   listeners.add(callback)
   return () => {
     listeners.delete(callback)
   }
 }
 
-// A trilha de cada ilha continua disponível mesmo antes de carregar os clipes do jogo.
 function studio() {
   const ctx = new AudioContext()
   const master = ctx.createGain(),
-    music = ctx.createGain(),
-    bed = ctx.createGain(),
     effects = ctx.createGain()
   master.gain.value = 0.82
-  music.gain.value = effects.gain.value = 0
+  effects.gain.value = 0
   master.connect(ctx.destination)
-  music.connect(bed).connect(master)
   effects.connect(master)
-  // Reflexões curtas e diferentes em cada canal dão espaço aos instrumentos, sem eco na interface.
-  const room = ctx.createConvolver(),
-    returnLevel = ctx.createGain()
-  const impulse = ctx.createBuffer(2, Math.round(ctx.sampleRate * 0.58), ctx.sampleRate)
-  for (let channel = 0; channel < 2; channel++) {
-    const data = impulse.getChannelData(channel)
-    for (let n = Math.round(0.018 * ctx.sampleRate); n < data.length; n++)
-      data[n] = (Math.random() * 2 - 1) * (1 - n / data.length) ** 3
-  }
-  room.buffer = impulse
-  returnLevel.gain.value = 0.19
-  room.connect(returnLevel).connect(music)
-  const bank = samples(ctx, music, room, sync)
+  const background = music(ctx, master)
+  const bank = samples(ctx)
   const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
   const noiseData = buffer.getChannelData(0)
   for (let i = 0; i < noiseData.length; i++) noiseData[i] = Math.random() * 2 - 1
   const wave = (...harmonics: number[]) =>
     ctx.createPeriodicWave(new Float32Array(harmonics.length + 1), Float32Array.of(0, ...harmonics))
   const waves = {
-    bass: wave(1, 0.33, 0.09),
     guitar: wave(1, 0.52, 0.31, 0.18, 0.08, 0.035),
     keys: wave(1, 0.16, 0.03, 0.07, 0.015, 0.036),
     flute: wave(1, 0.11, 0.075, 0.02),
-    strings: wave(0.85, 0.72, 0.44, 0.28, 0.18, 0.135, 0.08, 0.067),
     reed: wave(1, 0.45, 0.32, 0.19, 0.11, 0.1, 0.06),
   }
   type Timbre = keyof typeof waves
@@ -106,7 +86,7 @@ function studio() {
       for (let n = 1; n * 0.095 < length; n++)
         note.detune.linearRampToValueAtTime((n % 2 === 0 ? 1 : -1) * Math.min(7, n * 1.5), t + n * 0.095)
     }
-    const body = voice === 'bass' ? 0.27 : voice === 'guitar' ? 0.11 : voice === 'strings' ? 0.08 : 0
+    const body = voice === 'guitar' ? 0.11 : 0
     envelope(note, note, bus, t, length, level, swell ? 0.038 : 0.005, length * (swell ? 0.59 : body))
   }
   function noise(bus: AudioNode, t: number, hz: number, length: number, level: number, attack = 0.003) {
@@ -120,74 +100,12 @@ function studio() {
     src.connect(filter)
     envelope(src, filter, bus, t, length, level, attack)
   }
-  function play(bus: AudioNode, start: number, note: Note) {
-    const { voice, at, midi, length, volume } = note
-    const t = start + at + Math.random() * 0.008,
-      hz = 440 * 2 ** ((midi - 69) / 12)
-    switch (voice) {
-      case 'shaker':
-        noise(bus, t, 5600, length, volume, 0.012)
-        break
-      case 'bell':
-        tone(bus, t, 3520, length, volume * 0.44)
-        tone(bus, t, 5312, length * 0.6, volume * 0.25)
-        break
-      case 'rim':
-        noise(bus, t, 1860, length, volume * 1.3)
-        tone(bus, t, 526, length * 0.85, volume)
-        break
-      case 'drum':
-        tone(bus, t, hz * 1.73, length, volume, undefined, hz * 0.84)
-        noise(bus, t, 410, 0.071, volume * 0.52)
-        break
-      default: {
-        const sustain = voice === 'bass' ? 0.22 : voice === 'guitar' ? 0.35 : voice === 'strings' ? 0.36 : 0.2
-        const strength = volume * (0.89 + Math.random() * 0.16)
-        tone(bus, t, hz, length + sustain, strength, voice)
-        if (voice === 'reed' || voice === 'strings')
-          tone(bus, t, hz * 1.005, length + 0.19, volume * 0.38, voice)
-        if (voice === 'flute') noise(bus, t, 1630, 0.135, volume * 0.23, 0.03)
-      }
-    }
-  }
-  // O relógio da Web Audio fixa o tempo musical mesmo durante quadros 3D demorados.
-  let current: { bus: GainNode; theme: number; next: number; measure: number } | undefined
-  let timer: number | undefined
-  function schedule() {
-    if (!current || ctx.state !== 'running') return
-    const now = ctx.currentTime
-    if (current.next > now + 0.44) return
-    const start = Math.max(current.next, now + 0.016)
-    const measure = bar(themes[current.theme], current.measure++)
-    for (const note of measure.notes) play(current.bus, start, note)
-    current.next = start + measure.seconds
-  }
   function sync() {
-    const now = ctx.currentTime
     const quiet = mix.muted || document.hidden
-    effects.gain.setTargetAtTime(quiet ? 0 : mix.effects / 100, now, 0.01)
-    music.gain.setTargetAtTime(quiet ? 0 : mix.music / 100, now, quiet ? 0.01 : 0.035)
-    const selected = quiet || mix.music === 0 ? null : island
-    const inside = bank.background(selected, interior, !quiet && mix.effects > 0)
-    const area = inside ? null : selected
-    if (current?.theme === area) return
-    if (current) {
-      clearInterval(timer)
-      const old = current.bus
-      old.gain.setTargetAtTime(0, now, 0.13)
-      window.setTimeout(() => old.disconnect(), 850)
-      current = undefined
-    }
-    if (area !== null) {
-      const bus = ctx.createGain()
-      bus.connect(music)
-      bus.connect(room)
-      bus.gain.setValueAtTime(0, now)
-      bus.gain.linearRampToValueAtTime(0.74, now + 0.46)
-      current = { bus, theme: area, measure: 0, next: now }
-      schedule()
-      timer = window.setInterval(schedule, 160)
-    }
+    const level = quiet ? 0 : mix.effects / 100
+    effects.gain.setTargetAtTime(level, ctx.currentTime, 0.01)
+    if (level) void bank.preload()
+    background.sync(playing, quiet, mix.music)
   }
   sync()
   function step(wood: boolean, right: boolean) {
@@ -220,12 +138,6 @@ function studio() {
   }
   function cue(type: Effect) {
     const t = ctx.currentTime
-    if (type !== 'click') {
-      // Abaixa a trilha durante o gesto para que o som da ação continue nítido.
-      bed.gain.cancelScheduledValues(t)
-      bed.gain.setTargetAtTime(0.58, t, 0.02)
-      bed.gain.setTargetAtTime(1, t + (type === 'concert' ? 1.7 : 0.38), 0.22)
-    }
     if (type === 'click' && bank.play('switch', effects, 0.14)) return
     if (type === 'roll' && bank.play('dice', effects, 0.39)) return
     if (type === 'keys' && bank.play('keys', effects, 0.22)) return
@@ -244,15 +156,14 @@ function studio() {
       if (type === 'upgrade') bank.play('keys', effects, 0.18, 0.4, 1.1)
       return
     }
-    if (type === 'concert' || type === 'view') {
-      const theater = type === 'concert'
-      const melody = theater ? [64, 67, 72, 71, 69, 67, 64, 67, 74, 72] : [67, 74, 78, 81]
-      melody.forEach((note, i) => {
-        const start = t + i * (theater ? 0.177 : 0.265)
-        const hz = 440 * 2 ** ((note - 69) / 12)
-        tone(effects, start, hz, theater ? 0.44 : 0.88, 0.102, 'flute')
-        if (i % 2 === 0) tone(effects, start, hz / 2, 0.72, 0.074, 'keys')
-      })
+    if (type === 'view') {
+      // Os dois tempos do obturador da câmera no mirante.
+      if (!bank.play('switch', effects, 0.12, 0, 1.12)) noise(effects, t, 2050, 0.05, 0.08)
+      noise(effects, t + 0.068, 1120, 0.12, 0.11)
+      return
+    }
+    if (type === 'concert' || type === 'win') {
+      bank.play('applause', effects, type === 'win' ? 0.18 : 0.15)
       return
     }
     if (type === 'roll') {
@@ -282,7 +193,6 @@ function studio() {
     if (type === 'loss') noise(effects, t, 392, 0.89, 0.28, 0.083)
     const phrase = {
       click: [76, 81],
-      win: [67, 71, 74, 79, 83, 86],
       bonus: [79, 83, 86],
       loss: [62, 57, 50],
       purchase: [60, 67, 72, 76, 79],
@@ -305,7 +215,12 @@ function studio() {
     tone(effects, ctx.currentTime, hz, 0.39, 0.165, 'guitar')
     tone(effects, ctx.currentTime, hz * 2, 0.27, 0.062, 'keys')
   }
-  return { ctx, sync, cue, step, melody, action, finale: bank.finale, dispose: bank.dispose }
+  function dispose() {
+    background.dispose()
+    bank.dispose()
+    void ctx.close().catch(() => {})
+  }
+  return { ctx, sync, cue, step, melody, action, dispose }
 }
 
 type Effect =
@@ -326,10 +241,14 @@ type Effect =
   | 'balloon'
   | 'boat'
 let player: ReturnType<typeof studio> | undefined
+export const audioContext = () => player?.ctx
 function unlock() {
   if (!window.AudioContext || mix.muted || document.hidden) return
   try {
-    player ??= studio()
+    if (!player) {
+      player = studio()
+      listeners.forEach((fn) => fn())
+    }
     if (player.ctx.state !== 'running') void player.ctx.resume().catch(() => {})
   } catch {
     // Um aparelho sem áudio disponível ainda pode jogar.
@@ -337,9 +256,11 @@ function unlock() {
 }
 export function listenToAudio() {
   function visible() {
-    player?.sync()
-    if (document.hidden) void player?.ctx.suspend().catch(() => {})
-    else if (player) unlock()
+    if (!player) return
+    player.sync()
+    if (document.hidden) void player.ctx.suspend().catch(() => {})
+    // Enfileira a retomada mesmo se a suspensão anterior ainda não terminou.
+    else if (!mix.muted) void player.ctx.resume().catch(() => {})
   }
   document.addEventListener('click', unlock, true)
   document.addEventListener('keydown', unlock, true)
@@ -348,26 +269,15 @@ export function listenToAudio() {
     document.removeEventListener('click', unlock, true)
     document.removeEventListener('keydown', unlock, true)
     document.removeEventListener('visibilitychange', visible)
-    interior = null
-    soundtrack(null)
+    playing = false
     player?.dispose()
-    void player?.ctx.close()
     player = undefined
   }
 }
-export function interiorMusic(setting: Setting | null) {
-  if (setting === interior) return
-  interior = setting
+export function soundtrack(active: boolean) {
+  if (playing === active) return
+  playing = active
   player?.sync()
-}
-export function soundtrack(area: number | null) {
-  if (island === area) return
-  island = area
-  // Não empilha introduções quando o usuário arrasta o mapa de uma ilha para outra.
-  clearTimeout(transition)
-  if (area === null) player?.sync()
-  else transition = window.setTimeout(() => player?.sync(), 185)
-  listeners.forEach((fn) => fn())
 }
 export function setMix(settings: Mix) {
   mix = settings
@@ -391,6 +301,5 @@ export function playAction(setting: Setting) {
   if (audible()) player!.action(setting)
 }
 export function chime(type: Effect = 'click') {
-  if (type === 'win' && !document.hidden && !mix.muted && mix.music && player?.finale()) return
   if (audible()) player!.cue(type)
 }

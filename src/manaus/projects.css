@@ -1,0 +1,41 @@
+.mn-legacy {
+  margin-block: 8px;
+  border-top: 1px solid #dbe7de;
+}
+.mn-legacy .mn-list-item span { flex: 1 }
+.mn-legacy .mn-list-item[aria-expanded=true] {
+  background: var(--mint);
+  border-radius: 12px;
+}
+.mn-legacy .mn-list-item[aria-expanded=true] > .lucide-chevron-right { transform: rotate(90deg) }
+.mn-plan {
+  padding: 0 6px;
+  font-size: 14px;
+  color: #0a554b;
+  border-bottom: 1px solid #dbe7de;
+}
+.mn-plan[open] { padding-bottom: 9px }
+.mn-plan summary {
+  min-height: 44px;
+  line-height: 1.35;
+}
+.mn-plan summary span { float: right; padding-left: 6px }
+.mn-plan summary svg { width: 17px; height: 17px; vertical-align: middle; margin-right: 5px }
+.mn-plan ol {
+  font-size: 13px;
+  font-weight: 750;
+  color: #41655c;
+  padding-left: 26px;
+  margin-block: 8px;
+}
+.mn-plan li { padding-bottom: 4px }
+.mn-plan li[aria-current] { color: #075e4c; font-weight: 1000 }
+.mn-step {
+  padding: 10px;
+  margin-top: 8px;
+  background: var(--mint);
+  border-radius: 13px;
+}
+.mn-step b { color: #063f3f }
+.mn-step .mn-actions .mn-primary { font-size: 14px; white-space: normal }
+.mn-local { padding-inline: 0 }

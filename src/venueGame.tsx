@@ -7,17 +7,26 @@ type Props = {
   game: Puzzle
   picks: number[]
   setting: Setting
+  city: boolean
   choose: (option: number | 'undo') => void
 }
 
-export const activities: Record<Setting, [string, string]> = {
+export const activities: Record<Setting, [title: string, summary: string, citySummary?: string]> = {
   theater: ['Luzes do palco', 'Escolha entre o cachê agora e um bônus no próximo aluguel recebido.'],
   coffee: ['Pedido no balcão', 'Venda a bebida ou leve o café para ganhar mais passos.'],
   agency: ['Uma sala para cada cliente', 'Escolha um desconto no IPTU ou na próxima melhoria.'],
-  station: ['Malas para o trem', 'Compre passes ou ganhe mais na volta.'],
+  station: [
+    'Malas para o trem',
+    'Compre passes ou ganhe mais na volta.',
+    'Pague por um desconto na próxima melhoria ou ganhe mais na volta.',
+  ],
   market: ['Encomenda da feira', 'Receba pela entrega ou aumente o ganho do próximo Passeio.'],
   atelier: ['Luzes da oficina', 'Receba pelo serviço ou reserve material para uma melhoria.'],
-  harbor: ['Embarque das malas', 'Receba pelo frete ou ganhe um passe para o atalho.'],
+  harbor: [
+    'Embarque das malas',
+    'Receba pelo frete ou ganhe um passe para o atalho.',
+    'Receba pelo frete ou ganhe desconto na próxima melhoria.',
+  ],
   gallery: ['Monte a exposição', 'Receba pela montagem ou ganhe mais no próximo aluguel.'],
   plaza: ['Luzes da festa', 'Receba pela festa ou contrate cobertura para o próximo aluguel.'],
 }
@@ -191,7 +200,8 @@ function progress(game: Puzzle) {
 }
 
 export function VenueGame(props: Props) {
-  const { game, setting, picks, choose } = props
+  const { game, setting, city, picks, choose } = props
+  const [, summary, citySummary] = activities[setting]
   const stuck = !game.done && !game.available.length
   const status = progress(game)
   const explain = !game.done && (!picks.length || game.kind === 'lights')
@@ -203,7 +213,7 @@ export function VenueGame(props: Props) {
           {!explain && <strong>{status} </strong>}
           {stuck
             ? 'Confira o pedido e desfaça a última escolha.'
-            : explain && <>{activities[setting][1]} Só a confirmação encerra o passeio.</>}
+            : explain && <>{city && citySummary ? citySummary : summary} Só a confirmação encerra o passeio.</>}
         </p>
         {game.kind !== 'lights' && !game.done && picks.length > 0 && (
           <button className="venue-undo" onClick={() => choose('undo')}>

@@ -30,22 +30,21 @@ import {
 } from 'lucide-react'
 import {
   duration,
-  lengths,
   periods,
   money,
   shortcutFare,
   strollReward,
   festivalReward,
-  islandNames,
   type Options,
   type Rules,
 } from '../shared/game'
 import { cleanCode, codePattern, prettyCode, link } from '../shared/api'
-import { chime, scene, onScene, levels, setMix } from './audio'
-import { themes } from './music'
+import { chime, onMix, levels, setMix } from './audio'
+import { track } from './music'
 
 export type AuthMode = 'login' | 'signup' | 'forgot' | 'reset'
 export type Panel =
+  | 'practice'
   | 'audio'
   | 'help'
   | 'create'
@@ -106,24 +105,17 @@ export function Modal({
     </dialog>
   )
 }
-export function SoundSettings() {
-  const mix = useSyncExternalStore(onScene, levels)
-  const area = useSyncExternalStore(onScene, scene)
+export function SoundSettings({ title = track.title }: { title?: string }) {
+  const mix = useSyncExternalStore(onMix, levels)
   return (
     <div className="stack sound-options">
-      {area === null ? (
-        <p>Cada ilha tem uma música própria durante a partida.</p>
-      ) : (
-        <div className="playing-track">
-          <Music2 />
-          <div>
-            <strong>{themes[area].title}</strong>
-            <p>
-              {themes[area].rhythm} · {islandNames[area]}
-            </p>
-          </div>
+      <div className="playing-track">
+        <Music2 />
+        <div>
+          <strong>{title}</strong>
+          <p>Trilha da cidade</p>
         </div>
-      )}
+      </div>
       {(['music', 'effects'] as const).map((bus) => {
         const title = bus === 'music' ? 'Música' : 'Efeitos sonoros'
         return (
@@ -161,7 +153,7 @@ export function SoundSettings() {
   )
 }
 function Sound({ show }: { show: Show }) {
-  const mix = useSyncExternalStore(onScene, levels)
+  const mix = useSyncExternalStore(onMix, levels)
   const mute = mix.muted || (!mix.music && !mix.effects)
   return (
     <button
@@ -225,12 +217,14 @@ export function Header({
 export function Hero({
   show,
   start,
+  resumeClassic,
   account,
   rooms,
   invites,
 }: {
   show: Show
   start: () => void
+  resumeClassic?: () => void
   account: boolean
   rooms: number
   invites: number
@@ -275,16 +269,17 @@ export function Hero({
           </button>
           <button className="practice" onClick={start}>
             <Play fill="currentColor" />
-            Jogar treino
+            Jogar treino em Manaus
           </button>
+          {resumeClassic && <button className="practice" onClick={resumeClassic}>Retomar treino anterior</button>}
         </div>
       </section>
       <figure className="diorama">
         <img
-          src="/brasil.webp"
+          src="/manaus.webp"
           fetchPriority="high"
           draggable="false"
-          alt="Capivara, arara e onça pelo arquipélago de pontes e caminhos entre o Teatro Amazonas, o Copan e o Cristo Redentor"
+          alt="Tabuleiro de Manaus com o Teatro Amazonas, a Arena da Amazônia e a orla do Rio Negro"
         />
       </figure>
     </main>
@@ -415,7 +410,7 @@ export function Create({
         submit({
           name: String(data.get('name')),
           hours: Number(data.get('hours')),
-          rounds: Number(data.get('rounds')),
+          rounds: 0,
         })
       }}
     >
@@ -423,28 +418,17 @@ export function Create({
         Nome da sala
         <input name="name" required maxLength={40} defaultValue={initial} placeholder="Amigos de domingo" />
       </label>
-      <div className="split">
-        <label>
-          Prazo por turno
-          <select name="hours" defaultValue={168}>
-            {periods.map((h) => (
-              <option key={h} value={h}>
-                {duration(h)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Rodadas
-          <select name="rounds" defaultValue={12}>
-            {lengths.map((n) => (
-              <option key={n} value={n}>
-                {n} rodadas
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <label>
+        Prazo por turno
+        <select name="hours" defaultValue={168}>
+          {periods.map((h) => (
+            <option key={h} value={h}>
+              {duration(h)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p>Sem limite de ciclos. Complete um projeto reconhecido em cada uma das quatro dimensões do Legado.</p>
       <p>
         Somente quem tiver o convite ou o código poderá entrar. Você administra a sala e inicia a partida com
         2 a 6 jogadores.
@@ -519,10 +503,12 @@ export function Settings({
   settings,
   submit,
   busy,
+  manaus,
 }: {
   settings: Rules
   submit: (r: Rules) => void
   busy: boolean
+  manaus?: boolean
 }) {
   function update(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -541,26 +527,29 @@ export function Settings({
         Reserva de caixa (R$)
         <input name="reserve" type="number" defaultValue={settings.reserve} min={0} max={10000} required />
       </label>
-      <label>
+      {!manaus && <label>
         Caminho quando o prazo acabar
         <select name="way" defaultValue={settings.way ?? 0}>
-          <option value="0">Esquerda · 6 passos até a outra ilha · Grátis</option>
-          <option value="1">Direita · 4 passos até a outra ilha · {money(shortcutFare)}</option>
+          <option value="0">Esquerda · 6 passos até a praça · Grátis</option>
+          <option value="1">Direita · 4 passos até a praça · {money(shortcutFare)}</option>
         </select>
-      </label>
+      </label>}
       <label className="check">
         <input type="checkbox" name="buy" defaultChecked={settings.buy} />
         Comprar se o prazo acabar e sobrar a reserva
       </label>
       <label className="check">
         <input type="checkbox" name="upgrade" defaultChecked={settings.upgrade} />
-        Reparar ou melhorar ao voltar ao imóvel se sobrar a reserva
+        {manaus ? 'Permitir ampliações se sobrar a reserva' : 'Reparar ou melhorar ao voltar ao imóvel se sobrar a reserva'}
       </label>
-      <p>
+      {manaus ? <p>
+        O jogo só decide por você se já tiver usado deslocamento ou ações neste turno.
+        Ao vencer o prazo, você fica na mesma parada. Projetos, passeios e propostas ficam por sua conta.
+      </p> : <p>
         Se o prazo acabar antes do lançamento, o jogo usa dois dados. A direção salva vale a cada bifurcação.
         O aluguel pode consumir a reserva. Se faltar dinheiro, o seguro cobre o dono e você assume a dívida.
         As atrações também valem nas jogadas automáticas. Só você pode hipotecar um imóvel.
-      </p>
+      </p>}
       <button className="green" disabled={busy}>
         <Settings2 />
         Salvar regras
@@ -568,12 +557,12 @@ export function Settings({
     </form>
   )
 }
-export function Guide({ close }: { close: () => void }) {
+export function Guide({ close, city }: { close: () => void; city: boolean }) {
   const sections = [
     [
       Users,
       'Reúna a turma',
-      'Crie uma sala privada ou use um convite. De 2 a 6 pessoas jogam por 8, 12 ou 20 rodadas. No treino, você enfrenta Bia e Caio neste navegador.',
+      'Crie uma sala privada ou use um convite. Escolha seu personagem antes do início. A cor do lenço identifica você, mesmo se outra pessoa escolher o mesmo animal. No treino, você enfrenta Bia e Caio.',
     ],
     [
       Dices,
@@ -608,7 +597,7 @@ export function Guide({ close }: { close: () => void }) {
     [
       Signpost,
       'Escolha o caminho',
-      `Os passos dos dados valem nas duas pistas. A azul tem quatro imóveis e é grátis. A rosa custa ${money(shortcutFare)} e chega à mesma ilha em quatro passos, dois a menos que a azul. Você se aproxima mais cedo do bônus de R$ 300 por volta. Um passe elimina a tarifa. O que faltar para pagar sai dos próximos bônus de volta.`,
+      `A rua azul passa por quatro imóveis e é grátis. O atalho rosa custa ${money(shortcutFare)} e chega à mesma praça em quatro passos, dois a menos. Você se aproxima mais cedo do bônus de R$ 300 por volta. O que faltar para pagar sai dos próximos bônus de volta.`,
     ],
     [
       Plane,
@@ -628,7 +617,7 @@ export function Guide({ close }: { close: () => void }) {
     [
       Coins,
       'Acompanhe o mercado',
-      'Nas partidas novas, a demanda ajusta os aluguéis. Um índice de 100% mantém o valor de referência. As paradas na ilha e no setor atraem público, e imóveis do mesmo setor na ilha competem entre si. No fim da rodada, imóveis ativos geram renda e podem ganhar ou perder valor. A ficha mostra a projeção com as condições atuais.',
+      'A demanda ajusta os aluguéis. As paradas no bairro e no setor atraem público. Imóveis do mesmo setor no mesmo bairro disputam clientes. No fim da rodada, imóveis ativos geram renda e podem ganhar ou perder valor. A ficha mostra a projeção com as condições atuais.',
     ],
     [
       Users,
@@ -647,8 +636,10 @@ export function Guide({ close }: { close: () => void }) {
     ],
     [
       Map,
-      'Complete o passaporte',
-      `Termine uma jogada em cada ilha e ganhe R$ 240 ao completar o passaporte. O festival muda de ilha a cada duas rodadas. Na ilha em festa os aluguéis sobem 25%. Ganhe ${money(festivalReward)} na primeira visita de cada edição. Vale a casa de chegada, inclusive após uma viagem.`,
+      city ? 'Festival de bairro' : 'Complete o passaporte',
+      city
+        ? 'O festival muda de bairro a cada duas rodadas. Os aluguéis sobem 25% no bairro em festa. Consulte o Raio-X antes de escolher onde parar.'
+        : `Termine uma jogada em cada ilha e ganhe R$ 240 ao completar o passaporte. Na ilha em festa os aluguéis sobem 25%. Ganhe ${money(festivalReward)} na primeira visita de cada edição.`,
     ],
     [
       Sparkles,

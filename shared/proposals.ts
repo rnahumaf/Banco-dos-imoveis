@@ -1,4 +1,5 @@
 import { bill, board, check, log, money, nextTaxRound, RuleError, value, type Game, type Room } from './game'
+import { places } from './manaus/map'
 
 export type ProposalSide = { cash: number; tiles: number[] }
 type Terms = { to: string; give: ProposalSide; want: ProposalSide }
@@ -15,18 +16,26 @@ type State = Game | Room
 const active = (g: State, id: string) => g.players.find((p) => p.id === id && !p.out)
 const involved = (p: Proposal, id: string) => p.from === id || p.to === id
 const properties = (p: Terms) => [...p.give.tiles, ...p.want.tiles]
+export const propertyName = (g: State, i: number) => (g.manaus ? places[i] : board[i]).name
 
 export function proposalValue(g: State, side: ProposalSide) {
   return side.cash + side.tiles.reduce((sum, i) => sum + value(g, i), 0)
+}
+
+function tradeCostError(g: State, id: string) {
+  if (!g.manaus) return
+  if (g.players[g.turn]?.id !== id || g.stage !== 'explore') return 'Negocie durante o seu turno.'
+  if (g.manaus.actions < 1) return 'Você precisa de 1 ponto de ação para negociar.'
 }
 
 export function canOffer(g: State, id: string, other: string) {
   if (g.status !== 'playing' || !active(g, id)) return 'Só quem está na disputa pode negociar.'
   if (id === other || !active(g, other)) return 'Escolha outro jogador que esteja na disputa.'
   if ('rules' in g ? g.proposalSends?.[id] === g.round : g.proposalSent)
-    return 'Você já enviou uma proposta nesta rodada.'
+    return g.manaus ? 'Você já enviou uma proposta neste ciclo.' : 'Você já enviou uma proposta nesta rodada.'
   if (g.proposals?.some((p) => involved(p, id) && involved(p, other)))
     return 'Vocês já têm uma proposta em aberto.'
+  return tradeCostError(g, id)
 }
 
 function sideError(g: State, owner: string, side: ProposalSide) {
@@ -38,7 +47,8 @@ function sideError(g: State, owner: string, side: ProposalSide) {
   if (side.cash > active(g, owner)!.cash) return 'O saldo de um dos jogadores é insuficiente.'
   if (new Set(side.tiles).size !== side.tiles.length) return 'Escolha cada imóvel uma única vez.'
   for (const i of side.tiles) {
-    if (!Number.isInteger(i) || board[i]?.kind !== 'property' || g.lots[i]?.owner !== owner)
+    if (!Number.isInteger(i) || g.lots[i]?.owner !== owner ||
+        (g.manaus ? !places[i]?.price || places[i].protected : board[i]?.kind !== 'property'))
       return 'Confira a quem pertence cada imóvel.'
     if (g.lots[i].mortgage) return 'Quite a hipoteca antes de negociar o imóvel.'
   }
@@ -83,6 +93,7 @@ export function pruneProposals(g: Game) {
 function acceptanceError(g: State, p: Proposal) {
   const error = termsError(g, p.from, p)
   if (error) return error
+  if (g.manaus) return tradeCostError(g, p.to)
   const current = g.players[g.turn]
   if (g.stage !== 'roll' && involved(p, current.id))
     return 'Aguarde o fim da jogada em andamento para aceitar.'
@@ -109,8 +120,8 @@ export function proposalError(g: State, id: string, action: ProposalAction) {
   if (action.decision !== 'decline') return 'Escolha aceitar ou recusar a proposta.'
 }
 
-function describe(side: ProposalSide) {
-  const items = side.tiles.map((i) => board[i].name)
+function describe(g: Game, side: ProposalSide) {
+  const items = side.tiles.map((i) => propertyName(g, i))
   if (side.cash) items.push(money(side.cash))
   return items.join(' e ')
 }
@@ -119,6 +130,10 @@ export function handleProposal(g: Game, id: string, action: ProposalAction, now:
   const error = proposalError(g, id, action)
   if (error) throw new RuleError(error)
   check(g.deadline && now < g.deadline, 'O prazo deste turno terminou.')
+  if (g.manaus && (action.type === 'propose' || action.decision === 'accept')) {
+    g.manaus.actions--
+    g.manaus.active = true
+  }
   if (action.type === 'propose') {
     const target = g.players.findIndex((player) => player.id === action.to)
     const conditions: Proposal['conditions'] = {}
@@ -151,19 +166,19 @@ export function handleProposal(g: Game, id: string, action: ProposalAction, now:
     for (const i of p.want.tiles) g.lots[i].owner = from.id
     log(
       g,
-      `${from.name} e ${to.name} fecharam negócio. ${from.name} entregou ${describe(p.give)} e recebeu ${describe(p.want)}.`,
+      `${from.name} e ${to.name} fecharam negócio. ${from.name} entregou ${describe(g, p.give)} e recebeu ${describe(g, p.want)}.`,
     )
   }
   g.proposals = g.proposals!.filter((item) => item.id !== p.id)
 }
 
 export function botResponse(g: Game, id: string): Response | undefined {
-  if (g.code !== 'treino' || id === g.admin || g.stage !== 'roll' || g.players[g.turn].id !== id) return
+  if (g.code !== 'treino' || id === g.admin || g.stage !== (g.manaus ? 'explore' : 'roll') || g.players[g.turn].id !== id) return
   const p = proposalsFor(g, id).find((item) => item.to === id)
   if (!p) return
   const accept: Response = { type: 'respond', proposal: p.id, decision: 'accept' }
   if (proposalError(g, id, accept)) return
-  const reserve = g.rules[id].reserve + bill(g, id)
+  const reserve = g.rules[id].reserve + (g.manaus ? 0 : bill(g, id))
   const canPay = !p.want.cash || g.players[g.turn].cash - p.want.cash >= reserve
   if (canPay && proposalValue(g, p.give) >= proposalValue(g, p.want)) return accept
   return { ...accept, decision: 'decline' }

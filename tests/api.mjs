@@ -126,6 +126,7 @@ await b.post('room', second, 404)
 const market = { code: (await a.post('create', options)).code }
 await b.post('join', market)
 let state = await c.post('join', market)
+assert.equal(state.market?.rules, 11)
 const request = (action) => ({ ...market, version: state.version, requestId: randomUUID(), action })
 async function move(player, action) {
   state = await player.post('act', request(action))
@@ -140,6 +141,9 @@ assert.deepEqual(duplicate, bought)
 assert.equal(bought.version, purchase.version + 1)
 assert.equal(bought.lots[1].owner, a.id)
 assert.equal(bought.turn, 1)
+// A Feira do Açaí paga R$ 30 na compra e o crédito por assento só chega no fechamento.
+assert.deepEqual(bought.players.map((p) => p.cash), [1650, 1800, 1800])
+assert.equal(bought.players[0].stamps, undefined)
 state = await b.post('room', market)
 await move(b, {
   type: 'propose',
@@ -152,6 +156,7 @@ assert.equal(state.deadline, bought.deadline)
 assert.equal(state.turn, bought.turn)
 assert.equal(state.stage, bought.stage)
 const resumed = await a.post('join', market)
+assert.equal(resumed.market.rules, 11)
 assert.deepEqual(resumed.proposals, state.proposals)
 assert.deepEqual(await a.post('act', purchase), resumed)
 const outsider = await c.post('room', market)
@@ -181,6 +186,7 @@ assert.equal(closed.logSeq, resumed.logSeq + 1)
 assert.equal(closed.lots[1].owner, b.id)
 assert.equal(closed.deadline, bought.deadline)
 assert.deepEqual(closed.proposals, [])
+assert.deepEqual(closed.players.map((p) => p.cash), [1830, 1620, 1800])
 assert.deepEqual(
   closed.players.map((p, i) => p.cash - bought.players[i].cash),
   [180, -180, 0],

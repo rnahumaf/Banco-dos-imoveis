@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
-import { act, create, join, type Room } from '../shared/game'
+import { act, create, HOUR, isCity, join, rent, type Room } from '../shared/game'
 
 const key = 'bdi:treino:v3'
 // Cada aba carrega seu próprio módulo, mas lê a mesma chave no navegador.
@@ -30,12 +30,14 @@ test('O treino antigo retoma a negociação e o bot responde antes de lançar os
   const { training, practice, playDemo } = await tab('antiga')
   const bia = { id: 'b', name: 'Bia' }
   const g = create(training, { name: 'Ana', id: training }, { name: 'Treino', hours: 168, rounds: 8 })
+  g.market = { closed: 0, visits: [], demand: {}, last: [] }
   join(g, bia)
   act(g, training, { type: 'start' }, Date.now())
   g.turn = 1
   g.lots[1] = { owner: training, level: 0 }
   values.set(key, JSON.stringify(g))
   const initial = await practice()
+  assert.deepEqual(initial.market, g.market)
   const proposal = await playDemo({
     type: 'propose',
     to: bia.id,
@@ -48,8 +50,66 @@ test('O treino antigo retoma a negociação e o bot responde antes de lançar os
   assert.equal(accepted.lots[1].owner, bia.id)
   assert.equal(accepted.last, null)
   assert.equal(accepted.deadline, initial.deadline)
+  assert.deepEqual(accepted.market, g.market)
   assert.deepEqual(accepted.players.map((p) => p.cash), [1980, 1620])
   assert.deepEqual(await practice(), accepted)
+})
+
+test('O treino conserva as regras ao retomar e só inicia uma nova economia no reinício', async (t) => {
+  const values = storage(t)
+  const now = 10 * 24 * HOUR
+  t.mock.method(Date, 'now', () => now)
+  for (const edition of [9, 10, 11] as const) {
+    const { training, practice, playDemo } = await tab('treino-v' + edition)
+    const g = create(training, { id: training, name: 'Ana' }, { name: 'Treino', hours: 168, rounds: 8 })
+    if (edition === 9) delete g.market
+    if (edition === 10) g.market = { closed: 0, visits: [], demand: {}, last: [] }
+    join(g, { id: 'bot1', name: 'Bia' })
+    act(g, training, { type: 'start' }, 0)
+    g.turn = 1
+    g.lots[2] = { owner: training, level: 0 }
+    act(g, 'bot1', { type: 'roll' }, 1, () => 0)
+    act(g, 'bot1', { type: 'route', way: 0 }, 2)
+    assert.equal(g.stage, 'rent')
+    // O número da gravação não identifica a edição das regras.
+    const saved = JSON.stringify({ ...g, version: 42 })
+    values.set(key, saved)
+    const initial = await practice()
+    assert.equal(initial.version, 42)
+    assert.equal(initial.stage, 'rent')
+    assert.equal(isCity(initial), edition === 11)
+    assert.deepEqual(initial.market, g.market)
+    assert.equal(values.get(key), saved)
+    const paid = await playDemo(undefined, initial.version)
+    assert.equal(paid.version, 43)
+    assert.equal(paid.round, 2)
+    assert.equal(paid.deadline, now + 168 * HOUR)
+    const credit = edition === 11 ? 30 : 0
+    assert.equal(paid.players[1].cash, g.players[1].cash - rent(g, 2) + credit)
+    // O aluguel é de R$ 55 nas três edições. Só a V11 paga o crédito do segundo assento.
+    const balances = { 9: [1855, 1745], 10: [1870, 1745], 11: [1874, 1775] }
+    assert.deepEqual(paid.players.map((p) => p.cash), balances[edition])
+    const recovered = await practice()
+    assert.deepEqual(recovered.market, paid.market)
+    assert.deepEqual(recovered.players, paid.players)
+    assert.deepEqual(recovered.players[1].stamps, edition === 11 ? undefined : [0])
+    if (edition === 9) assert.ok(!('market' in recovered))
+    else {
+      assert.equal(recovered.market!.closed, 1)
+      if (edition === 10) assert.ok(!('rules' in recovered.market!))
+      else assert.equal(recovered.market!.rules, 11)
+    }
+    const fresh = await practice(true, recovered.version)
+    assert.equal(fresh.version, 44)
+    assert.equal(fresh.market?.rules, 11)
+    assert.equal(fresh.market?.closed, 0)
+    assert.deepEqual(fresh.market?.visits, [])
+    assert.ok(fresh.players.every((p) => p.cash === 1800 && p.stamps === undefined))
+    assert.deepEqual(fresh.lots, {})
+    assert.deepEqual(await playDemo(undefined, recovered.version), fresh)
+    assert.deepEqual(await practice(), fresh)
+    assert.deepEqual([...values.keys()], [key])
+  }
 })
 
 test('Salvar regras em uma aba antiga não desfaz o Passeio nem o prêmio da outra aba', async (t) => {

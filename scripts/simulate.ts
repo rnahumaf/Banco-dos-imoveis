@@ -10,6 +10,7 @@ import {
   festival,
   HOUR,
   holdings,
+  isCity,
   lengths,
   maxStars,
   nextTaxRound,
@@ -33,6 +34,7 @@ import { interventions, prize, residents, taskReward, type Race, type Visit } fr
 import { journeys, totalSteps, type Way } from '../shared/routes'
 import { workAt, workOffers, type Inside } from '../shared/venues'
 import { proposalError, type ProposalAction } from '../shared/proposals'
+import { compare, quartet } from './compare'
 
 function random(seed: number) {
   let s = seed >>> 0
@@ -46,7 +48,7 @@ type Classic =
 const profiles = [
   'simples', 'agressiva', 'conservadora', 'diversificada', 'bônus', 'crédito', 'atividades', 'negócios',
 ] as const
-type Profile = typeof profiles[number]
+export type Profile = typeof profiles[number]
 type Plan = Classic | Profile
 const exploring = (plan: Plan): plan is Profile => profiles.some((name) => name === plan)
 const aggressive = (plan: Plan) => plan === 'agressiva' || plan === 'crédito'
@@ -64,7 +66,7 @@ function way(g: Game, p: Player, plan: Plan, pick: (n: number) => number): Way {
   if (plan === 'direita') return 1
   if (!exploring(plan) || plan === 'simples') return pick(2) as Way
   const distance = totalSteps(g.last!) - (g.walk?.tiles.length ?? 0)
-  if (p.perks?.passes || (distance >= 4 && distance < 6 && p.pos !== 6)) return 1
+  if ((!isCity(g) && p.perks?.passes) || (distance >= 4 && distance < 6 && p.pos !== 6)) return 1
   if (plan === 'bônus' && (p.pos === 6 || p.pos === 18) && distance >= 2) return 1
   return 0
 }
@@ -74,7 +76,7 @@ function destination(g: Game, p: Player, plan: Plan) {
   const tiles = g.walk!.tiles
   const saved = reserve(g, p, plan)
   const owned = plan === 'diversificada' ? holdings(g, p.id) : []
-  const islands = new Set(owned.map(regionOf))
+  const districts = new Set(owned.map(regionOf))
   const kinds = new Set(owned.map((i) => marketQuote(g, i).kind))
   const leaders = plan === 'atividades' ? ranking(g).filter((q) => !q.out).slice(0, 2) : []
   const balance = (i: number, budget: ReturnType<typeof travelBudget>) => {
@@ -89,7 +91,7 @@ function destination(g: Game, p: Player, plan: Plan) {
     const tile = journeys[stop]?.to ?? stop
     const area = regionOf(tile), lot = g.lots[tile]
     let score = balance(tile, arrival) + 8 * index
-    if (!stamps(p).includes(area) && stamps(p).length < 3) score += 35
+    if (!isCity(g) && !stamps(p).includes(area) && stamps(p).length < 3) score += 35
     if (tile === 6 || tile === 18) score += 150
     if (tile === 28) score += plan === 'conservadora' ? -80 : 107
     if (tile === 34) score += 180
@@ -99,7 +101,7 @@ function destination(g: Game, p: Player, plan: Plan) {
       if (plan === 'conservadora') score += 85 - board[tile].price / 8
       if (plan === 'diversificada') {
         const q = marketQuote(onArrival(g, tile), tile)
-        score += (islands.has(area) ? 0 : 55) + (kinds.has(q.kind) ? 0 : 45)
+        score += (districts.has(area) ? 0 : 55) + (kinds.has(q.kind) ? 0 : 45)
         score += Math.min(6, g.rounds - g.round + 1) * (q.income + q.appreciation - board[tile].price * 0.03)
       }
     }
@@ -123,7 +125,7 @@ function destination(g: Game, p: Player, plan: Plan) {
     if (!p.mission && !p.completed?.includes(stop)) {
       if (potential + 30 > best.score) best = { index, score: potential + 30, mode: 'mission' }
     }
-    const [job] = workOffers(stop)
+    const [job] = workOffers(stop, isCity(g))
     if (job.benefit === 'cash' && potential + job.amount > best.score) {
       best = { index, score: potential + job.amount, mode: 'work', option: 0 }
     }
@@ -152,9 +154,11 @@ function solution(race: Race) {
   throw new Error('Desafio sem solução')
 }
 
-function action(g: Game, p: Player, plan: Plan, pick: (n: number) => number): Action {
+function action(g: Game, p: Player, plan: Plan, pick: (n: number) => number, allowEarlyUpgrade: boolean): Action {
   const i = p.pos
   const saved = reserve(g, p, plan)
+  // Na cidade, o perfil de festival concentra as compras e reformas prévias no bairro com aluguel maior.
+  const focus = plan === 'festival' && isCity(g) ? festival(g.round) : undefined
   const improve = (j: number) =>
     operations(g, j).find((op) => op.type !== 'mortgage' && p.cash - op.price >= (plan === 'poupar' ? 300 : saved))
   switch (g.stage) {
@@ -183,6 +187,7 @@ function action(g: Game, p: Player, plan: Plan, pick: (n: number) => number): Ac
     case 'rent':
       return { type: plan === 'recusar' || plan === 'crédito' || p.cash < rentDue(g, p) ? 'default' : 'pay' }
     case 'buy':
+      if (focus !== undefined && regionOf(i) !== focus) return { type: 'pass' }
       return { type: plan !== 'bônus' && p.cash - board[i].price >= saved ? 'buy' : 'pass' }
     case 'manage': {
       const op = improve(i)
@@ -190,7 +195,7 @@ function action(g: Game, p: Player, plan: Plan, pick: (n: number) => number): Ac
     }
     case 'roll': {
       const invest = plan === 'investir' || aggressive(plan) || plan === 'diversificada' || plan === 'negócios'
-      if (!g.improved && invest) {
+      if (!g.improved && (invest || focus !== undefined)) {
         const tiles = holdings(g, p.id)
         if (plan === 'crédito' && p.cash < 200) {
           const tile = tiles.find((j) => !g.lots[j].mortgage)
@@ -198,12 +203,15 @@ function action(g: Game, p: Player, plan: Plan, pick: (n: number) => number): Ac
         }
         if (plan === 'diversificada') tiles.sort((a, b) => marketQuote(g, b).income - marketQuote(g, a).income)
         for (const j of tiles) {
+          if (focus !== undefined && regionOf(j) !== focus) continue
           const op = improve(j)
+          if (op?.type === 'improve' && !allowEarlyUpgrade) continue
           if (op) return { type: op.type, tile: j }
         }
       }
-      const nearby = regionOf(p.pos) === festival(g.round) && !wonFestival(p, g.round)
-      const stroll = plan === 'passeio' || (plan === 'festival' && nearby)
+      const seekPrize = plan === 'festival' && !isCity(g) &&
+        regionOf(p.pos) === festival(g.round) && !wonFestival(p, g.round)
+      const stroll = plan === 'passeio' || seekPrize
       return { type: 'roll', dice: stroll ? 1 : 2, free: exploring(plan) }
     }
     case 'challenge':
@@ -214,12 +222,11 @@ function stats() {
   return {
     games: 0, wealth: 0, cash: 0, sales: 0, buys: 0, income: 0, appreciation: 0,
     laps: 0, events: 0, festival: 0, passport: 0, rent: 0, missions: 0, challenges: 0, deals: 0,
-    credit: 0, unpaid: 0, debt: 0, islands: 0, recovery: 0, shortage: 0, work: 0, trades: 0, sold: 0, fees: 0,
-    interventions: 0,
+    credit: 0, unpaid: 0, debt: 0, districts: 0, recovery: 0, shortage: 0, work: 0, trades: 0, sold: 0, fees: 0,
+    interventions: 0, upgrades: 0, earlyUpgrades: 0, festivalRent: 0,
   }
 }
 type Stats = ReturnType<typeof stats>
-const totals = new Map<Plan, Stats>()
 
 // O comprador procura o segundo imóvel de um par. O vendedor aceita um prêmio de 10% se
 // precisar de caixa. A transferência passa pela mesma validação e pelos mesmos prazos de uma sala.
@@ -264,7 +271,10 @@ function quarterStandings(g: Game) {
   }
 }
 
-function match(plans: Plan[], rounds: number, run: number) {
+function match(
+  plans: Plan[], rounds: number, run: number, version: 9 | 10 | 11,
+  totals?: Map<Plan, Stats>, allowEarlyUpgrade = true,
+) {
   const seed = Math.imul(Math.floor(run / plans.length) + 5, 2654435761) >>> 0
   const offset = run % plans.length
   const actor = (i: number) => ({
@@ -272,7 +282,10 @@ function match(plans: Plan[], rounds: number, run: number) {
     name: 'P' + ((i + offset) % plans.length),
   })
   const g = create('SIM', actor(0), { name: 'Simulação', hours: 24, rounds })
-  if (baseline) delete g.market
+  if (version === 9) delete g.market
+  else if (version === 10) delete g.market!.rules
+  else assert.equal(g.market?.rules, 11)
+  const city = isCity(g)
   for (let i = 1; i < plans.length; i++) join(g, actor(i))
   act(g, g.admin, { type: 'start' }, 0)
   const players = plans.map(() => stats())
@@ -288,7 +301,7 @@ function match(plans: Plan[], rounds: number, run: number) {
     const keep = g.round
     const priorClose = g.market?.closed
     const data = players[+p.id]
-    const priorStamps = stamps(p).length, completed = p.completed?.length ?? 0
+    const priorStamps = city ? 0 : stamps(p).length, completed = p.completed?.length ?? 0
     let lap = 300 + (p.perks?.lap ?? 0)
     let picks = 0
     assert.ok(++turns <= plans.length * rounds)
@@ -298,7 +311,11 @@ function match(plans: Plan[], rounds: number, run: number) {
       for (let n = 0; g.status === 'playing' && p === g.players[g.turn] && g.round === keep; n++) {
         assert.ok(n - picks < 20 && picks <= 8, 'Turno sem saída')
         assert.equal(g.deadline, clock)
-        const next = action(g, p, plan, decision)
+        const next = action(g, p, plan, decision, allowEarlyUpgrade)
+        if (next.type === 'improve') {
+          data.upgrades++
+          if (g.stage === 'roll') data.earlyUpgrades++
+        }
         if (next.type === 'choose') picks++
         if (next.type === 'roll') lap = 300 + (p.perks?.lap ?? 0)
         if (next.type === 'buy') data.buys++
@@ -306,9 +323,12 @@ function match(plans: Plan[], rounds: number, run: number) {
         if (next.type === 'visit') data.fees += travelBudget(g).fees
         if (next.type === 'visit' && next.mode === 'deal') data.deals++
         if (next.type === 'visit' && next.mode === 'event') data.interventions++
-        if (next.type === 'visit' && next.mode === 'work') data.work += workOffers(p.pos)[next.option!].amount
+        if (next.type === 'visit' && next.mode === 'work') data.work += workOffers(p.pos, city)[next.option!].amount
         if (next.type === 'pay' || next.type === 'default') {
-          players[+g.lots[p.pos].owner].rent += rent(g, p.pos)
+          const owner = players[+g.lots[p.pos].owner]
+          const amount = rent(g, p.pos)
+          owner.rent += amount
+          if (city && regionOf(p.pos) === festival(g.round)) owner.festivalRent += amount
           if (next.type === 'default') data.unpaid++
         }
         if (next.type === 'solve') {
@@ -326,8 +346,10 @@ function match(plans: Plan[], rounds: number, run: number) {
       lap = 300
     }
     data.events += g.last?.event?.amount ?? 0
-    data.festival += g.last?.prize ?? 0
-    if (stamps(p).length === 4 && priorStamps < 4) data.passport += 240
+    if (!city) {
+      data.festival += g.last?.prize ?? 0
+      if (stamps(p).length === 4 && priorStamps < 4) data.passport += 240
+    }
     if ((p.completed?.length ?? 0) > completed) data.missions += taskReward
     if (g.market && priorClose !== g.market.closed) {
       for (const entry of g.market.last) {
@@ -357,11 +379,12 @@ function match(plans: Plan[], rounds: number, run: number) {
     data.wealth += worth(g, p)
     data.cash += p.cash
     data.debt += p.debt ?? 0
-    data.islands += new Set(assets.map(regionOf)).size
+    data.districts += new Set(assets.map(regionOf)).size
     data.sales += data.buys + data.trades - data.sold - assets.length
     data.recovery += Number(data.shortage && p.cash >= 300 && !p.out)
     if (exploring(plan)) {
       assert.ok(data.sales >= 0)
+      if (!totals) continue
       const total = totals.get(plan) ?? stats()
       for (const key of Object.keys(data) as (keyof Stats)[]) total[key] += data[key]
       totals.set(plan, total)
@@ -371,6 +394,7 @@ function match(plans: Plan[], rounds: number, run: number) {
     win: plans[+result[0].id],
     score: worth(g, result[0]) - worth(g, result[1]),
     first: result[0].color === 0,
+    seat: result[0].color,
     leader: quarter.leader !== undefined ? result[0].id === quarter.leader : undefined,
     comeback: quarter.bottom !== undefined ? result[0].id === quarter.bottom : undefined,
     wealth: players.reduce((sum, p) => sum + p.wealth, 0) / players.length,
@@ -379,79 +403,106 @@ function match(plans: Plan[], rounds: number, run: number) {
   }
 }
 const args = process.argv.slice(2)
-const baseline = args.includes('--sem-mercado')
-const samples = Number(args.find((arg) => !arg.startsWith('--')) ?? 200)
-assert.ok(Number.isInteger(samples) && samples > 0)
-const classic: Plan[][] = [
-  ['direita', 'esquerda'],
-  ['recusar', 'misto'],
-  ['poupar', 'misto'],
-  ['investir', 'misto'],
-  ['esquerda', 'direita', 'misto'],
-  ['passeio', 'misto'],
-  ['festival', 'misto'],
-  ['esquerda', 'direita', 'misto', 'passeio', 'festival'],
-  ['investir', 'misto', 'recusar', 'automático'],
-  ['esquerda', 'direita', 'misto', 'investir', 'recusar', 'automático'],
-]
-const free: Profile[][] = [
-  ['simples', 'agressiva'],
-  ['simples', 'conservadora'],
-  ['simples', 'diversificada'],
-  ['agressiva', 'crédito'],
-  ['bônus', 'diversificada'],
-  ['conservadora', 'agressiva', 'diversificada'],
-  ['simples', 'agressiva', 'conservadora', 'diversificada'],
-  ['simples', 'agressiva', 'conservadora', 'diversificada', 'negócios'],
-  ['simples', 'agressiva', 'conservadora', 'diversificada', 'bônus'],
-  ['simples', 'agressiva', 'conservadora', 'diversificada', 'bônus', 'atividades'],
-]
-const scenarios = args.includes('--livre') ? free : [...classic, ...free]
-function rate(n: number, size = samples) {
-  return size ? (100 * n / size).toFixed(1) + '%' : '—'
+const paired = args.includes('--comparar')
+const starts = args.filter((arg) => arg.startsWith('--inicio='))
+const options = args.filter((arg) => arg.startsWith('--') && !arg.startsWith('--inicio='))
+const count = args.filter((arg) => !arg.startsWith('--'))
+const samples = Number(count[0] ?? (paired ? 100 : 200))
+assert.ok(count.length <= 1 && Number.isSafeInteger(samples) && samples > 0, 'Informe um número de amostras positivo.')
+assert.ok(starts.length <= 1 && (!starts.length || /^--inicio=\d+$/.test(starts[0])), 'Informe um único bloco inicial de sorteios.')
+const start = starts.length ? Number(starts[0].slice('--inicio='.length)) : undefined
+if (paired) {
+  assert.equal(options.length, 1, 'A comparação usa o quarteto e os mesmos perfis nas duas versões.')
+  compare(samples, match, start)
+} else {
+  simulate(options, samples, start)
 }
-console.log(baseline ? 'Controle sem mercado' : 'Mercado ativo')
-let turns = 0
-for (const plans of scenarios) {
-  for (const rounds of lengths) {
-    const wins = new Map<Plan, number>()
-    let diff = 0, out = 0, first = 0, leaders = 0, held = 0, last = 0, comebacks = 0, wealth = 0
-    for (let i = 0; i < samples; i++) {
-      const stats = match(plans, rounds, i)
-      turns += stats.turns
-      wins.set(stats.win, (wins.get(stats.win) ?? 0) + 1)
-      diff += stats.score
-      out += stats.out
-      wealth += stats.wealth
-      if (stats.first) first++
-      if (stats.leader !== undefined) leaders++
-      if (stats.leader) held++
-      if (stats.comeback !== undefined) last++
-      if (stats.comeback) comebacks++
+
+function simulate(options: string[], samples: number, offset = 0) {
+  const version = options.includes('--sem-mercado') ? 9 : options.includes('--v10') ? 10 : 11
+  const early = !options.includes('--sem-reforma-previa')
+  const supported = ['--livre', '--quarteto', '--v10', '--sem-mercado', '--sem-reforma-previa']
+  assert.ok(options.every((key) => supported.includes(key)), 'Opção de simulação desconhecida.')
+  assert.ok(!(version === 9 && options.includes('--v10')), 'A V10 já usa o mercado.')
+  if (options.includes('--quarteto')) assert.equal(samples % quartet.length, 0, 'Use um múltiplo de quatro para completar as rotações do quarteto.')
+  const totals = new Map<Plan, Stats>()
+  const classic: Plan[][] = [
+    ['direita', 'esquerda'],
+    ['recusar', 'misto'],
+    ['poupar', 'misto'],
+    ['investir', 'misto'],
+    ['esquerda', 'direita', 'misto'],
+    ['passeio', 'misto'],
+    ['festival', 'misto'],
+    ['esquerda', 'direita', 'misto', 'passeio', 'festival'],
+    ['investir', 'misto', 'recusar', 'automático'],
+    ['esquerda', 'direita', 'misto', 'investir', 'recusar', 'automático'],
+  ]
+  const free: Profile[][] = [
+    ['simples', 'agressiva'],
+    ['simples', 'conservadora'],
+    ['simples', 'diversificada'],
+    ['agressiva', 'crédito'],
+    ['bônus', 'diversificada'],
+    ['conservadora', 'agressiva', 'diversificada'],
+    quartet,
+    ['simples', 'agressiva', 'conservadora', 'diversificada', 'negócios'],
+    ['simples', 'agressiva', 'conservadora', 'diversificada', 'bônus'],
+    ['simples', 'agressiva', 'conservadora', 'diversificada', 'bônus', 'atividades'],
+  ]
+  const scenarios = options.includes('--quarteto') ? [quartet] : options.includes('--livre') ? free : [...classic, ...free]
+  const blocks = Math.ceil(samples / Math.min(...scenarios.map((plans) => plans.length)))
+  assert.ok(Number.isSafeInteger(offset) && offset <= 2 ** 32 - blocks, 'Os índices das sementes devem ficar entre 0 e 4294967295.')
+  function rate(n: number, size = samples) {
+    return size ? (100 * n / size).toFixed(1) + '%' : '—'
+  }
+  console.log(version === 9 ? 'Controle sem mercado' : 'Mercado V' + version)
+  if (offset) console.log('Bloco inicial de sorteios · ' + offset)
+  if (!early) console.log('Diagnóstico · os perfis não melhoram imóveis antes de lançar os dados.')
+  let turns = 0
+  for (const plans of scenarios) {
+    for (const rounds of lengths) {
+      const wins = new Map<Plan, number>()
+      let diff = 0, out = 0, first = 0, leaders = 0, held = 0, last = 0, comebacks = 0, wealth = 0
+      for (let i = 0; i < samples; i++) {
+        const stats = match(plans, rounds, offset * plans.length + i, version, totals, early)
+        turns += stats.turns
+        wins.set(stats.win, (wins.get(stats.win) ?? 0) + 1)
+        diff += stats.score
+        out += stats.out
+        wealth += stats.wealth
+        if (stats.first) first++
+        if (stats.leader !== undefined) leaders++
+        if (stats.leader) held++
+        if (stats.comeback !== undefined) last++
+        if (stats.comeback) comebacks++
+      }
+      console.log(
+        rounds + ' rodadas · ' + plans.map((p) => p + ' ' + rate(wins.get(p) ?? 0)).join(' · ') +
+        ' · patrimônio médio R$ ' + Math.round(wealth / samples) + ' · vantagem R$ ' + Math.round(diff / samples) +
+        ' · 1º assento ' + rate(first) + ' · líder no 1º quarto venceu ' + rate(held, leaders) +
+        ' · último no 1º quarto venceu ' + rate(comebacks, last) + ' · eliminações ' + out,
+      )
     }
+  }
+  console.log('Caminhada livre · médias por participação em cada perfil, somando cenários e durações')
+  for (const [profile, s] of totals) {
+    const mean = (amount: number, digits = 0) => (amount / s.games).toFixed(digits)
     console.log(
-      rounds + ' rodadas · ' + plans.map((p) => p + ' ' + rate(wins.get(p) ?? 0)).join(' · ') +
-      ' · patrimônio médio R$ ' + Math.round(wealth / samples) + ' · vantagem R$ ' + Math.round(diff / samples) +
-      ' · 1º assento ' + rate(first) + ' · líder no 1º quarto venceu ' + rate(held, leaders) +
-      ' · último no 1º quarto venceu ' + rate(comebacks, last) + ' · eliminações ' + out,
+      profile + ' (' + s.games + ') · patrimônio ' + mean(s.wealth) + ' · caixa ' + mean(s.cash) +
+      ' · compras ' + mean(s.buys, 1) + ' · bairros ' + mean(s.districts, 1) +
+      ' · reformas escolhidas ' + mean(s.upgrades, 2) + ' · antes dos dados ' + mean(s.earlyUpgrades, 2) +
+      ' · renda ' + mean(s.income) + ' · valorização ' + mean(s.appreciation) + ' · aluguel ' + mean(s.rent) +
+      (version === 11 ? ' (no bairro em festa ' + mean(s.festivalRent) + ')' : '') +
+      ' · voltas ' + mean(s.laps) + ' · atalhos ' + mean(s.fees) + ' · eventos ' + mean(s.events) +
+      (version === 11 ? '' : ' · festival ' + mean(s.festival) + ' · passaporte ' + mean(s.passport)) +
+      ' · missões ' + mean(s.missions) + ' · desafios ' + mean(s.challenges) +
+      ' · ofertas ' + mean(s.deals, 2) + ' · serviços ' + mean(s.work) + ' · ações na praça ' + mean(s.interventions, 2) +
+      ' · propostas aceitas ' + mean(s.trades, 2) +
+      ' · dívida ' + mean(s.debt) + ' · hipotecas ' + mean(s.credit, 2) +
+      ' · inadimplências ' + mean(s.unpaid, 2) + ' · vendas forçadas ' + mean(s.sales, 2) +
+      ' · caixa < 100 ' + rate(s.shortage, s.games) + ' · recuperou 300 ' + rate(s.recovery, s.shortage),
     )
   }
+  console.log(scenarios.length * lengths.length * samples + ' partidas · ' + turns + ' turnos')
 }
-console.log('Caminhada livre · médias por participação em cada perfil, somando cenários e durações')
-for (const [profile, s] of totals) {
-  const mean = (amount: number, digits = 0) => (amount / s.games).toFixed(digits)
-  console.log(
-    profile + ' (' + s.games + ') · patrimônio ' + mean(s.wealth) + ' · caixa ' + mean(s.cash) +
-    ' · compras ' + mean(s.buys, 1) + ' · ilhas ' + mean(s.islands, 1) +
-    ' · renda ' + mean(s.income) + ' · valorização ' + mean(s.appreciation) + ' · aluguel ' + mean(s.rent) +
-    ' · voltas ' + mean(s.laps) + ' · atalhos ' + mean(s.fees) + ' · eventos ' + mean(s.events) +
-    ' · festival ' + mean(s.festival) +
-    ' · passaporte ' + mean(s.passport) + ' · missões ' + mean(s.missions) + ' · desafios ' + mean(s.challenges) +
-    ' · ofertas ' + mean(s.deals, 2) + ' · serviços ' + mean(s.work) + ' · ações na praça ' + mean(s.interventions, 2) +
-    ' · propostas aceitas ' + mean(s.trades, 2) +
-    ' · dívida ' + mean(s.debt) + ' · hipotecas ' + mean(s.credit, 2) +
-    ' · inadimplências ' + mean(s.unpaid, 2) + ' · vendas forçadas ' + mean(s.sales, 2) +
-    ' · caixa < 100 ' + rate(s.shortage, s.games) + ' · recuperou 300 ' + rate(s.recovery, s.shortage),
-  )
-}
-console.log(scenarios.length * lengths.length * samples + ' partidas · ' + turns + ' turnos')

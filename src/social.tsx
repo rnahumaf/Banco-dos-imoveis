@@ -18,21 +18,17 @@ import {
   X,
 } from 'lucide-react'
 import type { Contact, Home, Summary } from '../shared/api'
-import { colors, duration, type Player, type Room } from '../shared/game'
+import { avatarOf, duration, type Player, type Room } from '../shared/game'
 import { Share, type Show } from './common'
-export function Avatar({ p }: { p: Player }) {
-  return (
-    <b className="avatar" style={{ backgroundColor: colors[p.color] }}>
-      {p.name.slice(0, 1).toUpperCase()}
-    </b>
-  )
-}
+import { CharacterPicker, CharacterPortrait } from './characters'
+
 export function Lobby({
   g,
   id,
   show,
   kick,
   start,
+  choose,
   busy,
 }: {
   g: Room
@@ -40,18 +36,22 @@ export function Lobby({
   show: Show
   kick: (p: Player) => void
   start: () => void
+  choose: (avatar: number) => void
   busy: boolean
 }) {
   const owner = g.admin === id
+  const me = g.players.find((p) => p.id === id)!
   return (
     <main className="waiting">
       <section className="card stack">
         <div>
-          <small>Sala privada</small>
+          <small>Sala privada · {g.manaus ? 'Legado de Manaus' : 'Tabuleiro anterior'}</small>
           <h2>{g.name}</h2>
           <p>
-            {g.rounds} rodadas · {duration(g.hours)} por turno
+            {g.manaus ? 'Sem limite de ciclos' : g.rounds + ' rodadas'} · {duration(g.hours)} por turno
           </p>
+          {g.manaus && <p>O legado exige um projeto reconhecido em Cultura, Natureza, Comunidade e Desenvolvimento.
+            A cidade avalia os projetos depois que todos jogam. Quem concluir no mesmo ciclo divide a vitória.</p>}
         </div>
         <Share code={g.code} />
         <div className="spread">
@@ -64,7 +64,7 @@ export function Lobby({
         <div className="list">
           {g.players.map((p) => (
             <div key={p.id} className="row">
-              <Avatar p={p} />
+              <CharacterPortrait player={p} />
               <b>
                 {p.name}
                 {p.id === id ? ' (você)' : ''}
@@ -81,6 +81,7 @@ export function Lobby({
             </div>
           ))}
         </div>
+        <CharacterPicker selected={avatarOf(me)} choose={choose} busy={busy} />
         {owner ? (
           <>
             <button className="gold" disabled={busy || g.players.length < 2} onClick={start}>
@@ -152,10 +153,7 @@ export function RoomList({
                   {r.status === 'lobby'
                     ? 'Sala de espera · ' + r.players.length + '/6'
                     : (r.current.id === home.user.id ? 'Sua vez' : 'Vez de ' + r.current.name) +
-                      ' · Rodada ' +
-                      r.round +
-                      '/' +
-                      r.rounds}
+                      (r.rounds ? ' · Rodada ' + r.round + '/' + r.rounds : ' · Ciclo ' + r.round)}
                 </p>
                 {!!r.pendingProposals && (
                   <p>
@@ -224,7 +222,7 @@ export function Profile({
 }) {
   const [tab, setTab] = useState(0)
   const past = home.rooms.filter((r) => r.status === 'finished')
-  const wins = past.filter((r) => r.winner?.id === home.user.id).length
+  const wins = past.filter((r) => r.winner?.id === home.user.id || r.winners?.some(p => p.id === home.user.id)).length
   return (
     <div className="stack">
       <div className="row profile">
@@ -272,7 +270,7 @@ export function Profile({
                 <div>
                   <b>{r.name}</b>
                   <p>
-                    {date(r.updated)} · Vitória de {r.winner?.name}
+                    {date(r.updated)} · {r.winner ? 'Vitória de ' + (r.winners?.map(p => p.name).join(' e ') || r.winner.name) : 'Partida encerrada'}
                   </p>
                   <p>{r.players.map((p) => p.name).join(', ')}</p>
                 </div>

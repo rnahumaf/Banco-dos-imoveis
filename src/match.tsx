@@ -16,8 +16,9 @@ import {
   Handshake,
 } from 'lucide-react'
 import {
+  avatarOf,
   board,
-  colors,
+  isCity,
   tax,
   districts,
   holdings,
@@ -31,6 +32,7 @@ import {
 } from '../shared/game'
 import { ruleText } from '../shared/api'
 import { Board, type MapHandle } from './board'
+import { CharacterPortrait } from './characters'
 import type { Cue } from './story'
 import { animals, themes } from './world/layout'
 import { Decision, EconomyBar, Portfolio, PropertyOps } from './economy'
@@ -115,7 +117,10 @@ export function Match({
   const player = g.players[g.turn],
     me = g.players.find((p) => p.id === id)!
   const mine = player.id === id && !finished
-  useEffect(() => () => soundtrack(null), [])
+  useEffect(() => {
+    soundtrack(true)
+    return () => soundtrack(false)
+  }, [])
   const list = ranking(g),
     assets = holdings(g, id)
   const canImprove = mine && g.stage === 'roll' && !g.improved && !cue
@@ -256,6 +261,7 @@ export function Match({
                     )}
                   </p>
                   <Attraction
+                    city={isCity(g)}
                     tile={tile}
                     level={owner ? Math.min(2, g.lots[tile].level + 1) : 0}
                     complete={g.lots[tile]?.level === 2}
@@ -344,7 +350,7 @@ export function Match({
           <MapPin />
           <span>
             {g.log[0]}
-            {!cue && g.last?.prize && !g.log[0].includes('visitou o festival') && (
+            {!isCity(g) && !cue && g.last?.prize && !g.log[0].includes('visitou o festival') && (
               <b className="earned">
                 Festival · {g.players.find((p) => p.id === g.last?.id)?.name} +{money(g.last.prize)}
               </b>
@@ -415,14 +421,7 @@ export function Match({
                   }}
                   disabled={p.out}
                 >
-                  <b
-                    aria-hidden="true"
-                    className="avatar portrait"
-                    style={{ backgroundColor: colors[p.color] }}
-                  >
-                    <span style={{ backgroundImage: 'var(--portrait-' + p.color + ')' }} />
-                    <b className="pin-id">{p.color + 1}</b>
-                  </b>
+                  <CharacterPortrait player={p} numbered />
                   <span>
                     <b>
                       {p.name}
@@ -433,7 +432,7 @@ export function Match({
                         ? 'Fora da disputa'
                         : finished
                           ? 'Patrimônio'
-                          : animals[p.color] +
+                          : animals[avatarOf(p)] +
                             ' · ' +
                             (holdings(g, p.id).length === 1
                               ? '1 imóvel'

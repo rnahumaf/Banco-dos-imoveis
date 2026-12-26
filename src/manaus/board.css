@@ -1,0 +1,140 @@
+.manaus-match,
+.manaus-city,
+.manaus-city canvas,
+.manaus-signs,
+.manaus-signs svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.manaus-match {
+  position: fixed;
+  isolation: isolate;
+  background: #14516a;
+}
+.manaus-city {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.manaus-city[data-drag] { cursor: grabbing }
+.manaus-city canvas:focus-visible {
+  outline: 3px solid #ffcc43;
+  outline-offset: -3px;
+}
+.manaus-credit {
+  position: absolute;
+  inset: auto auto 7px max(7px, env(safe-area-inset-left));
+  color: #083f43;
+  text-decoration: none;
+  border-radius: 5px;
+  padding: 2px 6px;
+  font: 850 10.5px/1.3 Nunito, sans-serif;
+  background: #fffdf0dc;
+}
+.manaus-signs,
+.manaus-city [data-avatar] {
+  pointer-events: none;
+}
+.manaus-city [data-avatar] {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+}
+.manaus-signs path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.manaus-signs .border { stroke: #183f39; stroke-width: 11; opacity: 0.88 }
+.manaus-signs .path { stroke: #ffb221; stroke-width: 8 }
+.manaus-signs .water .path { stroke: #10a798 }
+.manaus-signs .steps { stroke: #fffce5; stroke-width: 4; stroke-dasharray: 2 12 }
+@media (prefers-reduced-motion: no-preference) {
+  .manaus-signs .steps { animation: manaus-path 0.65s linear infinite }
+}
+@keyframes manaus-path { to { stroke-dashoffset: -14 } }
+.manaus-place,
+.manaus-river,
+.manaus-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.manaus-place {
+  font: italic 900 19px/1.01 Georgia, 'Times New Roman', serif;
+  gap: 4px;
+  min-height: 0;
+  border-radius: 10px;
+  color: #052f35;
+  padding: 0;
+  transition: none;
+  pointer-events: auto;
+  letter-spacing: -0.5px;
+  filter: drop-shadow(0 2px 1px #12352f45);
+}
+.manaus-place[hidden],
+.manaus-credit[hidden],
+.manaus-place b:empty { display: none }
+.manaus-place span,
+.manaus-avenue {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px #fff5db;
+}
+.manaus-river {
+  white-space: nowrap;
+  font: italic 700 21px Georgia, 'Times New Roman', serif;
+  color: #fff5db;
+  letter-spacing: 1px;
+  text-shadow: 1px 2px 3px #042f39;
+}
+.manaus-place:is(.active, :hover) span { -webkit-text-stroke-color: #ffe184 }
+.manaus-place b {
+  background: #ffce49;
+  box-shadow: 0 0 0 2px #fff6d5;
+  color: #083f43;
+  border-radius: 50%;
+  font: 1000 13px/22px Nunito, sans-serif;
+  width: 22px;
+  flex-shrink: 0;
+  letter-spacing: 0;
+}
+.manaus-place.active b { background: #083f43; color: white }
+.manaus-place.owned span:before {
+  content: '';
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 4px;
+  background: var(--owner);
+  box-shadow: 0 0 0 2px white;
+  border-radius: 50%;
+}
+.manaus-avenue {
+  white-space: nowrap;
+  font: 1000 14px/1 Nunito, sans-serif;
+  fill: #15393c;
+  stroke: #fff1cd;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.manaus-pointer {
+  inset: -16px auto auto -16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 4px solid #fff9dc;
+  background: #ffb7328c;
+  box-shadow: 0 0 0 2px #073e3d;
+}
+@media (max-width: 719px) {
+  .manaus-place { font-size: 16.5px }
+  .manaus-place b { font-size: 12px; width: 19px; line-height: 19px }
+  .manaus-avenue { font-size: 12px }
+}

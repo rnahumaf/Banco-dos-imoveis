@@ -32,6 +32,59 @@ async function register(p, n) {
   await form.locator('input[type=password]').fill(password)
   await click(form, 'Criar conta')
 }
+async function roomAfter(p, endpoint, perform) {
+  const pending = p.waitForResponse((r) => r.url() === base + '/api/' + endpoint)
+  await perform()
+  const response = await pending
+  assert.ok(response.ok(), endpoint + ' · HTTP ' + response.status())
+  return response.json()
+}
+const picker = (p) => p.getByRole('group', { name: 'Seu personagem', exact: true })
+const selected = (p, name) => picker(p).getByRole('button', { name, exact: true, pressed: true }).waitFor()
+async function chooseTogether(a, b, room) {
+  // Os dois navegadores enviam a escolha com a mesma versão, sem depender da velocidade da rede.
+  const pages = [a, b]
+  let release
+  const ready = new Promise((resolve) => (release = resolve))
+  let requests = 0
+  await Promise.all(
+    pages.map((p) =>
+      p.route('**/api/act', async (route) => {
+        if (++requests === 2) release()
+        await ready
+        await route.continue()
+      }, { times: 1 }),
+    ),
+  )
+  await Promise.all(pages.map((p) => click(picker(p), 'Macaco')))
+  for (const p of pages) {
+    await selected(p, 'Macaco')
+    await p.locator('.waiting .row').getByRole('img', { name: 'Macaco' }).nth(1).waitFor()
+  }
+  const next = await roomAfter(a, 'room', () => a.evaluate(() => window.dispatchEvent(new Event('focus'))))
+  assert.equal(next.version, room.version + 2)
+  assert.deepEqual(next.players.map((p) => [p.avatar, p.color]), [[4, 0], [4, 1]])
+  return next
+}
+async function choose(p, other, room, index, name, avatar) {
+  const group = picker(p)
+  await group.getByRole('button', { name, exact: true, pressed: false }).waitFor()
+  assert.equal(await group.getByRole('button').count(), 6)
+  const next = await roomAfter(p, 'act', () => click(group, name))
+  assert.equal(next.version, room.version + 1)
+  assert.equal(next.players[index].avatar, avatar)
+  await selected(p, name)
+  // O retrato no outro navegador só muda quando o lobby recebeu a versão nova.
+  const row = other.locator('.waiting .row').filter({ hasText: room.players[index].name })
+  await row.getByRole('img', { name: new RegExp('^' + name) }).waitFor()
+  return next
+}
+function checkCharacters(room) {
+  assert.deepEqual(room.players.map((p) => [p.name, p.color, p.avatar]), [
+    ['Joana', 0, 2],
+    ['Marcelo', 1, 5],
+  ])
+}
 try {
   const a = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   const b = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
@@ -52,6 +105,16 @@ try {
   }
   await click(a, 'Criar sala')
   await register(a, 'Joana')
+  // Esta suíte verifica as salas que foram criadas por clientes da edição anterior.
+  // A abertura padrão de Manaus, sem interceptação, fica em manaus-browser.mjs.
+  await a.route('**/api/create', async (route) => {
+    const data = route.request().postDataJSON()
+    assert.equal(data.world, 'manaus')
+    assert.equal(data.rounds, 0)
+    data.rounds = 12
+    delete data.world
+    await route.continue({ postData: JSON.stringify(data) })
+  }, { times: 1 })
   await dialog(a, 'Criar sala').getByLabel('Nome da sala').fill('Domingo em Manaus')
   await click(a, 'Criar sala privada')
   await visible(a, 'Jogadores (1/6)')
@@ -60,11 +123,25 @@ try {
   await noOverflow(a)
   await load(b, path)
   await click(b, 'Não tem conta? Cadastre-se')
-  await register(b, 'Marcelo')
+  const joined = await roomAfter(b, 'join', () => register(b, 'Marcelo'))
   await visible(b, 'Jogadores (2/6)')
   await noOverflow(b)
   await visible(a, 'Jogadores (2/6)')
-  await click(a, 'Iniciar partida')
+  const together = await chooseTogether(a, b, joined)
+  const joana = await choose(a, b, together, 0, 'Onça', 2)
+  const marcelo = await choose(b, a, joana, 1, 'Boto', 5)
+  checkCharacters(marcelo)
+  for (const [p, name] of [[a, 'Onça'], [b, 'Boto']]) {
+    const restored = await roomAfter(p, 'join', () => p.reload())
+    assert.equal(restored.version, marcelo.version)
+    checkCharacters(restored)
+    await selected(p, name)
+    await noOverflow(p)
+  }
+  const started = await roomAfter(a, 'act', () => click(a, 'Iniciar partida'))
+  assert.equal(started.version, marcelo.version + 1)
+  assert.equal(started.status, 'playing')
+  checkCharacters(started)
   await visible(a, 'Sua vez')
   await visible(b, 'Vez de Joana')
   assert.equal(await button(b, 'Lançar dados').count(), 0)
@@ -119,6 +196,8 @@ try {
   await click(a, 'Menu da partida')
   await click(a, 'Painel da partida')
   await visible(a, 'Via principal · Comprar · Reserva de R$ 300')
+  await a.getByRole('button', { name: /Joana \(você\).*Onça/ }).waitFor()
+  await a.getByRole('button', { name: /Marcelo.*Boto/ }).waitFor()
   await b.getByRole('button', { name: /Regras automáticas/ }).click()
   assert.equal(await b.getByLabel('Caminho quando o prazo acabar').inputValue(), '1')
   assert.ok(await b.getByLabel(/Reparar ou melhorar/).isChecked())
@@ -165,6 +244,8 @@ try {
         assert.ok(response.ok())
         state = await response.json()
       }
+      checkCharacters(state)
+      assert.equal(state.last.id, started.players[p === a ? 0 : 1].id)
       assert.equal(state.last.dice.length, p === b ? 1 : 2)
       if (state.stage === 'route') {
         const steps = state.last.steps - state.last.path.length
@@ -299,7 +380,7 @@ try {
   await button(b, 'Imóveis (1)').waitFor()
   assert.deepEqual(failures, [])
   console.log(
-    'OK · desktop e celular, convite, sessões, câmera 3D, Raio-X, rotas, turnos, regras, login, retomada e troca assíncrona.',
+    'OK · desktop e celular, convite, personagens, sessões, câmera 3D, Raio-X, rotas, turnos, regras, login, retomada e troca assíncrona.',
   )
 } finally {
   await browser.close()

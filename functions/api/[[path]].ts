@@ -96,10 +96,13 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
     const g = entry.game
     const member = g.players.some((p) => p.id === user.id)
     if (endpoint === 'join' && !member) {
-      join(g, user)
+      join(g, user, (data as unknown as Options).avatar)
       await save(db, entry, now)
     } else {
       requireThat(member, 403, 'Você não participa desta sala.')
+      // O relógio já resolveu prazos vencidos em read. Nunca confirme a versão antes de validar o membro.
+      if (endpoint === 'room' && (data as Record<string, unknown>).knownVersion === entry.version)
+        return response(null)
       if (endpoint === 'act') {
         const next = await submit(db, entry, user.id, data as unknown as ActionRequest, now)
         return response(view(next.game, user.id, next.version))

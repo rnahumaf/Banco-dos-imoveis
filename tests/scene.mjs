@@ -19,6 +19,17 @@ try {
       if (this instanceof StereoPannerNode) window.steps.push(this.pan.value)
       return connect.call(this, node, ...args)
     }
+    // Cada fonte Web Audio só pode iniciar uma vez. Os efeitos curtos não usam repetição.
+    const start = AudioBufferSourceNode.prototype.start
+    window.musicLoops = { started: 0, ended: 0 }
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const result = start.apply(this, args)
+      if (this.loop) {
+        window.musicLoops.started++
+        this.addEventListener('ended', () => window.musicLoops.ended++)
+      }
+      return result
+    }
     window.steps = []
     window.peak = () => {
       if (!window.meter) return -1
@@ -32,15 +43,35 @@ try {
   const ready = () => p.locator('.map-stage.detailed:not(.launch)').waitFor()
   const audible = () => p.waitForFunction(() => window.peak() > 0.003)
   const quiet = () => p.waitForFunction(() => window.peak() >= 0 && window.peak() < 0.00001)
-  await p.goto('http://127.0.0.1:8788/treino')
-  await p.locator('.street-view').waitFor()
+  const continuous = async () => {
+    await p.waitForFunction(() => window.musicLoops.started > 0)
+    assert.deepEqual(await p.evaluate(() => window.musicLoops), { started: 1, ended: 0 })
+  }
+  const sound = p.getByRole('dialog', { name: 'Som e música' })
+  await p.goto('http://127.0.0.1:8788/treino/classico')
+  const training = p.getByRole('dialog', { name: 'Treino', exact: true })
+  await training.waitFor()
   assert.equal(await p.evaluate(() => window.peak()), -1)
+  const picker = training.getByRole('group', { name: 'Seu personagem' })
+  assert.equal(await picker.getByRole('button').count(), 6)
+  await picker.getByRole('button', { name: 'Onça', exact: true }).tap()
+  await picker.getByRole('button', { name: 'Onça', exact: true, pressed: true }).waitFor()
+  await tap('Iniciar treino')
+  await p.locator('.street-view').waitFor()
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('bdi:treino:v3')).players[0].avatar), 2)
   await tap('Menu da partida')
   await tap('Painel da partida')
   await ready()
   await tap('Som e música')
-  await p.getByText('Maré de Belém').waitFor()
+  await sound.getByText('Calçada', { exact: true }).waitFor()
+  await continuous()
   await audible()
+  await tap('Silenciar tudo')
+  await quiet()
+  await continuous()
+  await tap('Ativar som')
+  await audible()
+  await continuous()
   await tap('Silenciar tudo')
   await quiet()
   // Monta a bifurcação com dois passos restantes em um treino isolado.
@@ -55,9 +86,11 @@ try {
   await ready()
   await tap('Som e música')
   await tap('Ativar som')
+  await continuous()
   await audible()
   await p.getByRole('slider', { name: 'Música' }).press('Home')
   await quiet()
+  await continuous()
   await tap('Fechar')
   await tap('Esquerda')
   await p.waitForFunction(() => window.steps.length > 0)
@@ -139,21 +172,26 @@ try {
   assert.equal(await button('Teatro Amazonas').locator('.price-tag .lit').count(), 3)
   await tap('3ª pessoa')
   await tap('Som e música')
-  await p.getByRole('slider', { name: 'Música' }).press('End')
+  const music = p.getByRole('slider', { name: 'Música' })
+  await music.press('End')
+  await continuous()
   await audible()
+  await music.press('Home')
+  await quiet()
+  await continuous()
+  await music.press('End')
+  await audible()
+  await continuous()
   await tap('Fechar')
-  for (const [name, track] of [
-    ['Marco Zero', 'Renda de sol'],
-    ['Catedral de Brasília', 'Passeio entre arcos'],
-    ['Edifício Copan', 'Varanda ao entardecer'],
-  ]) {
+  for (const name of ['Marco Zero', 'Catedral de Brasília', 'Edifício Copan']) {
     await tap('Casas do mapa')
     await p.locator('.map-list .row').filter({ hasText: name }).tap()
     await p.getByRole('dialog', { name }).waitFor()
     await tap('Som e música')
-    await p.getByText(track).waitFor()
+    await sound.getByText('Calçada', { exact: true }).waitFor()
     await audible()
-    await p.getByRole('dialog', { name: 'Som e música' }).getByRole('button', { name: 'Fechar' }).tap()
+    await continuous()
+    await sound.getByRole('button', { name: 'Fechar' }).tap()
     await tap('Fechar')
   }
   // Um gesto no piso e um giro de câmera simultâneo não trocam o cenário.
@@ -230,12 +268,15 @@ try {
   await tap('Painel da partida')
   await tap('Fechar painel')
   assert.ok(await canvas.evaluate((c) => c === document.querySelector('canvas')))
+  await continuous()
   await tap('Menu da partida')
   await tap('Voltar ao início')
   await quiet()
+  await p.waitForFunction(() => window.musicLoops.ended > 0)
+  assert.deepEqual(await p.evaluate(() => window.musicLoops), { started: 1, ended: 1 })
   assert.deepEqual(errors, [])
   console.log(
-    'OK · compra, melhorias, placa 3D por toque, Raio-X, quatro ilhas, passos, áudio, arrasto, toque simultâneo, câmera única e conversa.',
+    'OK · treino, compra, melhorias, placa 3D por toque, Raio-X, quatro bairros, passos, trilha contínua, arrasto, toque simultâneo, câmera única e conversa.',
   )
 } finally {
   await browser.close()

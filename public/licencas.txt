@@ -339,15 +339,28 @@ THE SOFTWARE.
 
 Banco dos Imóveis • Áudio e efeitos visuais
 
-O jogo usa quatro partituras instrumentais originais em src/music.ts.
-O navegador sintetiza as vozes dos instrumentos com a Web Audio API.
-
 Os clipes abaixo foram gerados com o Sound da OpenAI para o jogo.
 Foram editados, mixados e codificados para reprodução local.
+O navegador reproduz as faixas e complementa os efeitos com a Web Audio API.
+
+audio/manaus-correnteza.mp3   Correnteza, trilha instrumental de Manaus.
+audio/manaus-cidade.mp3       Movimento da rua e da feira.
+audio/manaus-chuva.mp3        Chuva tropical.
+audio/manaus-mata.mp3         Folhagem, insetos e cantos na floresta.
+audio/manaus-aves.mp3         Chamados de pássaros.
+audio/manaus-barco.mp3        Barco a motor no rio.
+audio/manaus-porta.mp3        Abertura de uma porta de madeira.
+audio/baia.mp3                Água junto ao cais.
 
 audio/objetos.wav    20 recortes de passos na calçada e na madeira, dados,
                      moedas, papel, chaves, martelo, interruptores e café.
-audio/baia.mp3       Água junto ao cais.
+audio/calcada.mp3    Calçada, composição instrumental original para a V11.
+                     Edição em ciclo para toda a partida.
+audio/palmas.mp3     Palmas da plateia do teatro e do fim da partida.
+                     Recortes sobrepostos com variações de tempo e timbre.
+
+Gravações preservadas de versões anteriores, sem uso no jogo atual
+
 audio/jardim.mp3     Folhagem ao vento e pássaros ao longe.
 audio/cafe.mp3       Tema instrumental dos estabelecimentos.
 audio/volta.mp3      Tema instrumental do fim da partida.

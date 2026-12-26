@@ -4,6 +4,7 @@ import {
   festival,
   HOUR,
   holdings,
+  isCity,
   regionOf,
   shortcutFare,
   wonFestival,
@@ -15,9 +16,11 @@ import {
   view,
   type Action,
   type Game,
+  type Options,
   type Room,
 } from '../shared/game'
 import { botResponse } from '../shared/proposals'
+import { botManaus } from '../shared/manaus/economy'
 
 export class ApiError extends Error {
   constructor(
@@ -53,59 +56,67 @@ async function request<T>(endpoint: string, body: string, retry: boolean): Promi
   return value as T
 }
 export const training = 'treino'
-const demoKey = 'bdi:treino:v3'
-let lastVersion: number | undefined
+type World = Options['world']
+const practiceKey = (world: World) => world === 'manaus' ? 'bdi:treino:manaus:v2' : 'bdi:treino:v3'
+export const hasPractice = (world?: World) => localStorage.getItem(practiceKey(world)) !== null
+const lastVersion = new Map<string, number>()
 type Practice = { game: Game; version: number }
 
-function loadPractice(): Practice | undefined {
-  const saved = localStorage.getItem(demoKey)
+function loadPractice(key: string): Practice | undefined {
+  const saved = localStorage.getItem(key)
   if (!saved) return
   const { version, ...game } = JSON.parse(saved) as Game & { version?: number }
+  if (key !== practiceKey(game.manaus ? 'manaus' : undefined) || (game.manaus && game.manaus.version !== 2))
+    throw new Error('Esta edição do treino precisa de outra versão do jogo. A partida foi preservada.')
   return { game, version: version ?? game.last?.n ?? 1 }
 }
 function present({ game, version }: Practice): Room {
-  lastVersion = version
+  lastVersion.set(practiceKey(game.manaus ? 'manaus' : undefined), version)
   return view(game, training, version)
 }
 function conflict() {
   return new ApiError(409, 'O treino mudou em outra aba. Confira a jogada e tente novamente.')
 }
-function withPractice(job: () => Room): Promise<Room> {
+function withPractice(key: string, job: () => Room): Promise<Room> {
   // A leitura, a decisão e a gravação compartilham o mesmo bloqueio entre abas.
-  if (globalThis.navigator?.locks) return navigator.locks.request(demoKey, async () => job())
+  if (globalThis.navigator?.locks) return navigator.locks.request(key, async () => job())
   return Promise.resolve().then(job)
 }
-function persist(game: Game, previous?: number): Room {
+function persist(key: string, game: Game, previous?: number): Room {
   const version = (previous ?? 0) + 1
   const saved = JSON.stringify({ ...game, version })
-  if (!globalThis.navigator?.locks && loadPractice()?.version !== previous) throw conflict()
-  localStorage.setItem(demoKey, saved)
+  if (!globalThis.navigator?.locks && loadPractice(key)?.version !== previous) throw conflict()
+  localStorage.setItem(key, saved)
   return present({ game, version })
 }
-export function practice(fresh = false, expectedVersion = lastVersion) {
-  return withPractice(() => {
-    const saved = loadPractice()
+export function practice(fresh = false, expectedVersion?: number, avatar?: number, world?: World) {
+  const key = practiceKey(world)
+  const expected = expectedVersion ?? lastVersion.get(key)
+  return withPractice(key, () => {
+    const saved = loadPractice(key)
     if (saved && !fresh) return present(saved)
-    if (saved && expectedVersion !== undefined && saved.version !== expectedVersion) throw conflict()
+    if (saved && expected !== undefined && saved.version !== expected) throw conflict()
     const game = create(
       training,
       { id: training, name: 'Você' },
-      { name: 'Partida de treino', rounds: 8, hours: 168 },
+      { name: 'Partida de treino', rounds: world ? 0 : 8, hours: 168, avatar, world },
     )
-    join(game, { id: 'bot1', name: 'Bia' })
-    join(game, { id: 'bot2', name: 'Caio' })
+    // Se o jogador escolher o animal de um dos colegas, esse colega assume a capivara.
+    join(game, { id: 'bot1', name: 'Bia' }, avatar === 1 ? 0 : undefined)
+    join(game, { id: 'bot2', name: 'Caio' }, avatar === 2 ? 0 : undefined)
     act(game, training, { type: 'start' }, Date.now())
     // O reinício também avança a versão para invalidar ações pendentes do treino anterior.
-    return persist(game, saved?.version)
+    return persist(key, game, saved?.version)
   })
 }
-export function listenPractice(update: (next: Room) => void) {
+export function listenPractice(update: (next: Room) => void, world?: World) {
+  const key = practiceKey(world)
   const sync = () => {
-    const saved = loadPractice()
-    if (saved && saved.version !== lastVersion) update(present(saved))
+    const saved = loadPractice(key)
+    if (saved && saved.version !== lastVersion.get(key)) update(present(saved))
   }
   const storage = (e: StorageEvent) => {
-    if (e.key === demoKey && e.storageArea === localStorage) sync()
+    if (e.key === key && e.storageArea === localStorage) sync()
   }
   window.addEventListener('storage', storage)
   window.addEventListener('focus', sync)
@@ -115,11 +126,13 @@ export function listenPractice(update: (next: Room) => void) {
     window.removeEventListener('focus', sync)
   }
 }
-export function playDemo(action?: Action, expectedVersion = lastVersion) {
-  return withPractice(() => {
-    const saved = loadPractice()
+export function playDemo(action?: Action, expectedVersion?: number, world?: World) {
+  const key = practiceKey(world)
+  const expected = expectedVersion ?? lastVersion.get(key)
+  return withPractice(key, () => {
+    const saved = loadPractice(key)
     if (!saved) throw conflict()
-    if (saved.version !== expectedVersion) {
+    if (saved.version !== expected) {
       if (action) throw conflict()
       return present(saved)
     }
@@ -128,17 +141,18 @@ export function playDemo(action?: Action, expectedVersion = lastVersion) {
     const now = Date.now()
     if (game.deadline !== null && game.deadline <= now) game.deadline = now + game.hours * HOUR
     act(game, action ? training : game.players[game.turn].id, action ?? botAction(game), now)
-    return persist(game, version)
+    return persist(key, game, version)
   })
 }
 function botAction(demo: Game): Action {
+  if (demo.manaus) return botManaus(demo)
   const player = demo.players[demo.turn]
   let bot: Action = demo.stage === 'roll' ? { type: 'roll' } : { type: player.cash > 550 ? 'buy' : 'pass' }
-  // Bia protege o caixa e investe. Caio encurta a jogada quando está perto do festival.
+  // Caio só busca o prêmio de visita nas partidas que ainda o pagam.
   if (demo.stage === 'roll') {
     const reply = botResponse(demo, player.id)
     if (reply) return reply
-    const closeToFestival = regionOf(player.pos) === festival(demo.round) && !wonFestival(player, demo.round)
+    const closeToFestival = !isCity(demo) && regionOf(player.pos) === festival(demo.round) && !wonFestival(player, demo.round)
     if (
       player.perks?.stroll ||
       player.perks?.minimum ||

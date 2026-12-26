@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three'
-import { board, type Player } from '../shared/game'
+import { board, colors, type Player } from '../shared/game'
 import { toward, attraction } from '../shared/attractions'
 import { journeys } from '../shared/routes'
 import { kit } from '../src/world/model'
@@ -10,6 +10,38 @@ import { neighbors } from '../src/world/frontage'
 import { doorsteps, nodes } from '../src/world/streets'
 import { frameCadence, journeyPose, parade, pathProgress } from '../src/world/motion'
 import { character } from '../src/world/characters'
+
+test('Dois jogadores com o mesmo animal conservam o rosto e usam as próprias cores nos acessórios', () => {
+  const k = kit()
+  const scene = new T.Scene()
+  function palette(group: T.Group) {
+    const result: number[] = []
+    const shade = new T.Color()
+    group.traverse((part) => {
+      if (!(part instanceof T.InstancedMesh)) return
+      for (let i = 0; i < part.count; i++) {
+        part.getColorAt(i, shade)
+        result.push(shade.getHex())
+      }
+    })
+    return result
+  }
+  try {
+    for (const species of colors.keys()) {
+      const other = (species + 1) % colors.length
+      const original = character(k, scene, species)
+      const duplicate = character(k, scene, species, other)
+      assert.deepEqual(palette(original.head), palette(duplicate.head))
+      const first = new T.Color(colors[species]).getHex()
+      const second = new T.Color(colors[other]).getHex()
+      const parts = palette(original.body)
+      assert.ok(parts.includes(first))
+      assert.deepEqual(palette(duplicate.body), parts.map((color) => (color === first ? second : color)))
+    }
+  } finally {
+    k.dispose()
+  }
+})
 
 test('A caminhada acelera e freia sem prolongar o trajeto entre praças', () => {
   assert.equal(pathProgress(0, 2), 0)
@@ -141,7 +173,7 @@ test('As viagens passam por mar aberto ou acima do cenário, com embarque e pous
   }
 })
 
-test('Após o aceno o morador retoma a pose original, inclusive quando a câmera troca de ilha', () => {
+test('Após o aceno o morador retoma a pose original, inclusive quando a câmera troca de bairro', () => {
   const k = kit(),
     scene = new T.Scene()
   try {

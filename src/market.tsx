@@ -1,4 +1,4 @@
-import { holdings, money, value, type Lot, type Player, type Room } from '../shared/game'
+import { holdings, isCity, money, value, type Lot, type Player, type Room } from '../shared/game'
 import { marketQuote } from '../shared/market'
 
 export function signedMoney(amount: number) {
@@ -14,6 +14,7 @@ export function MarketDetails({ g, tile }: { g: Room; tile: number }) {
   if (!g.market) return null
   const lot = g.lots[tile]
   const q = marketQuote(g, tile)
+  const area = isCity(g) ? 'no bairro' : 'na ilha'
   return (
     <div className="market-details">
       <strong>
@@ -27,8 +28,8 @@ export function MarketDetails({ g, tile }: { g: Room; tile: number }) {
       {g.status === 'playing' && (
         <>
           <p>
-            {q.visits} {q.visits === 1 ? 'parada' : 'paradas'} na ilha · {q.kindVisits} no setor · {q.rivals}{' '}
-            {q.rivals === 1 ? 'concorrente' : 'concorrentes'} na ilha
+            {q.visits} {q.visits === 1 ? 'parada' : 'paradas'} {area} · {q.kindVisits} no setor · {q.rivals}{' '}
+            {q.rivals === 1 ? 'concorrente' : 'concorrentes'} {area}
           </p>
           <p>
             {lot ? 'Projeção' : 'Projeção se comprar'} até o fechamento · Renda {money(q.income)} · Variação
@@ -69,7 +70,8 @@ export function MarketPortfolio({ g, me }: { g: Room; me: Player }) {
         </p>
       )}
       <p>
-        As paradas na ilha e no setor aumentam a procura. Imóveis do mesmo setor na ilha disputam o público.
+        As paradas {isCity(g) ? 'no bairro' : 'na ilha'} e no setor aumentam a procura. Imóveis do mesmo
+        setor {isCity(g) ? 'no mesmo bairro' : 'na mesma ilha'} disputam o público.
       </p>
     </section>
   )

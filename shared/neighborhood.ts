@@ -300,11 +300,20 @@ export const activityNames: Record<Activity, string> = {
   sums: 'Soma da sorte',
   square: 'Eventos da praça',
 }
-export const offers = [
+const offers = [
   { name: 'Tênis veloz', info: '+2 passos na próxima rolagem' },
   { name: 'Passe dourado', info: 'Um atalho grátis' },
   { name: 'Capa de chuva', info: 'Cobertura de até R$ 90 no próximo aluguel' },
 ]
+const kitDiscount = 70
+const cityOffers = [
+  offers[0],
+  { name: 'Kit de reforma', info: 'Até R$ ' + kitDiscount + ' de desconto na próxima melhoria paga' },
+  offers[2],
+]
+export function offersFor(city = false) {
+  return city ? cityOffers : offers
+}
 export const interventions = [
   {
     name: 'Balão clandestino',
@@ -436,19 +445,22 @@ export function solves(race: Race, indices: number[]) {
     ? indices.every((n, i) => race.board[n] === i + 1)
     : indices.reduce((sum, i) => sum + race.board[i], 0) === race.target
 }
-export function trade(p: Player, option: number, pick: Draw) {
+export function trade(p: Player, option: number, pick: Draw, city = false) {
   const perks = (p.perks ??= {})
   p.cash -= itemCost
-  const item = offers[option]
+  const item = offersFor(city)[option]
   if (pick(10) < 7) {
     perks.delay = (perks.delay ?? 0) + 1
     return {
       title: item.name + ' com defeito',
-      detail: 'Você pagou R$ 25 e perdeu tempo. Um passo a menos na próxima jogada.',
+      detail: 'Você pagou R$ ' + itemCost + ' e perdeu tempo. Um passo a menos na próxima jogada.',
     }
   }
   if (option === 0) perks.boost = (perks.boost ?? 0) + 2
-  if (option === 1) perks.passes = (perks.passes ?? 0) + 1
+  if (option === 1) {
+    if (city) perks.discount = (perks.discount ?? 0) + kitDiscount
+    else perks.passes = (perks.passes ?? 0) + 1
+  }
   if (option === 2) perks.cover = (perks.cover ?? 0) + 90
   return { title: item.name, detail: 'Funcionou! ' + item.info + '.' }
 }

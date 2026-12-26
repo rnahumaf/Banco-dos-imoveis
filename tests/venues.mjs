@@ -7,7 +7,8 @@ const visits = [
   { tile: 2, from: 0, tiles: [1, 2], title: 'Luzes do palco', picks: [1, 3, 5], cash: 40 },
   { tile: 33, from: 18, tiles: [33, 34], title: 'Pedido no balcão', picks: [0, 0, 1, 1, 2], cash: 30 },
   { tile: 19, from: 18, tiles: [19, 20], title: 'Uma sala para cada cliente', picks: [2, 1, 0], tax: 55 },
-  { tile: 35, from: 33, tiles: [34, 35], title: 'Malas para o trem', picks: [3, 0, 1, 4, 7, 8, 5, 2], passes: 2 },
+  { tile: 35, from: 33, tiles: [34, 35], title: 'Malas para o trem', picks: [3, 0, 1, 4, 7, 8, 5, 2], discount: 85 },
+  { tile: 24, from: 0, tiles: [24, 25], title: 'Embarque das malas', picks: [7, 6, 3, 4, 5, 2, 1, 0], option: 1, discount: 45 },
 ]
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
@@ -33,10 +34,12 @@ try {
     await p.locator(inside ? '.map-stage[class~="3d"]' : '.map-stage.detailed:not(.launch)').waitFor()
     assert.equal(await p.evaluate(() => window.coverShown), false)
   }
-  await p.goto('http://127.0.0.1:8788/treino')
+  await p.goto('http://127.0.0.1:8788/treino/classico')
+  await tap('Iniciar treino')
   await p.locator('.street-view').waitFor()
   const initial = await saved()
-  for (const { tile, from, tiles, title, picks, cash, tax, passes } of visits) {
+  assert.equal(initial.market.rules, 11)
+  for (const { tile, from, tiles, title, picks, cash, tax, discount, option = 0 } of visits) {
     const g = structuredClone(initial)
     g.stage = 'explore'
     g.walk = { tiles, index: tiles.indexOf(tile) }
@@ -49,6 +52,7 @@ try {
     await tap(/^Entrar · /)
     const venue = p.getByRole('dialog', { name: title })
     await venue.waitFor()
+    if (discount) assert.match(await venue.innerText(), /desconto na próxima melhoria/)
     const first = await saved()
     assert.equal(first.walk.inside.tile, tile)
     assert.deepEqual(first.market.visits, [])
@@ -80,7 +84,12 @@ try {
     }
     await tap('Ver ganhos')
     const offers = p.getByRole('dialog', { name: 'Ganhos da atividade' })
-    await offers.locator('.venue-offers button').first().tap()
+    const reward = offers.locator('.venue-offers button').nth(option)
+    if (discount) {
+      assert.ok((await reward.innerText()).includes('R$ ' + discount + ' de desconto na próxima melhoria'))
+      assert.doesNotMatch(await offers.innerText(), /passagem|\bpasses?\b/i)
+    }
+    await reward.tap()
     const wallet = await saved()
     assert.equal(wallet.turn, 0)
     assert.deepEqual(wallet.market.visits, [])
@@ -91,16 +100,17 @@ try {
     assert.equal(next.walk, undefined)
     assert.deepEqual(next.market.visits, [tile])
     const earned = next.players[0].cash - wallet.players[0].cash
-    // A rota do café entra pelo atalho. A da estação começa depois da bifurcação.
+    // O café e o porto ficam depois de um atalho. A rota da estação começa dentro do trecho.
     if (cash) assert.equal(earned, cash - (tile === 33 ? 43 : 0))
     if (tax) assert.equal(next.players[0].perks.tax, tax)
-    if (passes) {
-      assert.equal(next.players[0].perks.passes, passes)
-      assert.equal(earned, -22)
+    if (discount) {
+      assert.equal(next.players[0].perks.discount, discount)
+      assert.equal(next.players[0].perks.passes, undefined)
+      assert.equal(earned, tile === 35 ? -22 : -43)
     }
   }
   assert.deepEqual(failures, [])
-  console.log('OK · quatro atividades, prévia, recarga, rotação, confirmação e efeito no caixa ou mochila.')
+  console.log('OK · cinco atividades, prévia, recarga, rotação, confirmação e efeito no caixa ou mochila.')
 } finally {
   await browser.close()
 }

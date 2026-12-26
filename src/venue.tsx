@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, MessageCircle, X } from 'lucide-react'
-import { board, money, rentDue, travelBudget, type Action, type Room } from '../shared/game'
+import { board, isCity, money, rentDue, travelBudget, type Action, type Room } from '../shared/game'
 import { residents, taskReward } from '../shared/neighborhood'
 import { outcomes, venueAt, workAt, workOffers } from '../shared/venues'
-import { interiorMusic, playAction } from './audio'
+import { playAction } from './audio'
 import { activities, VenueGame, type Puzzle } from './venueGame'
 import './venue.css'
 
@@ -40,7 +40,8 @@ export function Venue({ g, busy, move }: Props) {
   const [, , , task, target, request] = residents[tile]
   const canAccept = !player.mission && !player.completed?.includes(tile)
   const funds = travelBudget(g)
-  const offers = workOffers(tile)
+  const city = isCity(g)
+  const offers = workOffers(tile, city)
   const selected = choice === undefined ? undefined : offers[choice]
   const cash = funds.cash - (selected?.cost ?? 0) + (selected?.benefit === 'cash' ? selected.amount : 0)
   const rival = g.lots[tile] && g.lots[tile].owner !== player.id
@@ -54,10 +55,6 @@ export function Venue({ g, busy, move }: Props) {
     rewards: 'Ganhos da atividade',
   }[page]
 
-  useEffect(() => {
-    interiorMusic(setting)
-    return () => interiorMusic(null)
-  }, [setting])
   useLayoutEffect(() => {
     const el = modal.current!
     el.showModal()
@@ -138,7 +135,7 @@ export function Venue({ g, busy, move }: Props) {
         <div className="venue-body" key={page}>
           {page === 'game' &&
             (game ? (
-              <VenueGame {...{ game, picks, setting, choose }} />
+              <VenueGame {...{ game, picks, setting, city, choose }} />
             ) : (
               <p>Não foi possível retomar a atividade. Volte à rua e entre de novo para recomeçar.</p>
             ))}

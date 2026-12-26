@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { act, board, create, expire, join, rentDue, travelBudget, view, type Game } from '../shared/game'
+import {
+  act,
+  board,
+  cost,
+  create,
+  expire,
+  isCity,
+  join,
+  operations,
+  rentDue,
+  travelBudget,
+  view,
+  type Game,
+} from '../shared/game'
 import { residents, type Walk } from '../shared/neighborhood'
 import { exits } from '../shared/routes'
 import { changeDoor, chooseWork, quoteWork, venueAt, workAt, workOffers } from '../shared/venues'
@@ -32,8 +45,10 @@ const answers = {
     [2, 3, 4],
   ],
 }
-function open(tile: number) {
+function open(tile: number, edition = 11) {
   const g = create('SALA', { id: 'a', name: 'Ana' }, { name: 'Centro', rounds: 8, hours: 1 })
+  if (edition === 9) delete g.market
+  if (edition === 10) delete g.market!.rules
   join(g, { id: 'b', name: 'Bia' })
   act(g, 'a', { type: 'start' }, 0)
   const from = board.findIndex((_, i) => exits(i).includes(tile))
@@ -66,9 +81,13 @@ test('Todas as variações dos 36 estabelecimentos podem ser resolvidas individu
         assert.equal(quoteWork(w, 0), undefined, place.name)
         assert.ok(chooseWork(w, tile, option), place.name)
       }
-      assert.deepEqual([quoteWork(w, 0), quoteWork(w, 1)], workOffers(tile))
-      assert.notEqual(quoteWork(w, 0)!.benefit, quoteWork(w, 1)!.benefit)
-      assert.equal(quoteWork(w, 2), undefined)
+      for (const city of [false, true]) {
+        const offers = workOffers(tile, city)
+        assert.deepEqual([quoteWork(w, 0, city), quoteWork(w, 1, city)], offers)
+        assert.notEqual(offers[0].benefit, offers[1].benefit)
+        assert.equal(quoteWork(w, 2, city), undefined)
+        if (city) assert.ok(offers.every((offer) => offer.benefit !== 'passes'))
+      }
     }
     assert.equal(variants.size, 3)
   }
@@ -112,7 +131,7 @@ test('A reconexão preserva cada escolha, a recompensa substitui a compra e o al
         assert.equal(next.deadline, deadline)
         g = next
       }
-      const reward = quoteWork(g.walk!, option)!
+      const reward = quoteWork(g.walk!, option, isCity(g))!
       assert.throws(() => confirm(g, 3))
       confirm(g, option)
       const player = g.players[0]
@@ -130,6 +149,46 @@ test('A reconexão preserva cada escolha, a recompensa substitui a compra e o al
       } else assert.equal(g.lots[tile], undefined)
       assert.equal(g.turn, 1)
     }
+})
+test('Estação e porto oferecem desconto na cidade e preservam os passes da V9 e da V10', () => {
+  for (const edition of [9, 10, 11]) {
+    for (const [tile, option, price, discount, passes] of [
+      [35, 0, 22, 85, 2],
+      [24, 1, 0, 45, 1],
+    ]) {
+      const g = open(tile, edition)
+      const p = g.players[0]
+      p.perks = { discount: 20 }
+      const city = edition === 11
+      const offers = workOffers(tile, city)
+      const other = offers[1 - option]
+      assert.equal(other.cost, 0)
+      assert.equal(other.benefit, tile === 35 ? 'lap' : 'cash')
+      assert.equal(other.amount, tile === 35 ? 60 : 35)
+      for (const step of solve(g.walk!)) play(g, step)
+      const quote = quoteWork(g.walk!, option, isCity(g))!
+      assert.deepEqual(quote, offers[option])
+      assert.equal(quote.cost, price)
+      assert.equal(quote.benefit, city ? 'discount' : 'passes')
+      assert.equal(quote.amount, city ? discount : passes)
+      if (city) assert.equal(quote.detail, 'Até R$ ' + discount + ' de desconto na próxima melhoria paga')
+      else assert.deepEqual(quote, quoteWork(g.walk!, option))
+      const { cash } = travelBudget(g)
+      confirm(g, option)
+      assert.equal(p.cash, cash - price)
+      assert.ok(g.report?.detail.includes(quote.detail))
+      assert.equal(p.perks.passes, city ? undefined : passes)
+      const balance = 20 + (city ? discount : 0)
+      assert.equal(p.perks.discount, balance)
+      g.turn = 0
+      g.lots[10] = { owner: p.id, level: 0 }
+      const due = cost(10) - balance
+      assert.equal(operations(g, 10).find((op) => op.type === 'improve')?.price, due)
+      act(g, p.id, { type: 'improve', tile: 10 }, 6)
+      assert.equal(p.cash, cash - price - due)
+      assert.equal(p.perks.discount, undefined)
+    }
+  }
 })
 test('Saldo após o atalho limita o pedido. O prazo descarta a atividade sem confirmação', () => {
   const g = open(33)

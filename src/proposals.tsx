@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
-import { board, holdings, money, starLabel, value, type Action, type Player, type Room } from '../shared/game'
+import { holdings, money, starLabel, value, type Action, type Player, type Room } from '../shared/game'
 import {
   canOffer,
+  propertyName,
   proposalError,
   proposalValue,
   type Proposal,
@@ -65,7 +66,7 @@ function Exchange({ g, give, want }: { g: Room; give: ProposalSide; want: Propos
           <dd>
             {side.tiles.map((i) => (
               <div key={i}>
-                <b>{board[i].name}</b>
+                <b>{propertyName(g, i)}</b>
                 <span>{condition(g, i)}</span>
               </div>
             ))}
@@ -97,9 +98,10 @@ function Pending({ g, id, busy, move, p }: Props & { p: Proposal }) {
   })
   const error = proposalError(g, p.to, response('accept'))
   const deadline =
-    p.expiresRound > g.rounds
+    !g.manaus && p.expiresRound > g.rounds
       ? 'Até o fim da partida'
-      : 'Até o fim do ' + (incoming ? 'seu turno' : 'turno de ' + name) + ' na rodada ' + p.expiresRound
+      : 'Até o fim do ' + (incoming ? 'seu turno' : 'turno de ' + name) +
+        (g.manaus ? ' no ciclo ' : ' na rodada ') + p.expiresRound
   const title = incoming ? 'Proposta de ' + name : 'Proposta para ' + name
   const confirm = { accept: 'Confirmar troca', cancel: 'Cancelar proposta', decline: 'Recusar proposta' }
   useEffect(() => {
@@ -123,7 +125,9 @@ function Pending({ g, id, busy, move, p }: Props & { p: Proposal }) {
         </p>
       ) : (
         <p className="deal-note">
-          {closed
+          {g.manaus
+            ? 'Aceitar custa 1 ponto de ação. O novo dono recebe a receita e assume a manutenção no fechamento deste ciclo.'
+            : closed
             ? 'O novo dono paga o IPTU. Imóveis interditados só rendem aluguel após o reparo.'
             : give.tiles.length && want.tiles.length
               ? 'Os novos donos recebem os aluguéis e pagam o IPTU.'
@@ -197,12 +201,12 @@ function SideEditor({
       {side.tiles.map((i) => (
         <div className="deal-property" key={i}>
           <span>
-            <b>{board[i].name}</b>
+            <b>{propertyName(g, i)}</b>
             <span className="deal-caption">{condition(g, i)}</span>
           </span>
           <button
             type="button"
-            aria-label={'Retirar ' + board[i].name}
+            aria-label={'Retirar ' + propertyName(g, i)}
             onClick={() => change({ ...side, tiles: side.tiles.filter((j) => j !== i) })}
           >
             <X aria-hidden="true" />
@@ -220,7 +224,7 @@ function SideEditor({
           </option>
           {options.map((i) => (
             <option key={i} value={i} disabled={!!g.lots[i].mortgage}>
-              {board[i].name} · {g.lots[i].mortgage ? 'Com hipoteca' : money(value(g, i))}
+              {propertyName(g, i)} · {g.lots[i].mortgage ? 'Com hipoteca' : money(value(g, i))}
             </option>
           ))}
         </select>
@@ -257,7 +261,7 @@ function Compose({
     if (review) heading.current?.focus()
   }, [review])
   if (g.proposalSent)
-    return <p className="deal-note">Você já enviou uma proposta. Pode enviar outra na próxima rodada.</p>
+    return <p className="deal-note">Você já enviou uma proposta. Pode enviar outra {g.manaus ? 'no próximo ciclo' : 'na próxima rodada'}.</p>
   if (review && other)
     return (
       <>
@@ -279,7 +283,7 @@ function Compose({
             Editar
           </button>
           <button className="deal-primary" disabled={busy || !!error} onClick={() => move(action)}>
-            Enviar proposta
+            {g.manaus ? 'Enviar proposta · 1 ação' : 'Enviar proposta'}
           </button>
         </div>
       </>
@@ -336,7 +340,8 @@ function Compose({
             change={(want) => update({ ...draft, want })}
           />
           <p role="status" className="deal-note">
-            {error ?? 'Você pode enviar uma proposta por rodada. Os bens ficam livres até o aceite.'}
+            {error ?? (g.manaus ? 'Enviar ou aceitar custa 1 ação. Você pode enviar uma proposta por ciclo.'
+              : 'Você pode enviar uma proposta por rodada. Os bens ficam livres até o aceite.')}
           </p>
           <div className="deal-actions">
             <button type="submit" className="deal-primary" disabled={busy || !!error}>

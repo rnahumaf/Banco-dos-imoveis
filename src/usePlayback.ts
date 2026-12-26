@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import type { Room } from '../shared/game'
+import { isCity, type Room } from '../shared/game'
 import { journeys } from '../shared/routes'
 import { chime } from './audio'
 import { Playback } from './playback'
@@ -76,7 +76,7 @@ export function usePlayback(room: Room | null, id: string, paused: boolean) {
         return chime(shot.fire || showing.report?.detail.includes('perdeu tempo') ? 'loss' : 'bonus')
       case 'settle':
         return chime(
-          shot.card?.title === 'Festival da ilha'
+          !isCity(showing) && shot.card?.title === 'Festival da ilha'
             ? 'bonus'
             : shot.card?.title === 'Aluguel pago'
               ? 'rent'

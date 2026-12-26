@@ -7,9 +7,12 @@ import {
   bill,
   board,
   create,
+  districtNames,
   expire,
   HOUR,
+  isCity,
   regionOf,
+  festivalPlace,
   festivalReward,
   festival,
   shortcutFare,
@@ -19,13 +22,16 @@ import {
   nextTaxRound,
   ranking,
   rent,
+  travelBudget,
   view,
   worth,
 } from '../shared/game'
 
 const user = (id: string) => ({ id, name: 'Nome ' + id, email: id + '@example.invalid' })
-function setup(n = 3) {
+function setup(n = 3, edition: 9 | 10 | 11 = 11) {
   const g = create('ABCD2345ABCD', user('0'), { name: 'Partida', hours: 168, rounds: 8 })
+  if (edition === 9) delete g.market
+  if (edition === 10) delete g.market!.rules
   for (let i = 1; i < n; i++) join(g, user(String(i)))
   return g
 }
@@ -100,7 +106,9 @@ test('prazo vencido resolve caminho e compra respeitando preferência do jogador
   act(g, '0', { type: 'roll' }, 36, () => 1)
   assert.equal(expire(g, 168 * HOUR), 1)
   assert.equal(g.players[0].pos, 6)
-  assert.equal(g.players[0].cash, 1800 + 150 + festivalReward - shortcutFare)
+  assert.equal(g.players[0].cash, 1800 + 150 - shortcutFare)
+  assert.equal(g.players[0].stamps, undefined)
+  assert.equal(g.last?.prize, undefined)
   assert.equal(g.last?.n, 1)
   assert.equal(g.turn, 1)
   assert.equal(g.deadline, 336 * HOUR)
@@ -121,8 +129,9 @@ test('viagens levam ao destino e permitem pagar o aluguel sem volta fictícia', 
     assert.equal(g.last?.travel, from)
     act(g, '0', { type: 'pay' }, 3)
     const charge = from >= 24 ? shortcutFare : 0
-    const reward = regionOf(to) === festival(g.round) ? festivalReward : 0
-    assert.equal(g.players[0].cash, 1800 - charge + reward - rent(g, to))
+    assert.equal(g.players[0].cash, 1800 - charge - rent(g, to))
+    assert.equal(g.players[0].stamps, undefined)
+    assert.equal(g.last?.prize, undefined)
     assert.equal(g.turn, 1)
   }
 })
@@ -135,12 +144,12 @@ test('mina, colheita e volta pelas rotas internas', () => {
   g.lots[19] = { owner: '1', level: 0 }
   act(g, '0', { type: 'roll' }, 1, () => 0)
   act(g, '0', { type: 'route', way: 1 }, 2, () => 0)
-  assert.equal(g.players[0].cash, 1800 - shortcutFare + festivalReward - 80)
+  assert.equal(g.players[0].cash, 1800 - shortcutFare - 80)
   act(g, '1', { type: 'roll' }, 3, () => 0)
   act(g, '1', { type: 'route', way: 1 }, 4)
   assert.equal(g.lots[19].level, 1)
   act(g, '2', { type: 'roll' }, 5, () => 0)
-  assert.equal(g.players[2].cash, 2100)
+  assert.equal(g.players[2].cash, 1800 + 300 + 60)
   assert.equal(g.players[2].pos, 0)
 })
 test('estado antigo preserva imóveis, compra pendente e regras sem caminho salvo', () => {
@@ -307,11 +316,9 @@ test('prazo de aluguel, remoção do credor e reforma automática', () => {
   expire(g, g.deadline!, () => 0)
   assert.equal(g.lots[4].level, 1)
 })
-function taxAtTurn(withMarket: boolean) {
-  const g = setup(2)
-  if (!withMarket) delete g.market
-  const firstIncome = withMarket ? 10 : 0
-  const secondIncome = withMarket ? 8 : 0
+function taxAtTurn(edition: 9 | 10 | 11) {
+  const g = setup(2, edition)
+  const [firstIncome, secondIncome] = { 9: [0, 0], 10: [10, 8], 11: [11, 10] }[edition]
   act(g, '0', { type: 'start' }, 0)
   g.lots[2] = { owner: '0', level: 1 }
   g.lots[4] = { owner: '0', level: 0, mortgage: 121 }
@@ -341,13 +348,8 @@ function taxAtTurn(withMarket: boolean) {
   act(g, '1', { type: 'roll' }, 4, () => 0)
   assert.equal(g.status, 'finished')
 }
-test('IPTU só no início do turno nas rodadas 3, 5… e insolvência não trava a partida', () => taxAtTurn(false))
-test('O mercado paga renda antes do IPTU e mantém a base do imposto mesmo com desvalorização', () =>
-  taxAtTurn(true))
-
-function taxAfterElimination(withMarket: boolean) {
-  const g = setup()
-  if (!withMarket) delete g.market
+function taxAfterElimination(edition: 9 | 10 | 11) {
+  const g = setup(3, edition)
   act(g, '0', { type: 'start' }, 0)
   g.round = 2
   g.turn = 2
@@ -358,17 +360,19 @@ function taxAfterElimination(withMarket: boolean) {
   act(g, '2', { type: 'roll' }, 1, () => 0)
   assert.equal(g.turn, 1)
   assert.equal(g.players[0].out, true)
-  const balance = 1800 + (withMarket ? 3 : 0) - 11
+  const balance = 1800 + { 9: 0, 10: 3, 11: 7 }[edition] - 11
   assert.equal(g.players[1].cash, balance)
   assert.equal(expire(g, 2), 0)
   assert.equal(g.players[1].cash, balance)
 }
-test('O IPTU elimina quem não tem como pagar e passa ao próximo sem cobrar duas vezes', () =>
-  taxAfterElimination(false))
-test('A eliminação por IPTU preserva a renda e a cobrança única de quem joga em seguida', () =>
-  taxAfterElimination(true))
-test('passaporte dá um único bônus e o festival muda os aluguéis por ilha', () => {
-  const g = setup()
+for (const edition of [9, 10, 11] as const) {
+  test(`V${edition} · A renda entra antes do IPTU nas rodadas ímpares e a desvalorização não reduz o imposto`, () =>
+    taxAtTurn(edition))
+  test(`V${edition} · A eliminação por IPTU preserva a renda e a cobrança única de quem joga em seguida`, () =>
+    taxAfterElimination(edition))
+}
+test('O passaporte antigo dá um único bônus e o festival muda os aluguéis por ilha', () => {
+  const g = setup(3, 10)
   act(g, '0', { type: 'start' }, 0)
   g.players[0].stamps = [1, 2, 3]
   assert.equal(rent(g, 7), 75)
@@ -400,8 +404,8 @@ test('Passeio usa um único dado e só paga na rolagem válida, mesmo com descon
   const saved: typeof g = JSON.parse(JSON.stringify(g))
   expire(saved, saved.deadline!, () => 5)
   assert.equal(saved.players[0].pos, 1)
-  assert.equal(saved.players[0].cash, 1800 + strollReward - board[1].price + 12)
-  assert.match(saved.special!.detail, /R\$ 12/)
+  assert.equal(saved.players[0].cash, 1800 + strollReward - board[1].price + 30)
+  assert.match(saved.special!.detail, /R\$ 30/)
   assert.equal(saved.turn, 1)
   expire(saved, saved.deadline!, () => 2)
   assert.equal(saved.last!.dice.length, 2)
@@ -444,8 +448,8 @@ test('O seguro paga uma vez ao dono e o visitante deve a multa e o reparo', () =
   assert.equal(g.players[1].cash, 1800 + price)
 })
 
-test('O festival paga na chegada uma vez por edição, inclusive após viagem', () => {
-  const g = setup()
+test('Em salas antigas, o festival paga na chegada uma vez por edição, inclusive após viagem', () => {
+  const g = setup(3, 9)
   act(g, '0', { type: 'start' }, 0)
   const p = g.players[0]
   function visit(round: number) {
@@ -463,4 +467,60 @@ test('O festival paga na chegada uma vez por edição, inclusive após viagem', 
   assert.equal(visit(2), 0)
   assert.equal(visit(3), 0)
   assert.equal(visit(9), festivalReward)
+})
+
+test('O festival da cidade aumenta o aluguel do bairro sem pagar pela visita', () => {
+  const g = setup()
+  assert.ok(isCity(g))
+  assert.deepEqual(districtNames, ['Orla', 'Centro', 'Vila das Artes', 'Vale do Café'])
+  assert.deepEqual(
+    [7, 1, 3, 5].map((round) => festivalPlace({ round, market: g.market })),
+    ['na Orla', 'no Centro', 'na Vila das Artes', 'no Vale do Café'],
+  )
+  const p = g.players[0]
+  p.pos = 6
+  g.lots[7] = { owner: '1', level: 0 }
+  act(g, '0', { type: 'start' }, 0)
+  act(g, '0', { type: 'roll', free: true }, 1, () => 0)
+  act(g, '0', { type: 'route', way: 0 }, 2)
+  assert.equal(regionOf(p.pos), festival(g.round))
+  assert.equal(rent(g, 7), 75)
+  assert.equal(rent({ ...g, round: 3 }, 7), 60)
+  assert.equal(travelBudget(g).bonus, 0)
+  act(g, '0', { type: 'visit', mode: 'enter' }, 3)
+  assert.equal(g.stage, 'rent')
+  assert.equal(p.cash, 1800)
+  assert.equal(p.stamps, undefined)
+  assert.equal(p.festivalVisit, undefined)
+  act(g, '0', { type: 'pay' }, 4)
+  assert.equal(p.cash, 1725)
+  assert.equal(g.players[1].cash, 1875)
+})
+
+test('O orçamento do balão prevê a missão e só inclui os prêmios antigos nas salas V9 e V10', () => {
+  for (const edition of [9, 10, 11] as const) {
+    const g = setup(3, edition)
+    const p = g.players[0]
+    p.pos = 1
+    p.stamps = [0, 2, 3]
+    p.mission = { from: 8, target: 10 }
+    act(g, '0', { type: 'start' }, 0)
+    act(g, '0', { type: 'roll', free: true }, 1, () => 0)
+    act(g, '0', { type: 'step', index: 1 }, 2)
+    const before = structuredClone(g)
+    const expected = 60 + (edition === 11 ? 0 : 240 + festivalReward)
+    assert.equal(isCity(g), edition === 11)
+    assert.equal(travelBudget(g).bonus, 0)
+    const forecast = travelBudget(view(g, '0', 2), true)
+    assert.equal(forecast.bonus, expected)
+    assert.deepEqual(g, before)
+    act(g, '0', { type: 'visit', mode: 'enter' }, 3)
+    assert.equal(p.pos, 10)
+    assert.equal(p.cash, 1800 + expected)
+    assert.equal(p.cash, forecast.cash)
+    assert.deepEqual(p.completed, [8])
+    assert.deepEqual(p.stamps, edition === 11 ? [0, 2, 3] : [0, 2, 3, 1])
+    assert.equal(g.last?.prize, edition === 11 ? undefined : festivalReward)
+    if (edition !== 11) assert.equal(festivalPlace(g), 'em Costa do Sol')
+  }
 })

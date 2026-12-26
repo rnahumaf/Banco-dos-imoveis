@@ -21,19 +21,19 @@ const pulse = (t: number) => Math.sin(MathUtils.clamp(t, 0, 1) * Math.PI) ** 2
 const fur = ['#c67c41', '#237fe6', '#ffb628', '#71c552', '#975e48', '#ff8da9']
 const pale = ['#ffd093', '#ffdd72', '#ffedc2', '#dcf483', '#ffd497', '#ffe6da']
 const ink = '#301e2a'
-export function character(k: Kit, parent: Parent, color: number) {
+export function character(k: Kit, parent: Parent, species: number, accentColor = species) {
   const outer = group(parent),
     body = group(outer),
     head = group(body, 0, 1.02, 0.04)
   const { bulb, disc, ring } = k
-  const coat = fur[color],
-    belly = pale[color],
-    accent = colors[color]
-  const bird = color === 1,
-    cat = color === 2,
-    turtle = color === 3,
-    monkey = color === 4,
-    boto = color === 5
+  const coat = fur[species],
+    belly = pale[species],
+    accent = colors[accentColor]
+  const bird = species === 1,
+    cat = species === 2,
+    turtle = species === 3,
+    monkey = species === 4,
+    boto = species === 5
   bulb(body, coat, 0, 0.48, 0, 0.395, 0.445, 0.34)
   bulb(body, belly, 0, 0.47, 0.133, 0.29, 0.34, 0.235)
   if (turtle) {
@@ -86,7 +86,7 @@ export function character(k: Kit, parent: Parent, color: number) {
       }
       bulb(head, belly, 0, -0.116, 0.365, cat ? 0.31 : 0.293, 0.195, 0.173)
       bulb(head, ink, 0, -0.049, 0.52, monkey ? 0.057 : 0.092, 0.059, 0.043)
-      if (color === 0) {
+      if (species === 0) {
         bulb(head, white, -0.046, -0.208, 0.508, 0.046, 0.057, 0.023)
         bulb(head, white, 0.046, -0.208, 0.508, 0.046, 0.057, 0.023)
       }
@@ -105,7 +105,7 @@ export function character(k: Kit, parent: Parent, color: number) {
     const foot = group(outer, side * 0.165, 0.282, 0),
       arm = group(body, side * 0.324, 0.617, 0)
     bulb(foot, bird ? sun : coat, 0, -0.028, -0.026, 0.118, 0.172, 0.139)
-    bulb(foot, bird ? sun : color === 0 ? '#955029' : coat, 0, -0.155, 0.047, 0.152, 0.126, 0.198)
+    bulb(foot, bird ? sun : species === 0 ? '#955029' : coat, 0, -0.155, 0.047, 0.152, 0.126, 0.198)
     bulb(arm, bird ? '#1950af' : coat, side * 0.061, -0.149, 0.024, 0.109, 0.22, 0.147).rotation.z =
       side * 0.36
     limbs.push({ arm, foot, side })
@@ -149,7 +149,7 @@ export function character(k: Kit, parent: Parent, color: number) {
     pace = reduced ? 0 : MathUtils.damp(pace, walking ? 1 : 0, walking ? 14 : 19, dt)
     contact = reduced ? 0 : MathUtils.damp(contact, held ? 1 : 0, 15, dt)
     if (walking && stride !== undefined) step = stride
-    const phase = time * 2.693 + color
+    const phase = time * 2.693 + accentColor
     const breath = reduced ? 0 : Math.sin(phase) * (1 - pace)
     const gait = Math.sin(step) * pace
     const support = Math.cos(step) * pace
@@ -184,7 +184,7 @@ export function character(k: Kit, parent: Parent, color: number) {
       -0.09 * wave + 0.065 * bow,
     )
     head.position.y = 1.04 + 0.018 * pace + breath * 0.021
-    eyes.scale.y = reduced ? 1 : 1 - 0.96 * pulse(((time + color * 0.72) % 4.17) / 0.16)
+    eyes.scale.y = reduced ? 1 : 1 - 0.96 * pulse(((time + accentColor * 0.72) % 4.17) / 0.16)
     for (const { foot, arm, side } of limbs) {
       const swing = side * gait
       const raise = Math.max(0, -side * support)

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   HOUR,
   board,
-  festival,
+  festivalPlace,
   festivalReward,
-  islandNames,
+  isCity,
   money,
   nextTaxRound,
   rentDue,
@@ -16,6 +16,9 @@ import {
 import { training } from './client'
 import type { Panel, Show } from './common'
 import { signedMoney } from './market'
+import { cityEvent } from '../shared/manaus/business'
+import { legacyRank } from '../shared/manaus/projects'
+import { places } from '../shared/manaus/map'
 
 type Reading = { sequence: number; round: number; turn: number; proposal: number }
 type Journal = { key: string; seen?: Reading; opening: boolean }
@@ -80,16 +83,10 @@ export function useReturn(g: Room | null, id: string, panel: Panel | null, show:
       : g.lastTurn
         ? sequence > g.lastTurn.logSeq
         : g.round > 1
-    if (
-      entry.opening &&
-      !panel &&
-      (g.status === 'finished' ||
-        (g.status === 'playing' &&
-          g.stage !== 'challenge' &&
-          g.stage !== 'explore' &&
-          (g.players[g.turn].id !== id || g.stage === 'roll'))) &&
-      progressed
-    )
+    const canRead = g.manaus || (g.stage !== 'challenge' && g.stage !== 'explore' &&
+      (g.players[g.turn].id !== id || g.stage === 'roll'))
+    if (entry.opening && !panel && progressed &&
+        (g.status === 'finished' || (g.status === 'playing' && canRead)))
       show('recap')
     entry.opening = false
     const { round, turn } = g
@@ -124,13 +121,14 @@ export function Recap({ g, id, show }: { g: Room; id: string; show: Show }) {
   const entries = g.log.slice(0, count)
   const last = g.market?.last.find((result) => result.owner === id)
   const nextTax = nextTaxRound(g, me)
-  const taxes = taxDue(g, me)
+  const taxes = g.manaus ? 0 : taxDue(g, me)
+  const journal = g.manaus?.journals[id]
   const due = mine && g.stage === 'rent' ? rentDue(g, me) : 0
   const turn = ended ? 'Fim de partida' : mine ? 'Sua vez' : 'Vez de ' + g.players[g.turn].name
   return (
     <section className="recap">
       <p className="guide-caption">
-        Rodada {g.round} de {g.rounds} · {turn}
+        {g.manaus ? 'Ciclo ' + g.round : 'Rodada ' + g.round + ' de ' + g.rounds} · {turn}
       </p>
       <div className="recap-totals">
         <div>
@@ -148,7 +146,7 @@ export function Recap({ g, id, show }: { g: Room; id: string; show: Show }) {
       </div>
       <p>
         {previous
-          ? 'Variações desde sua jogada na rodada ' +
+          ? (g.manaus ? 'Variações desde sua jogada no ciclo ' : 'Variações desde sua jogada na rodada ') +
             previous.round +
             '. Saldo atual de ' +
             money(me.cash) +
@@ -165,7 +163,16 @@ export function Recap({ g, id, show }: { g: Room; id: string; show: Show }) {
             : ' e mantiveram o valor.'}
         </p>
       )}
-      {!ended && !me.out && (
+      {!ended && journal && (
+        <div className="guide-detail">
+          <p>{places[me.pos].name} · Legado {legacyRank(g, id)}/4 · Reputação {journal.reputation}</p>
+          <p>{cityEvent(g.round).name}. {cityEvent(g.round).detail}</p>
+          {journal.contract && (
+            <p>Chegue a {places[journal.contract.target].name} até o ciclo {journal.contract.due} para receber {money(journal.contract.reward)}.</p>
+          )}
+        </div>
+      )}
+      {!g.manaus && !ended && !me.out && (
         <div className="guide-detail">
           {!!due && (
             <p>
@@ -179,8 +186,8 @@ export function Recap({ g, id, show }: { g: Room; id: string; show: Show }) {
             </p>
           )}
           <p>
-            Festival em {islandNames[festival(g.round)]} · Aluguel +25%.
-            {!wonFestival(me, g.round) && ' A primeira visita rende ' + money(festivalReward) + '.'}
+            Festival {festivalPlace(g)} · Aluguel +25%.
+            {!isCity(g) && !wonFestival(me, g.round) && ' A primeira visita rende ' + money(festivalReward) + '.'}
           </p>
         </div>
       )}

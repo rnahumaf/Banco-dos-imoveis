@@ -68,7 +68,7 @@ const catalog: Record<number, Entry> = {
     'gardens',
     'Troca de mudas',
     12,
-    (n) => `O dono ganha R$ ${n} por ilha onde tem imóveis, incluindo esta.`,
+    (n) => `O dono ganha R$ ${n} por bairro onde tem imóveis, incluindo este.`,
   ],
   16: [
     'bells',
@@ -111,7 +111,7 @@ const catalog: Record<number, Entry> = {
     'cargo',
     'Cais das especiarias',
     25,
-    (n) => `O dono recebe R$ ${n} pelo carregamento e mais R$ 10 por rival na ilha.`,
+    (n) => `O dono recebe R$ ${n} pelo carregamento e mais R$ 10 por rival no bairro.`,
   ],
   26: [
     'fort',
@@ -158,10 +158,18 @@ const catalog: Record<number, Entry> = {
     (n) => `O dono ganha uma passagem gratuita pelo atalho e R$ ${n} na próxima volta.`,
   ],
 }
-export function attraction(i: number, level: number): Attraction {
-  const [kind, title, base, describe] = catalog[i]
+const cityEffects: Partial<Record<Kind, [number, (n: number) => string]>> = {
+  market: [30, (n) => `A feira rende R$ ${n} ao dono.`],
+  bridge: [30, (n) => `O dono ganha até R$ ${n} de desconto na próxima melhoria paga.`],
+  trail: [1, (n) => `O dono ganha ${n} ${n === 1 ? 'passo extra' : 'passos extras'} na próxima rolagem.`],
+  express: [30, (n) => `O dono recebe mais R$ ${n} ao completar a próxima volta.`],
+}
+export function attraction(i: number, level: number, city = false): Attraction {
+  const [kind, title, initial, description] = catalog[i]
+  const [base, describe] = (city && cityEffects[kind]) || [initial, description]
   const amount = base + level * (base < 10 ? 1 : Math.ceil(base / 2))
-  return { kind, title, amount, description: describe(amount) }
+  const name = city && kind === 'express' ? 'Frete expresso' : title
+  return { kind, title: name, amount, description: describe(amount) }
 }
 
 export type Perks = {
@@ -221,7 +229,8 @@ export function activePerks(p: Perks = {}) {
     p.delay && 'Barraca · um passo a menos na próxima jogada',
     p.checkpoint && 'Batida policial · metade da próxima rolagem',
     p.slow && 'Vista do Corcovado · metade da próxima soma, arredondada para cima',
-    p.boost && `+${p.boost} passos ${p.slow || p.checkpoint ? 'após a lentidão' : 'na próxima rolagem'}`,
+    p.boost &&
+      `+${p.boost} ${p.boost === 1 ? 'passo' : 'passos'} ${p.slow || p.checkpoint ? 'após a lentidão' : 'na próxima rolagem'}`,
     p.minimum &&
       `Mínimo de ${p.minimum} passos ${p.slow || p.checkpoint ? 'após a lentidão' : 'na próxima rolagem'}`,
     p.passes && `${p.passes} ${p.passes === 1 ? 'atalho grátis' : 'atalhos grátis'}`,

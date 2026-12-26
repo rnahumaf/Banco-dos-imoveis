@@ -51,9 +51,11 @@ const icons = {
   coffee: Coffee,
   express: Ticket,
 }
-export function Attraction({ tile, level, complete }: { tile: number; level: number; complete?: boolean }) {
-  const { kind, title, description } = attraction(tile, level)
-  const Icon = icons[kind]
+const cityIcons = { ...icons, trail: Footprints, bridge: Wrench, express: Coins }
+type AttractionProps = { tile: number; level: number; city: boolean; complete?: boolean }
+export function Attraction({ tile, level, city, complete }: AttractionProps) {
+  const { kind, title, description } = attraction(tile, level, city)
+  const Icon = (city ? cityIcons : icons)[kind]
   return (
     <div className="attraction">
       <strong>

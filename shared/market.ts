@@ -1,4 +1,4 @@
-import { board, money, regionOf, type Game, type Lot } from './game'
+import { board, log, money, regionOf, type Game, type Lot } from './game'
 
 // Cada atividade reúne oito endereços. Imóveis do mesmo tipo na mesma ilha disputam público.
 const kinds = ['Negócios', 'Cultura', 'Lazer'] as const
@@ -11,6 +11,8 @@ const sectors: Record<number, number> = {
 const addresses = Object.keys(sectors).map(Number)
 type Settlement = { owner: string; income: number; appreciation: number }
 export type Market = {
+  // Os mercados já salvos na V10 não têm este campo. Salas anteriores não têm mercado.
+  rules?: 11
   closed: number
   visits: number[]
   demand: Record<number, number>
@@ -19,7 +21,7 @@ export type Market = {
 type State = Pick<Game, 'lots' | 'players' | 'market'> & { round?: number }
 
 export function createMarket(): Market {
-  return { closed: 0, visits: [], demand: {}, last: [] }
+  return { rules: 11, closed: 0, visits: [], demand: {}, last: [] }
 }
 
 // Só a parada confirmada conta. Abrir o trecho, voltar e consultar o orçamento não geram procura.
@@ -36,6 +38,21 @@ export function onArrival<T extends Pick<Game, 'market' | 'round'>>(g: T, i: num
 const active = (lot: Lot) => !lot.mortgage && (lot.damage ?? 0) < 2
 const clamp = (n: number, limit: number) => Math.max(-limit, Math.min(limit, n))
 export const demandIndex = (g: Pick<Game, 'market'>, i: number) => g.market?.demand[i] ?? 100
+
+function operatingIncome(rules: Market['rules'], price: number, demand: number, lot?: Lot) {
+  const upgrades = lot?.level ?? 0
+  const condition = 1 - (lot?.damage ?? 0) / 2
+  if (rules === 11) {
+    // Em milésimos do preço original. A primeira estrela atende a procura habitual.
+    // A capacidade extra só gera receita sobre a parcela que excede 105% de demanda.
+    const base = 2 * (demand - 65)
+    const extra = upgrades * Math.max(0, demand - 105)
+    return Math.round((price * (base + extra) * condition) / 1000)
+  }
+  // Mantém a ordem de cálculo e o arredondamento da V10 nas salas já abertas.
+  const capital = price * (1 + upgrades / 2)
+  return Math.round((capital * Math.max(0, demand - 75) * condition) / 500)
+}
 
 // O aluguel usa o índice já publicado. Renda e variação patrimonial projetam o fechamento
 // com as paradas e ofertas atuais, sem antecipar o destino de quem ainda não jogou.
@@ -78,9 +95,7 @@ export function marketQuote(g: State, i: number, lot = g.lots[i]) {
   if (lot && !active(lot)) return { ...forecast, income: 0, appreciation: 0 }
 
   const price = board[i].price
-  const capital = price * (1 + (lot?.level ?? 0) / 2)
-  const condition = 1 - (lot?.damage ?? 0) / 2
-  const income = Math.round(capital * Math.max(0, 25 + shift) * condition / 500)
+  const income = operatingIncome(market.rules, price, nextDemand, lot)
   const prior = lot?.appreciation ?? 0
   const variation = Math.round(price * shift / 600)
   const appreciation = clamp(prior + variation, Math.round(price * 0.22)) - prior
@@ -109,7 +124,21 @@ export function closeMarket(g: Game): string | undefined {
     result.income += quote.income
     result.appreciation += quote.appreciation
   }
-  g.market = { closed: g.round, visits: [], demand, last }
+  g.market = { ...market, closed: g.round, visits: [], demand, last }
+  // A ordem dá prioridade na escolha dos imóveis. Compensa uma só vez, sem afetar
+  // o caixa da primeira jogada nem confundir o crédito com a renda das escrituras.
+  if (market.rules === 11 && g.round === 1) {
+    // Limite de R$ 300 por mesa. Cinco pessoas somam 10 posições e seis somam 15.
+    const perPosition = g.players.length === 6 ? 20 : 30
+    const credits: string[] = []
+    for (const [position, player] of g.players.entries()) {
+      if (player.out || !position) continue
+      const amount = perPosition * position
+      player.cash += amount
+      credits.push(player.name + ' ' + money(amount))
+    }
+    if (credits.length) log(g, 'Crédito pela ordem de jogo · ' + credits.join(' · '))
+  }
   if (!last.length) return
   const income = last.map((r) => g.players.find((p) => p.id === r.owner)!.name + ' ' + money(r.income))
   return 'Renda dos imóveis na rodada ' + g.round + ' · ' + income.join(' · ')

@@ -6,6 +6,7 @@ import {
   cost,
   create,
   expire,
+  isCity,
   join,
   operations,
   rent,
@@ -23,9 +24,11 @@ import { exits, forks, stretch, remaining } from '../shared/routes'
 import { routeInfo } from '../src/attraction'
 import { changeInProperty } from '../src/ownership'
 
-function offer(tile: number, n = 3) {
+function offer(tile: number, n = 3, edition: 9 | 10 | 11 = 11) {
   const person = (i: number) => ({ id: String(i), name: 'Pessoa ' + i })
   const g = create('SALA', person(0), { hours: 24, rounds: 8, name: 'Viagem' })
+  if (edition === 9) delete g.market
+  if (edition === 10) delete g.market!.rules
   for (let i = 1; i < n; i++) join(g, person(i))
   act(g, '0', { type: 'start' }, 0)
   g.players[0].pos = tile
@@ -39,14 +42,20 @@ test('Cada um dos 24 imóveis tem uma atração na compra e em cada nova estrela
   for (const [i, t] of board.entries()) {
     if (!t.price) continue
     const g = offer(i)
-    titles.add(attraction(i, 0).title)
+    const city = isCity(g)
+    titles.add(attraction(i, 0, city).title)
     for (let level = 0; level <= 2; level++) {
       const before = structuredClone(view(g, '0', level))
+      const card = attraction(i, level, city)
+      assert.doesNotMatch(
+        card.title + ' ' + card.description,
+        /ilha|passaporte|carimbo|passagem gratuita|passe gratuito|\bbilhete\b/i,
+      )
       if (!level) buy(g)
       else {
         g.turn = 0
         g.improved = false
-        assert.ok(attraction(i, level).amount > attraction(i, level - 1).amount)
+        assert.ok(card.amount > attraction(i, level - 1, city).amount)
         act(g, '0', { type: 'improve', tile: i }, 2 + level)
       }
       const special = changeInProperty(before, view(g, '0', level + 1))?.special
@@ -54,7 +63,7 @@ test('Cada um dos 24 imóveis tem uma atração na compra e em cada nova estrela
       assert.equal(special?.tile, i)
       assert.equal(special?.level, level)
       assert.ok(special?.detail)
-      assert.ok(g.log.some((line) => line.includes(attraction(i, level).title)))
+      assert.ok(g.log.some((line) => line.includes(card.title)))
     }
   }
   assert.equal(titles.size, 24)
@@ -130,8 +139,8 @@ test('O Cristo reduz uma única rolagem, mesmo após recarregar e com bônus gua
       assert.equal(p.cash, 1800 - board[23].price + 35 + 300 + (dice === 1 ? strollReward : 0))
     }
 })
-test('A compra por prazo e a estrela da colheita ativam a atração. A hipoteca e o reparo não repetem o efeito', () => {
-  const g = offer(17)
+test('Na V10, a compra automática e a estrela da colheita dão passes. Hipoteca e reparo não dão', () => {
+  const g = offer(17, 3, 10)
   expire(g, g.deadline!)
   assert.equal(g.players[0].perks?.passes, 1)
   g.turn = 0
@@ -148,6 +157,87 @@ test('A compra por prazo e a estrela da colheita ativam a atração. A hipoteca 
     g.improved = false
     act(g, '0', { type, tile: 17 }, g.deadline! - 1)
     assert.equal(g.special?.serial, 2)
+  }
+})
+
+test('Na cidade, a colheita acumula o desconto da Ponte JK e o atalho cobra a tarifa', () => {
+  const g = offer(17)
+  const p = g.players[0]
+  expire(g, g.deadline!)
+  assert.equal(p.perks?.discount, 30)
+  assert.equal(p.perks?.passes, undefined)
+  g.turn = 0
+  p.pos = 18
+  act(g, p.id, { type: 'roll' }, g.deadline! - 10, () => 0)
+  act(g, p.id, { type: 'route', way: 1 }, g.deadline! - 9)
+  assert.equal(p.cash, 1800 - board[17].price - 43)
+  assert.equal(g.special?.serial, 2)
+  assert.match(g.last!.event!.detail, /Ponte aberta.*R\$ 45/)
+  assert.equal(p.perks?.discount, 75)
+  assert.equal(p.perks?.passes, undefined)
+})
+
+test('Feira, ponte, trilha e expresso da cidade aplicam o valor anunciado em cada estrela', () => {
+  for (const tile of [1, 17, 32, 35]) {
+    for (let level = 0; level < 3; level++) {
+      const g = offer(tile)
+      const p = g.players[0]
+      p.stamps = [0, 1, 3]
+      const amount = tile === 32 ? level + 1 : [30, 45, 60][level]
+      assert.equal(attraction(tile, level, true).amount, amount)
+      if (!level) buy(g)
+      else {
+        g.stage = 'roll'
+        g.lots[tile] = { owner: p.id, level: level - 1 }
+        act(g, p.id, { type: 'improve', tile }, 1)
+      }
+      const balance = 1800 - (level ? cost(tile) : board[tile].price)
+      assert.equal(p.cash, balance + (tile === 1 ? amount : 0))
+      assert.deepEqual(p.stamps, [0, 1, 3])
+      assert.equal(p.perks?.passes, undefined)
+      g.turn = 0
+      if (tile === 17) {
+        g.improved = false
+        g.lots[4] = { owner: p.id, level: 0 }
+        assert.equal(operations(g, 4)[0].price, cost(4) - amount)
+        act(g, p.id, { type: 'improve', tile: 4 }, 2)
+        assert.equal(p.cash, balance - cost(4) + amount)
+        assert.equal(p.perks?.discount, undefined)
+      }
+      if (tile === 32) {
+        p.pos = 0
+        assert.equal(p.perks?.boost, amount)
+        act(g, p.id, { type: 'roll' }, 2, () => 0)
+        assert.equal(g.last?.steps, 2 + amount)
+        assert.equal(p.perks?.boost, undefined)
+      }
+      if (tile === 35) {
+        p.pos = 18
+        assert.equal(p.perks?.lap, amount)
+        act(g, p.id, { type: 'roll' }, 2, () => 1)
+        act(g, p.id, { type: 'route', way: 1 }, 3)
+        assert.equal(p.cash, balance - 43 + 300 + amount)
+        assert.equal(p.perks?.lap, undefined)
+      }
+    }
+  }
+})
+
+test('V9 e V10 mantêm a feira por carimbo, o passaporte da trilha e o passe do expresso', () => {
+  for (const edition of [9, 10] as const) {
+    const market = offer(1, 3, edition)
+    market.players[0].stamps = [0, 2]
+    buy(market)
+    assert.equal(market.players[0].cash, 1800 - board[1].price + 2 * 12)
+    const trail = offer(32, 3, edition)
+    trail.players[0].stamps = [0, 2, 3]
+    buy(trail)
+    assert.deepEqual(trail.players[0].stamps, [0, 2, 3, 1])
+    assert.equal(trail.players[0].cash, 1800 - board[32].price + 240)
+    const express = offer(35, 3, edition)
+    buy(express)
+    assert.equal(express.players[0].perks?.lap, 30)
+    assert.equal(express.players[0].perks?.passes, 1)
   }
 })
 test('O resumo compara trechos inteiros e os passos valem nas duas rotas. O passe só vale na direita', () => {

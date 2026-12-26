@@ -128,9 +128,9 @@ export const islands = [
 ].map((island) => ({ ...island, outline: island.outline.map(([x, z]) => [x * worldScale, z * worldScale]) }))
 export const ground = (i: number) => islands[stops[i][2]].y
 
-export const animals = ['Capivara', 'Arara-azul', 'Onça-pintada', 'Tartaruga', 'Mico', 'Boto-cor-de-rosa']
+export const animals = ['Capivara', 'Arara-azul', 'Onça-pintada', 'Tartaruga', 'Macaco', 'Boto-cor-de-rosa']
 export const themes: Record<number, string> = {
-  0: 'Ganhe R$ 300 a cada volta pelo arquipélago.',
+  0: 'Ganhe R$ 300 a cada volta pela cidade.',
   6: 'O festival lotou as pousadas. Você recebe R$ 150.',
   12: 'Contribua com R$ 100 para as obras da cidade.',
   18: 'O bloco chegou à avenida! Receba R$ 150.',

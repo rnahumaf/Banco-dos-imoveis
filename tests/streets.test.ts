@@ -149,17 +149,40 @@ test('Cada seta fica no piso da saída correta, mesmo quando ganha foco', () => 
   k.dispose()
 })
 
-test('O Raio-X realça somente as casas correspondentes à escolha e usa os valores do jogo', () => {
+test('O festival da cidade realça só os imóveis do bairro e informa o adicional de aluguel', () => {
+  const game = create('TESTE', { id: 'a', name: 'Ana' }, { name: 'Cidade', hours: 24, rounds: 8 })
+  const room = view(game, 'a', 1)
+  for (const [round, place, tiles] of [
+    [1, 'no Centro', [7, 8, 10, 11, 27, 29]],
+    [3, 'na Vila das Artes', [13, 14, 16, 17, 30, 32]],
+    [5, 'no Vale do Café', [19, 20, 22, 23, 33, 35]],
+    [7, 'na Orla', [1, 2, 4, 5, 24, 26]],
+  ] as const) {
+    room.round = round
+    const marks = highlights(room, 'a', 'Festival')
+    assert.deepEqual(marks.flatMap((mark, i) => (mark ? [i] : [])), tiles)
+    for (const i of tiles) {
+      assert.equal(marks[i]?.caption, '+25%')
+      assert.equal(marks[i]?.detail, 'Festival ' + place + ' · aluguel +25%')
+    }
+  }
+})
+
+test('O Raio-X preserva os destaques de cada filtro e o prêmio de visita nas salas antigas', () => {
   const game = create('TESTE', { id: 'a', name: 'Ana' }, { name: 'Ilhas', hours: 24, rounds: 8 })
   join(game, { id: 'b', name: 'Bia' })
   game.lots = { 2: { owner: 'a', level: 1, damage: 1 }, 4: { owner: 'b', level: 0, mortgage: 121 } }
   const room = view(game, 'a', 1)
+  delete room.market!.rules
   const values = (filter: Filter) => highlights(room, 'a', filter)
   const result = (filter: Filter) => values(filter).flatMap((v, i) => (v ? [i] : []))
   assert.deepEqual(
     filters.map((f) => result(f).length),
     [24, 24, 24, 22, 1, 2, 1, 1, 9, 6, 5, 1],
   )
+  assert.deepEqual(result('Festival'), [3, 6, 7, 8, 10, 11, 27, 28, 29])
+  assert.equal(values('Festival')[7]?.detail, 'Festival em Costa do Sol · aluguel +25% · visita +R$ 100')
+  delete room.market
   assert.deepEqual(result('Festival'), [3, 6, 7, 8, 10, 11, 27, 28, 29])
   room.players[0].festivalVisit = 1
   assert.deepEqual(result('Festival'), [7, 8, 10, 11, 27, 29])

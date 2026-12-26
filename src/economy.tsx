@@ -25,9 +25,12 @@ import {
   board,
   shortcutFare,
   strollReward,
+  festivalPlace,
   festivalReward,
   wonFestival,
   festival,
+  districtNames,
+  isCity,
   islandNames,
   money,
   operations,
@@ -175,6 +178,7 @@ export function Decision({
     i = p.pos,
     t = board[i],
     lot = g.lots[i]
+  const city = isCity(g)
   const owner = g.players.find((o) => o.id === lot?.owner)
   const amount = rent(g, i, lot ?? { owner: p.id, level: 0 })
   const due = rentDue(g, p)
@@ -193,7 +197,7 @@ export function Decision({
           <div>
             <strong>{t.name}</strong>
             <p>
-              {places[i].name} · {islandNames[regionOf(i)]}
+              {places[i].name} · {(city ? districtNames : islandNames)[regionOf(i)]}
             </p>
             {owner && <Ownership owner={owner} lot={lot} />}
           </div>
@@ -274,7 +278,7 @@ export function Decision({
         <p>IPTU {money(tax(g, i))} a cada 2 rodadas</p>
         <MarketDetails g={g} tile={i} />
       </div>
-      {g.stage === 'buy' && <Attraction tile={i} level={0} />}
+      {g.stage === 'buy' && <Attraction tile={i} level={0} city={city} />}
       {mine && g.stage === 'buy' && (
         <div className="split">
           <button className="gold" disabled={busy} onClick={() => move({ type: 'buy' })}>
@@ -295,7 +299,7 @@ export function Decision({
       {mine && g.stage === 'manage' && (
         <>
           {operations(g, i).some((o) => o.type === 'improve') && (
-            <Attraction tile={i} level={lot.level + 1} />
+            <Attraction tile={i} level={lot.level + 1} city={city} />
           )}
           <PropertyOps {...{ g, move, busy }} tile={i} />
           <button className="text" disabled={busy} onClick={() => move({ type: 'pass' })}>
@@ -361,6 +365,7 @@ export function Portfolio({ g, me }: { g: Room; me: Player }) {
           <span>Dívidas de aluguel e atalhos</span>
           <b>{money(me.debt ?? 0)}</b>
         </div>
+        {isCity(g) && g.status !== 'finished' && <div>Festival {festivalPlace(g)} · Aluguel +25%</div>}
         {g.status !== 'finished' && next <= g.rounds && (
           <div>
             <span>IPTU estimado · rodada {next}</span>
@@ -370,37 +375,61 @@ export function Portfolio({ g, me }: { g: Room; me: Player }) {
       </section>
       <MarketPortfolio g={g} me={me} />
       {g.status !== 'finished' && <PerkList player={me} />}
-      <div className="passport">
-        <p>
-          Festival em {islandNames[festival(g.round)]} · Rodadas {g.round - (g.round % 2 === 0 ? 1 : 0)} e{' '}
-          {g.round + (g.round % 2)}.{' '}
-          {wonFestival(me, g.round)
-            ? 'Você já recebeu o prêmio desta edição.'
-            : 'Termine uma jogada na ilha para ganhar ' + money(festivalReward) + ' uma vez por edição.'}
-        </p>
-        <h3>
-          <Stamp />
-          Passaporte das ilhas
-        </h3>
-        <div>
-          {islandNames.map((name, i) => (
-            <span key={i} className={stamps(me).includes(i) ? 'stamped' : ''}>
-              <Ticket />
-              {name}
-            </span>
-          ))}
-        </div>
-        <p>
-          {stamps(me).length === 4
-            ? 'Passaporte completo. Você recebeu R$ 240.'
-            : 'Termine uma jogada em cada ilha para receber R$ 240.'}
-        </p>
-      </div>
+      {!isCity(g) && <Passport g={g} me={me} />}
     </>
+  )
+}
+function Passport({ g, me }: { g: Room; me: Player }) {
+  return (
+    <div className="passport">
+      <p>
+        Festival {festivalPlace(g)} · Rodadas {g.round - (g.round % 2 === 0 ? 1 : 0)} e{' '}
+        {g.round + (g.round % 2)}.{' '}
+        {wonFestival(me, g.round)
+          ? 'Você já recebeu o prêmio desta edição.'
+          : 'Termine uma jogada na ilha para ganhar ' + money(festivalReward) + ' uma vez por edição.'}
+      </p>
+      <h3>
+        <Stamp />
+        Passaporte das ilhas
+      </h3>
+      <div>
+        {islandNames.map((name, i) => (
+          <span key={i} className={stamps(me).includes(i) ? 'stamped' : ''}>
+            <Ticket />
+            {name}
+          </span>
+        ))}
+      </div>
+      <p>
+        {stamps(me).length === 4
+          ? 'Passaporte completo. Você recebeu R$ 240.'
+          : 'Termine uma jogada em cada ilha para receber R$ 240.'}
+      </p>
+    </div>
   )
 }
 export function EconomyBar({ g, me, open }: { g: Room; me: Player; open: () => void }) {
   const next = nextTaxRound(g, me)
+  if (isCity(g)) {
+    const event = 'Festival ' + festivalPlace(g) + ' · Aluguel +25%'
+    const payment = me.debt
+      ? 'Dívida de ' + money(me.debt)
+      : next <= g.rounds
+        ? 'IPTU de ' + money(taxDue(g, me)) + ' na rodada ' + next
+        : 'Sem outro IPTU'
+    return (
+      <button
+        className="economy"
+        onClick={open}
+        aria-label="Ver patrimônio"
+        aria-description={event + '. ' + payment}
+      >
+        <span>{event}</span>
+        <span>{payment}</span>
+      </button>
+    )
+  }
   return (
     <button className="economy" onClick={open} aria-label="Ver patrimônio e passaporte">
       <span>

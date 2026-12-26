@@ -6,6 +6,7 @@ import {
   create,
   expire,
   HOUR,
+  isCity,
   join,
   money,
   municipalFee,
@@ -25,8 +26,12 @@ import { routeInfo } from '../src/attraction'
 
 const pick = () => 0
 const resume = (g: Game): Game => JSON.parse(JSON.stringify(g))
-function room(hours = 12) {
+const editions = [9, 10, 11] as const
+type Edition = (typeof editions)[number]
+function room(hours = 12, edition: Edition = 11) {
   const g = create('TESTE', { id: 'a', name: 'Ana' }, { name: 'Orla', rounds: 20, hours })
+  if (edition === 9) delete g.market
+  if (edition === 10) g.market = { closed: 0, visits: [], demand: {}, last: [] }
   join(g, { id: 'b', name: 'Bia' })
   join(g, { id: 'c', name: 'Caio' })
   act(g, 'a', { type: 'start' }, 0)
@@ -38,9 +43,8 @@ function explore(g: Game) {
 }
 
 test('A sala anterior ao mercado retoma a caminhada e conserva a regra de aluguel por vários dias', () => {
-  const old = room()
+  const old = room(12, 9)
   old.lots[1] = { owner: 'c', level: 1 }
-  delete old.market
   explore(old)
   delete old.logSeq
   const g = resume(old)
@@ -87,8 +91,9 @@ test('Só a parada efetiva conta para a demanda, inclusive ao viajar e recarrega
   assert.equal(saved.lots[10].owner, 'a')
 })
 
-test('O relógio de quatro dias e meio produz o mesmo estado que nove vencimentos pontuais', () => {
-  const g = room()
+function compareDeadlines(edition: Edition) {
+  let g = room(12, edition)
+  assert.equal(isCity(g), edition === 11)
   explore(g)
   act(g, 'a', { type: 'door', tile: 1, enter: true }, 3)
   g.lots[17] = { owner: 'c', level: 0 }
@@ -109,17 +114,89 @@ test('O relógio de quatro dias e meio produz o mesmo estado que nove vencimento
   assert.equal(view(saved, 'a', 5).proposals?.length, 0)
   assert.equal(view(saved, 'c', 5).proposals?.length, 1)
   assert.equal(expire(saved, 108 * HOUR, pick), 9)
+  const recovered = resume(saved)
   assert.equal(expire(saved, 108 * HOUR, pick), 0)
-  for (let n = 1; n <= 9; n++) assert.equal(expire(g, n * 12 * HOUR, pick), 1)
+  assert.deepEqual(resume(saved), recovered)
+  for (let n = 1; n <= 9; n++) {
+    assert.equal(expire(g, n * 12 * HOUR, pick), 1)
+    if (n % 3) continue
+    g = resume(g)
+    if (edition === 9) assert.ok(!('market' in g))
+    else {
+      assert.equal(g.market!.closed, n / 3)
+      if (edition === 10) assert.ok(!('rules' in g.market!))
+      else assert.equal(g.market!.rules, 11)
+    }
+  }
   assert.deepEqual(resume(saved), resume(g))
   assert.equal(saved.deadline, 120 * HOUR)
   assert.equal(saved.round, 4)
-  assert.equal(saved.market!.closed, 3)
+  assert.equal(saved.log.filter((line) => line.startsWith('Crédito pela ordem de jogo')).length, edition === 11 ? 1 : 0)
+  if (edition === 9) assert.equal(saved.market, undefined)
+  else assert.equal(saved.market!.closed, 3)
+  // O mesmo percurso inclui a Feira do Açaí, a parada no festival e três fechamentos.
+  if (edition === 9) {
+    assert.deepEqual(saved.players.map((p) => p.cash), [1716, 1662, 1625])
+    assert.equal(rent(saved, 1), 45)
+  }
+  if (edition === 10) {
+    assert.deepEqual(saved.players.map((p) => p.cash), [1734, 1688, 1790])
+    assert.equal(saved.market!.demand[1], 93)
+    assert.equal(saved.lots[1].appreciation, 6)
+    assert.equal(rent(saved, 1), 42)
+  }
+  if (edition === 11) {
+    assert.deepEqual(saved.players.map((p) => p.cash), [1762, 1731, 1788])
+    assert.equal(saved.market!.demand[1], 93)
+    assert.equal(saved.lots[1].appreciation, 6)
+    assert.equal(rent(saved, 1), 42)
+    assert.ok(saved.players.every((p) => p.stamps === undefined && p.festivalVisit === undefined))
+  }
   assert.equal(saved.walk, undefined)
   assert.equal(saved.proposals?.length, 0)
   assert.equal(saved.lots[1].owner, 'a')
   assert.equal(saved.report, undefined)
   assert.equal(view(saved, 'a', 10).lastTurn, undefined)
+}
+for (const edition of editions)
+  test(`V${edition} · Um atraso de quatro dias e meio equivale a nove vencimentos pontuais`, () =>
+    compareDeadlines(edition))
+
+test('Vencer na rua ou na cobrança do festival paga a missão e acerta o aluguel uma única vez', () => {
+  for (const edition of editions) {
+    const g = room(12, edition)
+    const player = g.players[0]
+    player.pos = 6
+    player.mission = { from: 5, target: 7 }
+    player.stamps = [0, 2, 3]
+    g.lots[7] = { owner: 'b', level: 0 }
+    explore(g)
+    const before = structuredClone(g)
+    const cash = 1800 + 60 + (edition === 11 ? 0 : 100 + 240)
+    assert.equal(travelBudget(g, true).cash, cash)
+    assert.deepEqual(g, before)
+    const saved = resume(g)
+    act(saved, 'a', { type: 'visit', mode: 'enter' }, 3)
+    const visitor = saved.players[0]
+    assert.equal(visitor.cash, cash)
+    assert.deepEqual(visitor.completed, [5])
+    assert.deepEqual(visitor.stamps, edition === 11 ? [0, 2, 3] : [0, 2, 3, 1])
+    assert.equal(saved.last?.prize, edition === 11 ? undefined : 100)
+    assert.equal(saved.stage, 'rent')
+    assert.equal(rentDue(saved, visitor), 75)
+    const pendingRent = resume(saved)
+    act(saved, 'a', { type: 'pay' }, 4)
+    assert.equal(visitor.cash, cash - 75)
+    assert.equal(saved.players[1].cash, 1875)
+    for (const offline of [resume(g), pendingRent]) {
+      assert.equal(expire(offline, 12 * HOUR, pick), 1)
+      assert.equal(offline.deadline, 24 * HOUR)
+      assert.equal(offline.turn, 1)
+      assert.deepEqual(offline.players, saved.players)
+      assert.deepEqual(offline.market, saved.market)
+      assert.equal(expire(offline, 12 * HOUR, pick), 0)
+    }
+  }
 })
 
 test('O marcador privado sobrevive à rotação do histórico e ignora turnos automáticos', () => {
@@ -278,8 +355,8 @@ test('O aluguel arredonda meio real para cima. Nenhuma outra interação cancela
   assert.equal(g.players[1].cash, 1970)
 })
 
-test('Dois atalhos, uma volta e uma compra fecham pelo orçamento da rota e pela previsão de renda', () => {
-  const g = room()
+function compareShortcuts(edition: Edition) {
+  const g = room(12, edition)
   g.players[0].pos = g.players[1].pos = 4
   const now = 24 * HOUR
   assert.equal(expire(g, now, pick), 2)
@@ -300,20 +377,32 @@ test('Dois atalhos, uma volta e uma compra fecham pelo orçamento da rota e pela
   const before = structuredClone(g)
   const budget = travelBudget(g)
   assert.equal(budget.passes, 1)
+  assert.equal(shortcutFare, 43)
   assert.equal(budget.fees, shortcutFare)
   assert.equal(budget.lapCredit, 345 - shortcutFare)
+  assert.equal(budget.cash, 302)
   assert.equal(budget.debt, 0)
   assert.equal(p.pos, 1)
   const forecast = marketQuote(onArrival(g, 1), 1)
   assert.deepEqual(g, before)
   act(g, 'c', { type: 'visit', mode: 'buy' }, now + 7)
   const marker = view(g, 'c', 8).lastTurn!
-  assert.equal(marker.cash, budget.cash - board[1].price + 12)
+  assert.equal(marker.cash, budget.cash - board[1].price + (edition === 11 ? 30 : 12))
+  assert.equal(p.perks.passes, 0)
+  assert.equal(p.perks.lap, undefined)
   assert.equal(p.debt, budget.debt)
-  assert.equal(g.market!.demand[1], forecast.nextDemand)
-  assert.equal(p.cash - marker.cash, forecast.income)
-  assert.equal(worth(g, p) - marker.worth, forecast.income + forecast.appreciation)
-})
+  if (edition === 9) assert.equal(g.market, undefined)
+  else {
+    assert.equal(g.market!.demand[1], forecast.nextDemand)
+    assert.equal(g.market!.last.find((item) => item.owner === p.id)!.income, forecast.income)
+  }
+  const credit = edition === 11 ? 60 : 0
+  assert.equal(p.cash - marker.cash, forecast.income + credit)
+  assert.equal(worth(g, p) - marker.worth, forecast.income + forecast.appreciation + credit)
+}
+for (const edition of editions)
+  test(`V${edition} · Dois atalhos consomem um passe guardado e uma tarifa antes da compra na feira`, () =>
+    compareShortcuts(edition))
 
 test('A previsão do IPTU desconta o mesmo crédito que o servidor consome na vez do proprietário', () => {
   for (const credit of [8, 100]) {

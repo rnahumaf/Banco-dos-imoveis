@@ -1,15 +1,21 @@
 Banco dos Imóveis
-Arte e construção dos cenários 3D
+Arte e construção dos cenários 3D do tabuleiro clássico
+
+Para a maquete de Manaus, consulte /arte-manaus.txt e /geografia.txt.
 
 Origem
-As construções dos 24 imóveis, o pavilhão da partida, o casario das quatro
-ilhas e os nove tipos de interior foram modelados no próprio projeto, com
+As construções dos 24 imóveis, o pavilhão da partida, o casario dos quatro
+bairros e os nove tipos de interior foram modelados no próprio projeto, com
 geometrias do Three.js e malhas geradas por código. As ilustrações locais
 brasil.webp e baia.webp orientaram as cores, a vegetação e a composição.
 
-Os modelos de personagens, os monumentos da paisagem e as ilhas partem do
+Os modelos de personagens, os monumentos da paisagem e o litoral partem do
 trabalho anterior do Banco dos Imóveis. As salas reutilizam os moradores da
 calçada. Os desenhos do piso e dos selos são produzidos no navegador.
+
+personagens.webp reúne 36 retratos renderizados no próprio projeto com
+os modelos 3D de src/world/characters.ts. As colunas mostram os seis
+personagens e as linhas mostram as seis cores de lenço.
 
 A licença MIT do projeto cobre o código de construção do cenário. O arquivo
 licencas.txt reúne os avisos das dependências. As referências abaixo serviram

@@ -148,3 +148,101 @@ test('O último ciclo automático entra no patrimônio antes da classificação 
   assert.equal(expire(g, Infinity), 0)
   assert.deepEqual(g, end)
 })
+
+test('V11 · A renda extra das duas melhorias depende da procura acima de 105%', () => {
+  // Avenida Paulista custa R$ 400. Cada melhoria custa R$ 200 e acrescenta R$ 12 ao IPTU.
+  const g = start()
+  assert.equal(g.market?.rules, 11)
+  const market = g.market!
+  for (const [previous, visits, demand, expected] of [
+    [104, [1], 100, [28, 28, 28]],
+    [124, [1], 105, [32, 32, 32]],
+    [128, [1], 106, [33, 33, 34]],
+    [86, [20, 20], 125, [48, 56, 64]],
+    [128, [20, 20], 135, [56, 68, 80]],
+  ] as const) {
+    market.demand[20] = previous
+    market.visits = [...visits]
+    const quotes = [0, 1, 2].map((level) => marketQuote(g, 20, { owner: 'a', level }))
+    assert.equal(quotes[0].nextDemand, demand)
+    assert.deepEqual(quotes.map((q) => q.income), expected)
+    assert.deepEqual(marketQuote(g, 20), quotes[0])
+    assert.equal(quotes[2].appreciation, quotes[0].appreciation)
+  }
+  assert.deepEqual(g.lots, {})
+  const lot = { owner: 'a', level: 2, damage: 1 }
+  assert.equal(marketQuote(g, 20, lot).income, 40)
+  assert.equal(marketQuote(g, 20, { ...lot, damage: 2 }).income, 0)
+  assert.equal(marketQuote(g, 20, { ...lot, mortgage: 330 }).income, 0)
+  g.round = 3
+  market.demand[20] = 65
+  market.visits = []
+  for (const tile of [19, 35]) g.lots[tile] = { owner: 'b', level: 0 }
+  assert.equal(marketQuote(g, 20).nextDemand, 65)
+  assert.equal(marketQuote(g, 20, { owner: 'a', level: 2 }).income, 0)
+})
+
+test('O crédito de abertura segue a ordem real, uma única vez, mesmo sem imóveis', () => {
+  const g = create('SIM', { id: 'a', name: 'A' }, { name: 'Orla', hours: 1, rounds: 8 })
+  for (const id of ['b', 'c', 'd']) join(g, { id, name: id.toUpperCase() })
+  act(g, 'a', { type: 'kick', target: 'b' }, 0)
+  join(g, { id: 'e', name: 'E' })
+  assert.deepEqual(g.players.map((p) => p.color), [0, 2, 3, 1])
+  act(g, 'a', { type: 'start' }, 1)
+  assert.deepEqual(g.players.map((p) => p.cash), [1800, 1800, 1800, 1800])
+  const previous = structuredClone(g)
+  delete previous.market!.rules
+  closeMarket(previous)
+  assert.deepEqual(previous.players.map((p) => p.cash), [1800, 1800, 1800, 1800])
+  closeMarket(g)
+  assert.deepEqual(g.market!.last, [])
+  assert.deepEqual(g.players.map((p) => p.cash), [1800, 1830, 1860, 1890])
+  assert.match(g.log[0], /C R\$ 30 · D R\$ 60 · E R\$ 90/)
+  const saved = JSON.parse(JSON.stringify(g)) as typeof g
+  closeMarket(saved)
+  assert.deepEqual(saved, g)
+  saved.round++
+  closeMarket(saved)
+  assert.deepEqual(saved.players, g.players)
+  assert.deepEqual(saved.log, g.log)
+})
+
+test('Em cinco e seis lugares, o crédito total se limita a R$ 300 e nunca entra na renda dos imóveis', () => {
+  for (const balances of [[1800, 1830, 1860, 1890, 1920], [1800, 1820, 1840, 1860, 1880, 1900]]) {
+    const g = create('SIM', { id: 'a', name: 'A' }, { name: 'Orla', hours: 1, rounds: 8 })
+    for (const id of 'bcdef'.slice(0, balances.length - 1)) join(g, { id, name: id.toUpperCase() })
+    act(g, 'a', { type: 'start' }, 1)
+    closeMarket(g)
+    assert.deepEqual(g.players.map((p) => p.cash), balances)
+    assert.equal(g.players.reduce((sum, p) => sum + p.cash - 1800, 0), 300)
+    assert.deepEqual(g.market!.last, [])
+  }
+})
+
+test('V10 e V11 · O servidor paga o que a ficha de reforma projetou e mantém a versão ao reabrir', () => {
+  for (const edition of [10, 11]) {
+    const g = start()
+    if (edition === 10) delete g.market!.rules
+    g.lots[20] = { owner: 'a', level: 0 }
+    g.market!.demand[20] = 104
+    recordVisit(g, 1)
+    const me = g.players[0]
+    const room = view(g, me.id, 1)
+    const quote = marketQuote(room, 20, { ...room.lots[20], level: 1 })
+    assert.equal(quote.income, edition === 10 ? 30 : 28)
+    assert.equal(tax(g, 20), 24)
+    act(g, me.id, { type: 'improve', tile: 20 }, 1)
+    assert.equal(tax(g, 20), 36)
+    const cash = me.cash
+    closeMarket(g)
+    assert.equal(me.cash, cash + quote.income)
+    assert.equal(g.market!.last[0].income, quote.income)
+    const saved = JSON.parse(JSON.stringify(g)) as typeof g
+    saved.round++
+    assert.equal(saved.market!.rules, edition === 11 ? 11 : undefined)
+    const next = marketQuote(saved, 20)
+    closeMarket(saved)
+    assert.equal(saved.players[0].cash, me.cash + next.income)
+    assert.equal(saved.market!.rules, g.market!.rules)
+  }
+})

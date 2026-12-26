@@ -10,11 +10,10 @@ import {
   rent,
   stars,
   view,
-  islandNames,
 } from '../shared/game'
 import { changeInProperty, deed } from '../src/ownership'
 import { script } from '../src/story'
-import { themes, bar } from '../src/music'
+import { music, track } from '../src/music'
 import { highlights } from '../src/xray'
 
 function start() {
@@ -67,8 +66,10 @@ test('A compra dá a primeira estrela, as duas melhorias aumentam a cobrança e 
   delete legacy.market
   act(legacy, 'b', { type: 'pay' }, 24)
   assert.equal(legacy.players[0].cash, cash + 165)
+  assert.equal(legacy.players[1].cash, tenantCash - 165)
   act(g, 'b', { type: 'pay' }, 24)
-  assert.equal(g.players[1].cash, tenantCash - 165)
+  assert.equal(view(g, 'b', 6).lastTurn!.cash, tenantCash - 165)
+  assert.equal(g.players[1].cash, tenantCash - 165 + 30)
   const income = g.market!.last.find((item) => item.owner === 'a')!.income
   assert.ok(income > 0)
   assert.equal(g.players[0].cash, cash + 165 + income)
@@ -160,20 +161,47 @@ test('Os 24 imóveis respeitam a mesma escala no aluguel e o limite de estrelas 
   assert.equal(stars(g.lots[2]), 3)
   assert.ok(g.players[0].cash >= cash + 180)
 })
-test('Cada ilha tem uma partitura distinta e todas as notas começam dentro do compasso', () => {
-  assert.equal(themes.length, islandNames.length)
-  assert.equal(new Set(themes.map((t) => t.rhythm)).size, 4)
-  for (const theme of themes) {
-    for (let i = 0; i < 16; i++) {
-      const { notes, seconds } = bar(theme, i)
-      assert.ok(notes.some((n) => n.voice === 'bass'))
-      assert.ok(notes.some((n) => n.voice === 'guitar'))
-      for (const note of notes) {
-        assert.ok(note.at >= 0 && note.at < seconds)
-        assert.ok(note.length > 0 && note.volume > 0 && note.midi > 0)
-      }
-    }
-    assert.deepEqual(bar(theme, 0), bar(theme, 16))
-    assert.notDeepEqual(bar(theme, 1), bar(theme, 9))
-  }
+test('Calçada mantém uma única fonte em loop ao ajustar o volume e silenciar a partida', async (t) => {
+  const urls: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    urls.push(url)
+    return new Response(new Uint8Array([1]))
+  })
+  const levels: number[] = []
+  const source = { loop: false, connect() {}, disconnect() {}, start: t.mock.fn(), stop: t.mock.fn() }
+  const ctx = {
+    currentTime: 0,
+    sampleRate: 32_000,
+    createGain: () => ({
+      gain: { value: 0, setTargetAtTime: (value: number) => levels.push(value) },
+      connect() {},
+    }),
+    decodeAudioData: async () => ({}),
+    createBufferSource: () => source,
+  } as unknown as AudioContext
+  const background = music(ctx, {} as AudioNode)
+  background.sync(true, true, 36)
+  background.sync(true, false, 0)
+  assert.equal(urls.length, 0)
+  background.sync(true, false, 36)
+  background.sync(true, false, 40)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(track.url, '/audio/calcada.mp3')
+  assert.deepEqual(urls, [track.url])
+  assert.equal(source.loop, true)
+  assert.equal(source.start.mock.callCount(), 1)
+  assert.deepEqual(source.start.mock.calls[0].arguments, [])
+  const normal = levels[0]
+  assert.ok(normal > 0 && normal < 0.4)
+  background.sync(true, false, 20)
+  background.sync(true, true, 20)
+  background.sync(true, false, 40)
+  background.sync(true, false, 0)
+  background.sync(true, false, 40)
+  assert.deepEqual(levels, [normal, normal / 2, 0, normal, 0, normal])
+  assert.equal(source.start.mock.callCount(), 1)
+  assert.equal(source.stop.mock.callCount(), 0)
+  assert.deepEqual(urls, [track.url])
+  background.dispose()
+  assert.equal(source.stop.mock.callCount(), 1)
 })

@@ -123,6 +123,7 @@ export async function home(db: D1Database, user: Account, now: number): Promise<
     const { game: g, updated } = await resume(db, row, now)
     if (!g.players.some((p) => p.id === user.id)) continue
     const { code, name, admin, hours, rounds, round, status, deadline } = g
+    const winners = g.manaus?.winners?.map(id => g.players.find(p => p.id === id)).filter(p => !!p).map(person)
     rooms.push({
       code,
       name,
@@ -135,7 +136,8 @@ export async function home(db: D1Database, user: Account, now: number): Promise<
       updated,
       players: g.players.map(person),
       current: person(g.players[g.turn]),
-      winner: status === 'finished' ? person(ranking(g)[0]) : null,
+      winner: status === 'finished' ? (g.manaus ? winners?.[0] ?? null : person(ranking(g)[0])) : null,
+      ...(winners && { winners }),
       pendingProposals: proposalsFor(g, user.id).filter((p) => p.to === user.id).length,
     })
     if (status !== 'lobby')

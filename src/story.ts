@@ -1,4 +1,4 @@
-import { board, money, rentDue, rent, starLabel, type Room } from '../shared/game'
+import { board, isCity, money, rentDue, rent, starLabel, type Room } from '../shared/game'
 import { attraction, type Special } from '../shared/attractions'
 import { journeys, totalSteps } from '../shared/routes'
 import { residents } from '../shared/neighborhood'
@@ -33,37 +33,47 @@ export function voice(tile: number) {
 }
 
 // O morador apresenta a atração. Os números da conclusão vêm do resultado da partida.
-function welcome(special: Special, own: boolean, owner: string) {
+function welcome(special: Special, own: boolean, owner: string, city: boolean) {
   const { tile, level } = special
-  const { kind, title, amount: n } = attraction(tile, level)
+  const { kind, title, amount: n } = attraction(tile, level, city)
   const lines: Record<typeof kind, string> = {
-    market:
-      'O primeiro açaí do dia já saiu! Vamos contar as ilhas do passaporte para dividir a renda da feira.',
-    concert: 'Vou tocar a primeira música. Todos podem avançar ou voltar até ' + n + ' casas para vir ouvir.',
+    market: city
+      ? 'A fila do açaí dobrou a esquina! Já separei a parte do dono da feira.'
+      : 'O primeiro açaí do dia já saiu! Vamos contar as ilhas do passaporte para dividir a renda da feira.',
+    concert: 'A plateia já está aplaudindo! Todos podem avançar ou voltar até ' + n + ' casas para chegar ao teatro.',
     insurance:
       'Vou acender o farol. Quando chegar a próxima cobrança de aluguel, uma parte fica por nossa conta.',
     parade: 'A bateria já dobrou a esquina. Até quem ficou do outro lado da cidade entra no bloco!',
-    lap: 'O frevo vai acompanhar a próxima volta. Guarde o bilhete para receber o bônus na largada.',
+    lap: 'O bloco de frevo espera você na largada. Na próxima volta, tem um bônus por lá!',
     wind: 'Olha a areia subindo! Esse vento vai dar um empurrão na próxima jogada.',
     tax: 'Vendemos a primeira edição da feira. O recibo dá desconto no próximo IPTU.',
     repair: 'O pessoal do mutirão chegou com as ferramentas. Vamos conferir se há algo para consertar.',
     exhibit: 'Acenderam as luzes da exposição. A próxima cobrança de aluguel vem com a renda da bilheteria.',
-    gardens:
-      'Trouxe mudas para plantar nas outras ilhas. Vamos ver em quantas delas há imóveis do mesmo dono.',
+    gardens: city
+      ? 'Trouxe uma caixa de mudas por bairro onde o dono tem imóveis. Vamos contar?'
+      : 'Trouxe mudas para plantar nas outras ilhas. Vamos ver em quantas delas há imóveis do mesmo dono.',
     bells: 'Ouviu os sinos? A doação de hoje vai ser dividida entre todos na praça.',
-    bridge: 'A ponte está aberta. Separei o passe para a próxima travessia pelo atalho.',
+    bridge: city
+      ? 'Terminamos a ponte! Negociei um desconto com a equipe para a próxima melhoria.'
+      : 'A ponte está aberta. Separei o passe para a próxima travessia pelo atalho.',
     flats: 'Olhe para as janelas acesas! Cada imóvel em atividade ajudou a lotar o prédio esta noite.',
     sunday: 'Domingo a avenida fica livre para passear. Quem abrir a rua ganha um extra no próximo Passeio.',
     tram: 'O bondinho já vai sair. Ele traz quem tem o maior patrimônio entre os rivais para mais perto dos Arcos.',
     view: 'Espere um pouquinho para a foto. A vista é tão bonita que a próxima caminhada vai ser mais curta.',
-    cargo: 'O barco atracou com as especiarias. Quanto mais gente na ilha, maior a renda da entrega.',
+    cargo: city
+      ? 'O barco atracou com as especiarias. Cada rival no bairro rende um extra pela entrega.'
+      : 'O barco atracou com as especiarias. Quanto mais gente na ilha, maior a renda da entrega.',
     fort: 'A muralha está de pé. A guarnição vai proteger os imóveis do dono contra danos.',
     debt: 'Achei um cofre na mina! Vamos abrir o livro de contas e ver quanto dá para quitar.',
     craft: 'Reservei as pedras da oficina para a próxima reforma. O desconto vale na hora de pagar.',
     race: 'As emas já estão na pista! A próxima rolagem tem um número mínimo de passos garantido.',
-    trail: 'Chegamos à última cachoeira. Vou conferir qual carimbo falta no passaporte.',
+    trail: city
+      ? 'A trilha passa atrás da cachoeira. Esse banho gelado dá fôlego para a próxima rolagem!'
+      : 'Chegamos à última cachoeira. Vou conferir qual carimbo falta no passaporte.',
     coffee: 'O café acabou de passar. Uma xícara tira a lentidão e dá fôlego para a próxima caminhada.',
-    express: 'Guarde este bilhete. Ele dá uma passagem pelo atalho e um bônus na próxima volta.',
+    express: city
+      ? 'O trem saiu cheio de encomendas. O pagamento do frete chega na próxima volta.'
+      : 'Guarde este bilhete. Ele dá uma passagem pelo atalho e um bônus na próxima volta.',
   }
   const intro = level
     ? 'Ganhamos mais uma estrela!'
@@ -98,6 +108,7 @@ function travelSince(before: Room, after: Room, fresh: boolean) {
 
 export function script(before: Room, after: Room, id: string): Shot[] {
   if (before.code !== after.code || before.status !== 'playing' || after.stage === 'challenge') return []
+  const city = isCity(after)
   const shots: Shot[] = []
   const trip = after.last
   const actor = trip?.id ?? before.players[before.turn].id
@@ -181,7 +192,7 @@ export function script(before: Room, after: Room, id: string): Shot[] {
         speaker: voice(stop),
         title: event.title,
         text: change?.special
-          ? event.detail.split(' ' + attraction(change.tile, change.special.level).title + ' · ')[0]
+          ? event.detail.split(' ' + attraction(change.tile, change.special.level, city).title + ' · ')[0]
           : event.detail,
       },
     })
@@ -215,7 +226,7 @@ export function script(before: Room, after: Room, id: string): Shot[] {
         },
       })
   }
-  if (trip?.prize && (fresh || !before.last?.prize)) {
+  if (!city && trip?.prize && (fresh || !before.last?.prize)) {
     shots.push({
       kind: 'settle',
       actor,
@@ -276,7 +287,7 @@ export function script(before: Room, after: Room, id: string): Shot[] {
         tile,
         duration: 1650,
         special,
-        card: welcome(special, id === owner.id, owner.name),
+        card: welcome(special, id === owner.id, owner.name, city),
       })
       const length = Math.max(0, ...(moves ?? []).map((m) => m.path.length))
       const full = tile === 2 && after.players.every((p) => p.out || p.pos === 2)

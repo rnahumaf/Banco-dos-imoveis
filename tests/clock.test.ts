@@ -5,7 +5,7 @@ import { test, type TestContext } from 'node:test'
 import clock from '../server/clock'
 import { home, read, resume, submit, type Row } from '../server/db'
 import type { ActionRequest } from '../shared/api'
-import { act, create, HOUR, join, view, type Game, type Room } from '../shared/game'
+import { act, create, HOUR, isCity, join, rent, view, type Game, type Room } from '../shared/game'
 import { api } from '../src/client'
 
 const ana = { id: 'a', name: 'Ana', email: 'ana@example.invalid', verified: false }
@@ -74,6 +74,69 @@ test('Consultas simultâneas recuperam três dias e uma proposta vencida em uma 
   assert.equal(finished.game.status, 'finished')
   assert.equal(finished.version, 3)
   assert.deepEqual(await read(db, g.code, 300 * HOUR), await read(db, g.code, 240 * HOUR))
+})
+
+test('A API e o Worker acertam o aluguel e o fechamento uma única vez em salas V9, V10 e V11', async (t) => {
+  const { db, insert, row } = database(t)
+  const deadline = 12 * HOUR
+  t.mock.method(Date, 'now', () => deadline)
+  const rooms = ([9, 10, 11] as const).map((edition, i) => {
+    const g = room('ABCD2345ABC' + 'DEF'[i])
+    g.round = 3
+    g.turn = 1
+    g.lots[2] = { owner: ana.id, level: 0 }
+    const previous = { closed: 2, visits: [4], demand: { 2: 114 }, last: [] }
+    if (edition === 9) delete g.market
+    else if (edition === 10) g.market = previous
+    else Object.assign(g.market!, previous)
+    act(g, bia.id, { type: 'roll' }, 1, () => 0)
+    act(g, bia.id, { type: 'route', way: 0 }, 2)
+    assert.equal(g.stage, 'rent')
+    insert(g)
+    return { edition, g }
+  })
+  const [account, entries] = await Promise.all([
+    home(db, ana, deadline),
+    Promise.all(rooms.map(({ g }) => read(db, g.code, deadline))),
+    clock.scheduled({} as ScheduledController, { DB: db }),
+  ])
+  assert.equal(account.rooms.length, 3)
+  for (const [i, { edition, g }] of rooms.entries()) {
+    const saved = row(g.code)
+    const current: Game = JSON.parse(saved.state)
+    const visible = view(entries[i].game, bia.id, entries[i].version)
+    const summary = account.rooms.find((room) => room.code === g.code)
+    assert.equal(saved.version, 2)
+    assert.equal(visible.version, saved.version)
+    assert.equal(visible.deadline, deadline * 2)
+    assert.equal(visible.round, 4)
+    assert.equal(summary?.deadline, visible.deadline)
+    assert.equal(summary?.round, visible.round)
+    assert.deepEqual(visible.market, current.market)
+    assert.deepEqual(visible.players, current.players)
+    assert.equal(isCity(visible), edition === 11)
+    if (edition === 9) assert.ok(!('market' in current))
+    else {
+      assert.equal(current.market!.closed, 3)
+      assert.deepEqual(current.market!.visits, [])
+      assert.equal(current.market!.demand[2], 118)
+      if (edition === 10) {
+        assert.ok(!('rules' in current.market!))
+        assert.equal(current.market!.last[0].income, 19)
+      } else {
+        assert.equal(current.market!.rules, 11)
+        assert.equal(current.market!.last[0].income, 23)
+      }
+    }
+    // Na rodada 3 não há novo crédito por assento. A demanda anterior fixa o aluguel.
+    const balances = { 9: [1855, 1745], 10: [1882, 1737], 11: [1886, 1737] }
+    assert.deepEqual(current.players.map((p) => p.cash), balances[edition])
+    const income = current.market?.last[0].income ?? 0
+    assert.equal(current.players[0].cash, g.players[0].cash + rent(g, 2) + income)
+    assert.equal(current.players[1].cash, g.players[1].cash - rent(g, 2))
+    await read(db, g.code, deadline + 1)
+    assert.deepEqual(row(g.code), saved)
+  }
 })
 
 test('O Worker resolve até 18 salas por vez, inclusive desafios que terminam antes do turno', async (t) => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { board, money, rent, rentDue, tax, travelBudget, type Room } from '../shared/game'
+import { board, isCity, money, rent, rentDue, tax, travelBudget, type Room } from '../shared/game'
 import { marketQuote, onArrival } from '../shared/market'
 import { activityNames, residents } from '../shared/neighborhood'
 import { journeys, totalSteps } from '../shared/routes'
@@ -194,7 +194,7 @@ export function Itinerary({ g, busy, near, go, show, close, pass, fork, enter }:
           <p>
             {venue.host} · {venue.line}
           </p>
-          {workOffers(tile).map((offer) => (
+          {workOffers(tile, isCity(g)).map((offer) => (
             <p key={offer.title}>
               {offer.title} · {offer.detail}
               {offer.cost > 0 && ' · Custa ' + money(offer.cost)}

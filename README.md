@@ -1,16 +1,64 @@
-# Banco dos Imóveis V10
+# Banco dos Imóveis · Legado de Manaus
 
-[Jogue no navegador](https://bancodosimoveis.pages.dev). [O treino em 3D](https://bancodosimoveis.pages.dev/treino) funciona sem conta e fica salvo no navegador. As partidas online exigem cadastro com e-mail e senha.
+[Jogue no navegador](https://bancodosimoveis.pages.dev). O [treino em 3D](https://bancodosimoveis.pages.dev/treino) funciona sem conta e fica salvo no navegador. Nas salas online, cada participante usa uma conta com e-mail e senha.
+
+## Como vencer
+
+Toque em **Legado**, junto à localização. A cidade reconhece serviços entregues em quatro dimensões. Complete ao menos um projeto de cada linha.
+
+| Dimensão | Projetos |
+| --- | --- |
+| Cultura | Café cultural do casarão ou festival de rua |
+| Natureza | Recuperação do igarapé ou proteção do Janauari |
+| Comunidade | Horta comunitária ou cozinha dos bairros |
+| Desenvolvimento | Frete sustentável ou oficina de bicicletas |
+
+Um ciclo termina depois que todos jogam. A comunidade reconhece os projetos entregues e confere os requisitos nesse momento. Quem completar as quatro dimensões no mesmo ciclo divide a vitória. A partida dura até isso acontecer. O patrimônio financia as iniciativas. Nem o saldo nem a reputação desempatam o resultado.
+
+Cada projeto exige três etapas presenciais. Você pode avançar uma etapa por projeto a cada ciclo. A segunda etapa ocupa o trabalho do turno. Cada pessoa pode ajudar um projeto de outro jogador uma vez, reduzindo a despesa dele. A ficha informa os custos, os efeitos e os pagamentos previstos após o reconhecimento.
+
+## Primeiro turno no Largo
+
+1. Você começa com R$ 620 no Largo de São Sebastião. Cada turno traz **8 pontos de deslocamento e 4 de ação (PA)**. Toque em **Ações aqui** e converse com Lídia sobre o casarão. Entrar, conversar, ver preços e comparar caminhos é grátis.
+2. Abra **Cultura · Café cultural do casarão**. Reunir os artistas custa R$ 45 e 1 PA. No ciclo seguinte, procure a oficina do Teatro para montar o palco. A terceira etapa leva o sarau à pousada do Centro.
+3. Toque em **Feira** ou arraste o personagem até as barracas da Eduardo Ribeiro. Abra a demanda do imóvel para ver receita, manutenção, concorrência e impacto no bairro. Só a confirmação desconta o ponto de deslocamento. Comprar a banca custa R$ 220 e 2 PA.
+4. Em **Explorar**, procure **Encontro das Águas**. Na primeira viagem saindo da Feira, o trajeto pelo Porto custa cinco pontos e R$ 40. Guiar o passeio usa o último PA, rende R$ 45 e dá reputação. Filmar a travessia abre uma entrega. Pare no destino indicado até o ciclo combinado para concluir o contrato.
+5. Use **Encerrar turno** quando quiser. Os pontos restantes expiram. No treino, Bia e Caio jogam em seguida. Nas salas online, **Desde sua vez** mostra as mudanças ao voltar.
+
+Comprar e ampliar custam 2 PA. Vender, trabalhar, participar de uma atividade, enviar uma proposta e aceitar uma troca custam 1 PA cada. Você pode trabalhar uma vez e fazer uma atividade por turno. Há um envio de proposta por ciclo. Consultar, recusar ou cancelar é grátis.
+
+## Como a cidade afeta a partida
+
+As avenidas Constantino Nery, Djalma Batista e das Torres e a orla orientam o mapa. Os trajetos locais aparecem ao escolher um destino. Toque no custo do caminho para comparar opções. O expresso cobra passagem e reduz o deslocamento por terra. São 46 paradas, 30 negócios e 78 ligações, 13 delas de barco. A cheia abre duas passagens fluviais. A Reserva Ducke e o Jardim Botânico oferecem pesquisa e conservação.
+
+Em **Eventos**, confira o calendário. Um jogo na Arena atrai consumidores para os arredores. O aeroporto favorece hotéis e logística. A abertura de acessos valoriza imóveis na Avenida das Torres. Negócios complementares elevam a demanda e outros do mesmo setor aumentam a concorrência. As descobertas favorecem turismo e hotelaria.
+
+A população de cada bairro habitável começa com cem moradores simulados. A oferta de serviços e a pressão ambiental afetam o crescimento local. No fechamento de um ciclo com atividade, os imóveis rendem a receita menos a manutenção. Os serviços recém-reconhecidos beneficiam os bairros a partir do próximo ciclo. Cada ampliação custa metade do preço inicial e acrescenta 65% da capacidade inicial. A venda paga 90% da avaliação ou 120% com três estrelas e demanda de pelo menos 130.
+
+Arraste o mapa e use a roda do mouse ou dois dedos para ajustar o zoom. Toque no nome **Manaus** para ver a cidade inteira. O botão de mira volta ao personagem. A bússola abre as propostas, a ajuda e os volumes de música e efeitos. A trilha original **Correnteza** acompanha a partida. O ambiente muda com o movimento, a chuva e a vegetação.
 
 ## Jogar com amigos
 
-1. Selecione **Criar sala**. Escolha o prazo de cada turno e o número de rodadas.
+1. Selecione **Criar sala**. Escolha o prazo de cada turno, de uma hora a sete dias.
 2. Copie o link ou use **Convidar**. Para mandar convites por e-mail, confirme seu endereço no perfil. Quem abrir o link pode entrar com uma conta existente ou criar uma.
-3. Inicie a partida quando todos entrarem. Cada sala aceita de duas a seis pessoas. Quem criou a sala pode remover um participante e impedir seu retorno.
-4. Em **Regras automáticas**, defina a reserva de caixa, a direção preferida e as opções de compra e reforma por prazo vencido. Só você vê seus limites. O botão **Como jogar** explica as atrações, os aluguéis, as dívidas e a pontuação.
+3. Escolha seu personagem na sala de espera. Quem criou a sala pode iniciar a partida com duas a seis pessoas, remover um participante e impedir seu retorno.
+4. Em **Regras automáticas**, defina a reserva de caixa e as opções de compra e ampliação. Só você vê seus limites. Ao vencer o prazo, o jogo pode concluir uma ação econômica na sua parada se você já começou a jogar. Se ninguém agir durante um ciclo inteiro, ele passa sem gerar renda.
 5. Abra **Minhas salas** para retomar o jogo. O perfil guarda os resultados, as pessoas com quem você jogou e os amigos que marcou com estrela.
 
+Em **Seu personagem**, toque na capivara, na arara, na onça, na tartaruga, no macaco ou no boto. Você pode trocar de ideia até a partida começar. Duas pessoas podem escolher o mesmo animal e se distinguir pela cor do lenço. A escolha mantém as mesmas regras para todos.
+
+No treino, escolha o personagem antes de começar ou reiniciar. Ao retomar uma partida salva, você continua com o personagem daquela partida.
+
 Cada link contém o código de acesso de uma sala privada. Compartilhe-o apenas com os convidados. As partidas não têm valor monetário real.
+
+## Partidas anteriores
+
+As salas novas abrem em Manaus. Salas antigas continuam com o mapa e as regras de origem. O [treino clássico](https://bancodosimoveis.pages.dev/treino/classico) e o treino de Manaus usam registros separados no navegador. Quando há um treino antigo salvo, a abertura oferece um atalho para retomá-lo.
+
+<details>
+<summary>Guia do tabuleiro clássico até a V11</summary>
+
+Nas salas criadas na V11, todos começam com R$ 1.800. Quem joga depois tem menos imóveis livres para escolher. Por isso, no fim da primeira rodada, cada pessoa recebe uma única vez R$ 30 por participante que joga antes dela. Com seis pessoas, são R$ 20 por posição. O histórico registra esse crédito separado da renda dos imóveis. Em uma mesa de quatro, os créditos são R$ 0, R$ 30, R$ 60 e R$ 90.
 
 Ao voltar, abra **Desde sua vez**. O resumo compara seu saldo e patrimônio com os valores ao fim da sua última jogada, mostra a renda dos imóveis, os próximos impostos e as propostas recebidas. Os turnos automáticos preservam essa referência. O histórico guarda os 80 registros mais recentes.
 
@@ -37,7 +85,8 @@ Cada um dos 36 endereços tem uma atividade individual. Entre, toque no nome do 
 | Teatro Amazonas | Acenda os refletores interligados. | R$ 40 agora ou R$ 75 a mais no próximo aluguel que receber. |
 | Café do Museu | Prepare as doses na ordem e na proporção do pedido. | Venda por R$ 30 ou pague R$ 8 para ganhar três passos na próxima rolagem sem lentidão. |
 | Imobiliária do Copan | Combine as salas com a área e o orçamento dos clientes. | Desconto de até R$ 55 no próximo IPTU ou R$ 15 por um desconto de até R$ 80 na próxima melhoria. |
-| Estação da Luz | Passe pelas duas malas e chegue ao trem sem repetir casas. | Dois passes por R$ 22 ou mais R$ 60 na próxima volta. |
+| Estação da Luz | Passe pelas duas malas e chegue ao trem sem repetir casas. | Pague R$ 22 por um desconto de até R$ 85 na próxima melhoria ou ganhe mais R$ 60 na próxima volta. |
+| Terminais, cais e hangares | Recolha as duas malas e leve-as até o embarque. | Receba R$ 35 pelo frete ou ganhe até R$ 45 de desconto na próxima melhoria. |
 | Bancas e empórios | Monte uma cesta com o peso pedido sem estourar o orçamento. | Receba R$ 35 ou pague R$ 5 para ganhar mais R$ 55 no próximo Passeio. |
 
 ### Moradores e desafios
@@ -47,12 +96,14 @@ Cada um dos 36 endereços tem uma atividade individual. Entre, toque no nome do 
 | Moradores | Toque no nome do morador ou em **Interagir**. Aceite uma missão e pare no endereço pedido em outro turno para receber R$ 60. A mochila guarda uma missão por vez. Cada morador paga uma vez por partida. |
 | Desafio do bis | Toque as seis notas em ordem crescente em até 15 segundos. |
 | Soma da sorte | Encontre três das nove peças que somam o valor sorteado em até 24 segundos. |
-| Barraca de ofertas | Uma tentativa custa R$ 25. Tênis, passe e capa de chuva funcionam em 30% das tentativas. Se falharem, você anda um passo a menos na próxima jogada, com mínimo de um. |
+| Barraca de ofertas | Uma tentativa custa R$ 25. Tênis, kit de reforma e capa de chuva funcionam em 30% das tentativas. Se falharem, você anda um passo a menos na próxima jogada, com mínimo de um. |
 | Eventos da praça | O balão causa dano a um imóvel aleatório, inclusive seu. O mutirão remove a lentidão e os atrasos dos dois menores patrimônios. O arrastão tira até R$ 60 dos dois maiores. A batida policial reduz pela metade a próxima rolagem de cada pessoa e arredonda para cima. |
 
 Os desafios sorteiam as peças a cada disputa. Todos os jogadores ativos com a sala aberta podem competir, mesmo fora da vez. O servidor paga R$ 90 pela primeira solução correta. Se o prazo acabar, a partida continua sem prêmio. No treino, Bia e Caio disputam com você.
 
-## Explorar o arquipélago
+## Explorar a cidade
+
+Os 36 endereços ficam em quatro bairros conectados por ruas e pontes. Você pode circular entre a Orla, o Centro, a Vila das Artes e o Vale do Café sem precisar de passagem.
 
 A câmera começa em **3ª pessoa**. Toque em **Superior** ou pressione V para ver os 36 endereços de cima. Você pode caminhar nas duas vistas. A névoa esconde os bairros distantes na rua. Os moradores ficam nas calçadas e aparecem à medida que você se aproxima.
 
@@ -65,13 +116,15 @@ Há quatro bifurcações. Se você começar em uma delas, escolha a direção no
 | Direção | Tarifa | Até a mesma praça | Imóveis no trecho |
 | --- | --- | --- | --- |
 | Esquerda, via azul | Grátis | 6 passos | 4 |
-| Direita, atalho rosa | R$ 43 ou um passe | 4 passos | 2 |
+| Direita, atalho rosa | R$ 43 | 4 passos | 2 |
 
 Com cinco passos, por exemplo, pela esquerda ainda falta um passo para a praça. Pela direita, você já escolhe o próximo caminho e tem um passo para gastar. O atalho antecipa o bônus de R$ 300 por volta. Se faltar dinheiro para a tarifa, a diferença vira dívida. O servidor guarda o trecho liberado e a sua posição. Você pode fechar o jogo e decidir a próxima direção ao voltar, dentro do mesmo prazo.
 
 A **Legenda** reúne os símbolos impressos no piso. A letra e a cor de cada imóvel identificam seu par, de A a L. Se uma pessoa mantiver os dois imóveis do par ativos, os aluguéis sobem 50%. S marca a saída, V indica viagem, + dá bônus, − cobra taxa e ? indica a mina. No Raio-X, os números de jogador acompanham a posição de cada pessoa em todos os filtros. Abra a lista de posições e selecione um nome para centralizar a câmera.
 
-Seis casas oferecem viagens de barco, balão ou avião. O transporte deixa você em outro imóvel sem pagar bônus de volta. Na Mina de Ouro, você pode encontrar uma pepita ou ter despesas. A Festa da Colheita dá uma melhoria ou R$ 180. O festival itinerante aumenta o aluguel da ilha em 25% por duas rodadas e paga R$ 100 na primeira visita de cada pessoa a cada edição. Terminar uma jogada em cada uma das quatro ilhas completa o passaporte e rende R$ 240 uma vez.
+Seis casas oferecem viagens de barco, balão ou avião. O transporte deixa você em outro imóvel sem pagar bônus de volta. Na Mina de Ouro, você pode encontrar uma pepita ou ter despesas. A Festa da Colheita dá uma melhoria ou R$ 180.
+
+O festival itinerante aumenta os aluguéis do bairro em 25% por duas rodadas. Na V11, visitar bairros não rende prêmios. Partidas anteriores conservam os passes, o passaporte e os bônus de visita das regras originais.
 
 O navegador carrega o módulo 3D ao abrir a partida. Se o dispositivo não tiver WebGL 2, o mapa simplificado mantém as mesmas decisões. Para reduzir animações, ative a preferência de movimento reduzido do aparelho.
 
@@ -79,22 +132,15 @@ O navegador carrega o módulo 3D ao abrir a partida. Se o dispositivo não tiver
 
 Na rua, abra **Som e música** no menu. No mapa, use o alto-falante para ajustar música e efeitos separadamente ou silenciar tudo. O navegador guarda as preferências neste aparelho. O som começa após uma interação e pausa com a aba em segundo plano. Os passos alternam entre os pés e mudam de timbre nas pontes de madeira.
 
-A trilha acompanha a ilha em foco durante o percurso e ao consultar imóveis. O jogo sintetiza os quatro temas das ilhas com a Web Audio API. Após uma interação, o navegador carrega os efeitos e os ambientes de água ou jardim conforme o local. Há música própria nos interiores e no fim da partida. Sem áudio, todas as decisões continuam disponíveis.
-
-| Ilha | Tema | Ritmo |
-| --- | --- | --- |
-| Baía das Cores | Maré de Belém | Carimbó |
-| Costa do Sol | Renda de sol | Baião |
-| Ilha das Artes | Passeio entre arcos | Choro |
-| Vale do Café | Varanda ao entardecer | Bossa nova |
+**Calçada** é a única música da partida. A faixa instrumental de 2 min 24 s toca em ciclo e continua do mesmo ponto quando você troca de câmera, consulta imóveis, entra em um estabelecimento ou chega ao resultado final. Os sons das ações têm volume próprio. Todas as decisões continuam disponíveis com o som desligado.
 
 ## Atrações
 
 Para negociar um imóvel livre, abra a oferta e escolha **Comprar** ou **Passar a vez**. Se passar ou não tiver saldo suficiente, o imóvel continua à venda. Cada um dos 24 imóveis tem uma atração que entra em ação na compra e em cada uma das duas melhorias. A ficha mostra o efeito da próxima estrela. A regra vale também para ações automáticas e melhorias da colheita. Reparar, hipotecar ou quitar não ativa a atração.
 
-- **Teatro Amazonas** reúne os jogadores pelo caminho mais curto, inclusive na contramão. O limite é de 5, 6 ou 7 casas conforme as estrelas. Quem chega ao teatro para na entrada. O concerto e o bondinho dos Arcos da Lapa só mudam posições. O trajeto não cobra aluguéis nem tarifas, não rende bônus ou carimbos e não dispara novas viagens.
+- **Teatro Amazonas** reúne os jogadores pelo caminho mais curto, inclusive na contramão. O limite é de 5, 6 ou 7 casas conforme as estrelas. Quem chega ao teatro para na entrada. O concerto e o bondinho dos Arcos da Lapa só mudam posições. O trajeto não cobra aluguéis nem tarifas, não rende bônus e não dispara novas viagens.
 - **Cristo Redentor** paga pelas fotos e reduz à metade a próxima rolagem de quem comprou ou melhorou o imóvel. Com 7 nos dados, o personagem anda 4 casas. Passos extras ficam guardados até a lentidão acabar. O café do Museu do Café tira a lentidão. Nas partidas salvas, o Cristo ocupa o terreno do Pão de Açúcar e mantém o par, o valor, o dono e as estrelas. O passeio de balão ainda passa pelo Pão de Açúcar.
-- **Ponte JK** dá passes para o atalho, **Farol da Barra** cobre parte do próximo aluguel e **Forte do Presépio** evita danos e o custo do reparo. Consulte os efeitos pendentes em **Meus imóveis** e os resultados em **Jogadas**.
+- **Ponte JK** dá desconto na próxima melhoria paga, **Farol da Barra** cobre parte do próximo aluguel e **Forte do Presépio** evita danos e o custo do reparo. Consulte os efeitos pendentes em **Meus imóveis** e os resultados em **Jogadas**.
 
 ## Administrar os imóveis
 
@@ -110,9 +156,13 @@ Todo imóvel começa com uma estrela. O aluguel básico equivale a 25% do preço
 
 ### Mercado e propostas
 
-Em salas novas, cada parada confirmada aumenta a procura na ilha e no setor do imóvel. Negócios, Cultura e Lazer têm ciclos próprios. Estabelecimentos do mesmo setor na mesma ilha disputam público. Uma parada de outro jogador pode melhorar o resultado de um investimento seu, e uma nova loja concorrente pode reduzi-lo.
+Em salas novas, cada parada confirmada aumenta a procura no bairro e no setor do imóvel. Negócios, Cultura e Lazer têm ciclos próprios. Estabelecimentos do mesmo setor no mesmo bairro disputam público. Uma parada de outro jogador pode melhorar o resultado de um investimento seu, e uma nova loja concorrente pode reduzi-lo.
 
-O aluguel usa a demanda fixada no fechamento anterior, entre 65% e 135% da base. No fim da rodada, os imóveis ativos pagam renda e podem ganhar ou perder valor. A variação acumulada fica entre −22% e +22% do preço original. Uma melhoria aumenta a base da renda e o IPTU. A valorização de mercado afeta o patrimônio e o crédito da hipoteca, sem alterar o imposto. Um dano reduz a renda pela metade. Interdição e hipoteca suspendem o pagamento.
+O aluguel usa a demanda fixada no fechamento anterior, entre 65% e 135% da base. No fim da rodada, os imóveis ativos pagam renda e podem ganhar ou perder valor. A variação acumulada fica entre −22% e +22% do preço original. A valorização de mercado afeta o patrimônio e o crédito da hipoteca, sem alterar o imposto. Um dano reduz a renda pela metade. Interdição e hipoteca suspendem o pagamento.
+
+Na V11, com demanda de 100%, o imóvel rende 7% do preço original por rodada. Cada ponto de demanda acima de 65% rende 0,2% do preço. Cada melhoria acrescenta 0,1% por ponto acima de 105%. O jogo arredonda a renda total do imóvel para reais inteiros. A melhoria aumenta o aluguel e o IPTU mesmo com pouca procura.
+
+Na Avenida Paulista, que custa R$ 400, a renda com demanda de 100% é R$ 28 com uma, duas ou três estrelas. Com demanda de 125%, as mesmas opções rendem R$ 48, R$ 56 e R$ 64. Cada melhoria custa R$ 200 e acrescenta R$ 12 a cada cobrança de IPTU. Salas e treinos salvos na V10 conservam a fórmula anterior, que aplica a taxa de renda ao preço com melhorias. Reiniciar o treino cria uma partida com as regras novas.
 
 As fichas projetam a renda e a variação patrimonial com as paradas conhecidas. Em **Casas liberadas**, a projeção inclui a parada selecionada. Outros jogadores ainda podem mudar o resultado antes do fechamento. Em **Meus imóveis**, compare a projeção da rodada com o último valor recebido.
 
@@ -121,6 +171,8 @@ Na casa da Taxa municipal, confirmar uma atividade ou a parada custa R$ 100. Con
 Em **Propostas**, escolha **Nova**, selecione a outra pessoa e confira os dois lados da troca. Cada jogador pode enviar uma proposta por rodada. Cada dupla pode manter uma em aberto. Cada lado oferece dinheiro ou até dois imóveis sem hipoteca. Só um lado pode incluir dinheiro e o maior total pode superar o menor em até 50%.
 
 O destinatário tem até o fim de seu próximo turno completo ou até o fim da partida, o que vier primeiro. Quem enviou pode cancelar antes do aceite. A proposta não reserva saldo nem imóveis. A sala confere novamente a propriedade, o estado dos bens e o saldo na confirmação. Algumas trocas precisam aguardar o acerto de aluguel ou IPTU. Só as duas pessoas veem a proposta. A troca concluída aparece no histórico e não reativa as atrações.
+
+</details>
 
 ## Desenvolvimento
 
@@ -135,19 +187,35 @@ npm run local
 
 Abra [a versão local](http://127.0.0.1:8788). Para recarregamento automático do frontend, mantenha o Pages aberto e execute `npm run dev -- --host 127.0.0.1` em outro terminal. A API funciona sem chave local de e-mail para partidas, contas e convites internos.
 
-- `npm test` verifica as regras, os prazos com relógio simulado, a caminhada nas 40 pistas, as colisões, a visibilidade por distância, as setas nas bifurcações, os filtros do Raio-X, as missões, as ofertas, os eventos e os desafios.
+- `npm test` verifica os dois tabuleiros, os trajetos, a economia, as experiências, os prazos com relógio simulado e a persistência com ações simultâneas.
+- `npm run test:manaus-api` verifica o estado no D1 local, o isolamento das contas e a recuperação de ações após falhas de rede.
+- `npm run test:manaus` usa o Pages local, o Chrome e o WebKit do Playwright. Mede o carregamento, os quadros e a resposta aos controles. Confere projetos, treino, compra, Feira, Encontro das Águas e a reconexão de dois jogadores. Instale o WebKit com `npx playwright install webkit`. A emulação usa o hardware do computador.
+
+Os comandos a seguir verificam a compatibilidade com as partidas anteriores.
+
 - `npm run test:api` usa o Pages local para testar sete contas, prêmio único, recuperação de uma resposta perdida, compra, sigilo das propostas, aceite concorrente e histórico.
 - `npm run test:ui` usa dois contextos isolados do Chrome contra o Pages local. Os testes de integração criam dados fictícios no D1 local.
-- `npm run test:scene` exercita compra, melhorias, toque na placa, Raio-X e trilhas no treino local. O teste mede o sinal de áudio no navegador e verifica o movimento com dois dedos, as conversas com moradores e a continuidade da cena ao mudar de câmera.
+- `npm run test:scene` exercita compra, melhorias, toque na placa, Raio-X e trilha no treino local. O teste mede o sinal de áudio no navegador e verifica o movimento com dois dedos, as conversas com moradores e a continuidade da cena ao mudar de câmera.
 - `npm run test:viewport` verifica gestos nas bordas dos painéis e o mapa em quatro tamanhos de tela. Instale o WebKit do Playwright com `npx playwright install webkit`. A emulação não reproduz todos os gestos do sistema operacional.
-- `node tests/venues.mjs` entra nos quatro estabelecimentos principais, retoma a atividade após recarregar e confere a recompensa e a troca de turno.
+- `node tests/venues.mjs` entra em cinco estabelecimentos, retoma a atividade após recarregar e confere a recompensa e a troca de turno.
 - `node tests/performance.mjs` mede os comandos de desenho da cena WebGL, o tempo até o primeiro quadro e o uso do heap JavaScript no Chrome. Compara 1280 × 800 e 390 × 844 com CPU desacelerada quatro vezes. A GPU continua sendo a do computador.
 
 ## Simulação de estratégias
 
+Use `npm run simulate:manaus` para jogar 384 partidas reproduzíveis. Em 192 delas, mesas de duas, quatro e seis pessoas começam com R$ 620 por participante. Nas outras 192, mesas de quatro comparam saldos iniciais de R$ 0, R$ 720 e R$ 1.800. Os perfis alternam os assentos e percorrem as 16 combinações de projetos. O relatório mede duração, vitórias compartilhadas, recuperação financeira e desempenho de cada estratégia. A simulação não inclui negociações entre pessoas.
+
+Para limitar a amostra, use `npm run simulate:manaus -- 4 8`. O primeiro argumento escolhe quantas combinações testar (1 a 16) e o segundo indica por qual delas começar (0 a 15).
+
+### Simulação do tabuleiro clássico
+
 Execute `npm run simulate` para comparar 20 combinações de estratégias em partidas de 8, 12 e 20 rodadas, com 2 a 6 pessoas. O padrão de 200 repetições por cenário totaliza 12.000 partidas. Dez combinações usam deslocamento automático e dez escolhem onde parar. Para mudar a amostra, use `npm run simulate -- 500`.
 
-Para comparar a caminhada livre com as regras anteriores, rode `npm run simulate -- 200 --livre` e `npm run simulate -- 200 --livre --sem-mercado`. O simulador alterna assentos, usa sorteios reproduzíveis e registra vitórias, patrimônio, recuperação de caixa e mudanças de liderança. O controle também preserva a antiga cobrança municipal. Os participantes simulados acertam os serviços internos e têm chances iguais de ganhar a corrida. A simulação não mede habilidade humana nem tempo de reação.
+- `npm run simulate -- 200 --quarteto` reúne os perfis simples, agressivo, conservador e diversificado. São 200 partidas por duração, 600 ao todo. Cada bloco de sorteios passa por quatro rotações. Use um múltiplo de quatro.
+- `npm run simulate -- 200 --comparar --inicio=200000` compara V10 e V11 com os mesmos sorteios por assento e rodada. Aqui, 200 indica a quantidade de sementes. Cada uma passa pelas 24 ordens do quarteto nas três durações e nas duas versões, num total de 28.800 partidas. O relatório mostra as vitórias por estratégia e posição, as mudanças de liderança e os intervalos aproximados de 95% calculados por semente.
+- Para limitar a análise aos dez cenários de caminhada livre, use `--livre`. Para reproduzir a economia da V10, acrescente `--v10` ao cenário escolhido. A opção `--sem-mercado` reproduz a economia anterior à V10, inclusive a cobrança municipal antiga.
+- Para isolar o efeito das reformas, compare `npm run simulate -- 200 --quarteto --v10` com o mesmo comando acrescido de `--sem-reforma-previa`. Essa opção desliga somente a decisão de melhorar imóveis antes dos dados. Visitas e melhorias por eventos continuam disponíveis.
+
+Use `--inicio=N` para escolher o primeiro bloco de sorteios. O padrão é 100000 na comparação pareada e 0 nos demais modos. As médias gerais de um perfil combinam os cenários em que ele participou. Os participantes simulados acertam os serviços internos e têm chances iguais de ganhar a corrida. A simulação não mede habilidade humana nem tempo de reação.
 
 ## Publicação nesta máquina
 
@@ -163,6 +231,6 @@ O Pages lê `RESEND_API_KEY` dos segredos de produção. Para trocar a chave, us
 
 ## Licença
 
-O projeto é distribuído sob a [licença MIT](LICENSE).
+O código é distribuído sob a [licença MIT](LICENSE). A [base geográfica adaptada](https://bancodosimoveis.pages.dev/manaus.json) usa dados © [OpenStreetMap](https://www.openstreetmap.org/copyright) sob ODbL 1.0. Consulte as [fontes cartográficas e adaptações](public/geografia.txt), as [referências da maquete](public/arte-manaus.txt) e as [fontes das histórias e atividades](public/cultura-manaus.txt).
 
 O site serve as fontes Nunito e Lilita One e os ícones Lucide. Consulte as [licenças, os sons e as referências dos shaders](public/licencas.txt) e a [procedência dos modelos e cenários](public/arte.txt).

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { avatarOf, type Player } from '../../shared/game'
 import type { Inside } from '../../shared/venues'
 import { character } from './characters'
 import { resident } from './frontage'
@@ -19,7 +20,7 @@ export function frameVisit(canvas: DOMRectReadOnly, panel?: DOMRectReadOnly, tit
   return { w, h, top, distance: Math.max(1, (0.9 * h) / w) }
 }
 
-export function visit(canvas: HTMLCanvasElement, tile: number, color: number) {
+export function visit(canvas: HTMLCanvasElement, tile: number, player: Player) {
   const k = kit()
   const scene = new T.Scene()
   scene.background = new T.Color('#714232')
@@ -29,7 +30,8 @@ export function visit(canvas: HTMLCanvasElement, tile: number, color: number) {
   scene.add(key, new T.HemisphereLight('#ffedd6', '#f6cfb3', 1.84))
   const room = interior(k, scene, tile)
   const host = resident(k, scene, tile)
-  const guest = character(k, scene, color)
+  const species = avatarOf(player)
+  const guest = character(k, scene, species, player.color)
   host.body.position.copy(room.host)
   host.body.rotation.y = -0.66
   guest.outer.position.copy(room.visitor)
@@ -53,7 +55,8 @@ export function visit(canvas: HTMLCanvasElement, tile: number, color: number) {
     reaction = 0
   return {
     tile,
-    color,
+    species,
+    color: player.color,
     get active() {
       return reaction < 0.76 || elapsed < 0.7
     },

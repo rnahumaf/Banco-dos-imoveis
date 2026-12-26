@@ -1,0 +1,42 @@
+Banco dos Imóveis em Manaus
+
+Dados cartográficos © OpenStreetMap contributors, consultados em 26/12/2026.
+https://www.openstreetmap.org/copyright
+
+A base adaptada para o jogo está disponível em /manaus.json sob a licença
+Open Data Commons Open Database License (ODbL) 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Como o mapa foi montado
+
+O recorte do OpenStreetMap foi obtido pela API Overpass. Ele reúne marcos,
+trechos de vias, margens, igarapés, a pista do aeroporto e o perímetro da
+Reserva Ducke. As principais referências da malha hidrográfica são as
+relações 9845896, 8383872 e 10383326, que representam trechos do Negro,
+do Solimões e do Amazonas. Os caminhos 538185565 e 539061028 orientaram
+o traçado do Janauari. Outros exemplos da base de origem são os caminhos
+161393396 (reserva), 521595282 (ponte) e 281372114 (pista).
+
+O tabuleiro conserva as coordenadas aproximadas das paradas em graus
+decimais nos campos lat e lon. Na cena, x cresce para leste e z para sul.
+A escala varia por trecho para dar espaço ao Centro e aproximar os bairros
+mais distantes. A maquete afasta o Largo do Teatro e desloca as paradas
+da Feira e do Hotel Vieiralves para que os telhados não cubram o jogador.
+
+Os trajetos agrupam trechos de ruas e acessos. O nome indica a via de
+referência. O jogo permite percorrê-los nos dois sentidos e abre dois
+atalhos fluviais na cheia. A separação das cores dos rios é ilustrativa.
+Os negócios, preços, tarifas, pontos de embarque e condições de visita
+fazem parte da simulação. Este mapa não serve para navegação.
+
+Referências de conferência
+
+Prefeitura de Manaus, IMPLURB. Plano Diretor Urbano e Ambiental de Manaus,
+Anexo XV, prancha 09, versão de 17/08/2021. Corredores urbanos e bairros.
+https://www.manaus.am.gov.br/implurb/wp-content/uploads/sites/13/2023/06/MAPA-ANEXO-XV-CORREDORES-URBANOS_ITENSIDADE-E-OCUPACAO.pdf
+
+Museu da Amazônia. Jardim Botânico e trilhas da Reserva Adolpho Ducke.
+https://museudaamazonia.org.br/
+
+IPAAM. Diagnóstico turístico-ambiental do complexo fluvial do Janauari.
+https://www.ipaam.am.gov.br/wp-content/uploads/2026/06/Relatorio_Diagnostico_Lago_Janauari_V.2_FINAL_26-05-2026_ok.pdf

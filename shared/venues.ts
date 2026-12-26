@@ -146,6 +146,11 @@ const rewards: Record<Setting, [Payment, Payment]> = {
     ['Contratar cobertura', 10, 'cover', 65],
   ],
 }
+const cityRewards: typeof rewards = {
+  ...rewards,
+  station: [['Encomendar material', 22, 'discount', 85], rewards.station[1]],
+  harbor: [rewards.harbor[0], ['Ganhar desconto', 0, 'discount', 45]],
+}
 const effects: Record<Benefit, (n: number) => string> = {
   cash: (n) => 'R$ ' + n + ' em dinheiro agora',
   income: (n) => 'R$ ' + n + ' a mais no próximo aluguel recebido',
@@ -157,8 +162,9 @@ const effects: Record<Benefit, (n: number) => string> = {
   discount: (n) => 'Até R$ ' + n + ' de desconto na próxima melhoria paga',
   stroll: (n) => 'R$ ' + n + ' a mais no próximo Passeio',
 }
-export function workOffers(tile: number) {
-  return rewards[venueAt(tile).setting].map(([title, cost, benefit, amount]) => ({
+export function workOffers(tile: number, city = false) {
+  const options = city ? cityRewards : rewards
+  return options[venueAt(tile).setting].map(([title, cost, benefit, amount]) => ({
     tile,
     title,
     cost,
@@ -190,9 +196,9 @@ export function chooseWork(walk: Walk, tile: number, option: number | 'undo') {
   return true
 }
 
-export function quoteWork(walk: Walk, option: number): WorkQuote | undefined {
+export function quoteWork(walk: Walk, option: number, city = false): WorkQuote | undefined {
   if ((option !== 0 && option !== 1) || !workIn(walk)?.done) return
-  return workOffers(walk.tiles[walk.index])[option]
+  return workOffers(walk.tiles[walk.index], city)[option]
 }
 
 export function performWork(player: Player, quote: WorkQuote): Omit<Report, 'turn'> {

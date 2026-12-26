@@ -38,7 +38,10 @@ import {
 } from 'lucide-react'
 import {
   board,
+  festival,
+  isCity,
   money,
+  regionOf,
   rent,
   tax,
   strollReward,
@@ -50,7 +53,7 @@ import {
 } from '../shared/game'
 import {
   activityNames,
-  offers,
+  offersFor,
   itemCost,
   residents,
   interventions,
@@ -138,6 +141,8 @@ export function Street({
     lot = g.lots[t],
     place = board[t]
   const owner = g.players.find((q) => q.id === lot?.owner)
+  const city = isCity(g)
+  const offers = offersFor(city)
   const journeyTo = journeys[t]?.to ?? t
   const [name, role, kind, task, destination, line] = residents[t],
     Icon = kinds[kind]
@@ -150,6 +155,7 @@ export function Street({
   const funds = travelBudget(g, dialog === 'visit')
   const end = dialog === 'visit' ? journeyTo : t
   const due = g.lots[end] && g.lots[end].owner !== p.id ? rentDue(g, { ...p, pos: end }) : 0
+  const festivalRent = city && festival(g.round) === regionOf(end)
   const pass = !!(!lot && place.price)
   const pending = received(g, p.id).length
   const venue = venueAt(t)
@@ -408,6 +414,7 @@ export function Street({
                 {due > 0 && (
                   <p>
                     <TriangleAlert />A parada também cobra {money(due)} de aluguel.
+                    {festivalRent && ' O festival do bairro aumenta o aluguel em 25%.'}
                   </p>
                 )}
                 {p.mission?.target === end && (
@@ -483,7 +490,7 @@ export function Street({
                 )}
                 <button className="green" onClick={() => menu('assets')}>
                   <Landmark />
-                  Meus imóveis e passaporte
+                  {city ? 'Meus imóveis' : 'Meus imóveis e passaporte'}
                 </button>
               </>
             )}
@@ -679,6 +686,7 @@ export function Street({
                 <p>
                   {place.city} · Aluguel {money(rent(g, t, { owner: p.id, level: 0 }))} · IPTU{' '}
                   {money(tax(g, t))}
+                  {festivalRent && ' · Aluguel com 25% a mais pelo festival do bairro'}
                 </p>
                 <p>
                   {funds.cash >= place.price
@@ -686,7 +694,7 @@ export function Street({
                     : 'Faltam ' + money(place.price - funds.cash) + ' para a compra.'}
                 </p>
                 <MarketDetails g={onArrival(g, t)} tile={t} />
-                <Attraction tile={t} level={0} />
+                <Attraction tile={t} level={0} city={city} />
                 <button
                   className="gold"
                   disabled={busy || funds.cash < place.price}
