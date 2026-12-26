@@ -9,12 +9,15 @@ import { chime, soundtrack } from '../audio'
 import { CharacterPortrait } from '../characters'
 import { training } from '../client'
 import { Modal, type Show } from '../common'
-import CircuitBoard, { type BoardCamera } from './board'
+import CircuitBoard, { type BoardCamera, type Destination } from './board'
 import { Finish, Turn } from './turn'
 import { Day, powerIcon } from './city'
 import { Celebration } from './effects'
+import { DiceTurn } from './dice'
+import { Story, storyRound, useStory } from './story'
 import './match.css'
 import './city.css'
+import './play.css'
 
 type Props = {
   room: Room
@@ -24,6 +27,7 @@ type Props = {
   exit: () => void
   show: Show
   rematch: () => void
+  setReading: (reading: boolean) => void
 }
 
 function Scores({ room, id }: Pick<Props, 'room' | 'id'>) {
@@ -88,24 +92,29 @@ function Options({ room, show, rematch, close }: Pick<Props, 'room' | 'show' | '
   )
 }
 
-export default function CircuitMatch({ room, id, busy, act, exit, show, rematch }: Props) {
+export default function CircuitMatch({ room, id, busy, act, exit, show, rematch, setReading }: Props) {
   const camera = useRef<BoardCamera>(null)
   const [menu, setMenu] = useState(false)
   const [choice, setChoice] = useState<{ steps: number; version: number }>()
   // Só animamos uma jogada nova. Ao voltar depois de vários turnos, a sala já abre na posição atual.
   const [arrived, setArrived] = useState(room)
   const [animated, setAnimated] = useState<number>()
+  const [focus, setFocus] = useState<Destination>()
   const last = room.circuit?.last
-  const moving = last && last.n === (arrived.circuit?.last?.n ?? 0) + 1 &&
+  const incoming = last && last.n === (arrived.circuit?.last?.n ?? 0) + 1 &&
     room.players.some((p) => p.id === last.id) ? last : undefined
-  const visible = moving ? arrived : room
+  const { story, dismiss } = useStory(room, id, !!incoming, setReading)
+  const moving = story ? undefined : incoming
+  const visible = story ?? (moving ? arrived : room)
+  const dice = visible.circuit?.city?.die !== undefined
+  const round = story ? storyRound(story) : visible.round
   const current = visible.status === 'playing' ? visible.players[visible.turn] : undefined
-  const canMove = current?.id === id && !moving && !busy && !menu
+  const canMove = current?.id === id && !moving && !busy && !menu && !story
   const selected = moving?.steps ?? (choice?.version === room.version ? choice.steps : undefined)
 
   useLayoutEffect(() => {
-    if (!moving && arrived !== room) setArrived(room)
-  }, [room, moving, arrived])
+    if (!moving && !story && arrived !== room) setArrived(room)
+  }, [room, moving, arrived, story])
   useEffect(() => {
     soundtrack(true)
     return () => soundtrack(false)
@@ -124,29 +133,38 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch 
   return (
     <main
       className="circuit-game"
-      data-hour={visible.circuit?.city ? clockHour(visible.round) : undefined}
+      data-hour={visible.circuit?.city ? clockHour(round) : undefined}
+      data-dice={dice || undefined}
+      data-reading={!!story || undefined}
       data-moving={!!moving}
       onKeyDown={(e) => { if (e.key === 'Escape' && !menu && !(e.target as Element).closest('dialog')) setChoice(undefined) }}
     >
       <header className="circuit-header">
         <button aria-label={room.code === training ? 'Início' : 'Minhas salas'} onClick={exit}><ArrowLeft /></button>
-        <h1>{visible.circuit?.city ? <><em>Manaus</em><Day round={visible.round} /></> : 'Manaus'}</h1>
+        <h1>{visible.circuit?.city ? <><em>Manaus</em><Day round={round} /></> : 'Manaus'}</h1>
         <button aria-label="Afastar" onClick={() => camera.current?.zoom(-1)}><Minus /></button>
         <button aria-label="Ver tudo" onClick={() => camera.current?.zoom(0)}><Maximize /></button>
         <button aria-label="Aproximar" onClick={() => camera.current?.zoom(1)}><Plus /></button>
         <button aria-label="Opções da partida" onClick={() => setMenu(true)}><Ellipsis /></button>
       </header>
       <Scores room={visible} id={id} />
+      {dice && <div className="play-window" />}
       <CircuitBoard
-        players={room.players}
+        players={(story ?? room).players}
         previous={visible.players}
         city={visible.circuit?.city}
-        current={moving ? undefined : current}
-        choose={canMove ? choose : undefined}
+        current={moving || story ? undefined : current}
+        full={dice}
+        focus={dice && !story && !moving ? focus : undefined}
+        choose={canMove && !dice ? choose : undefined}
         {...{ camera, selected, moving, onArrive }}
       />
       {last && animated === last.n && !moving && <Celebration key={last.n} room={room} last={last} id={id} />}
-      {current ? (
+      {story ? <Story room={story} id={id} dismiss={dismiss} /> : current && dice ? (
+        <DiceTurn key={visible.version} room={visible} disabled={!canMove} {...{ id, moving }}
+          rolled={arrived.circuit?.city?.die === 0 && !!visible.circuit?.city?.die}
+          confirm={(action) => { if (canMove) void act(action) }} focus={setFocus} />
+      ) : current ? (
         <Turn
           key={visible.version}
           dismiss={() => setAnimated(undefined)}

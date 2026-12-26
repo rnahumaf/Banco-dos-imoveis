@@ -39,7 +39,7 @@ import {
   type Rules,
 } from '../shared/game'
 import { cleanCode, codePattern, prettyCode, link } from '../shared/api'
-import { automaticSteps, circuitLaps } from '../shared/circuit'
+import { circuitLaps } from '../shared/circuit'
 import { chime, onMix, levels, setMix } from './audio'
 import { track } from './music'
 
@@ -433,7 +433,7 @@ export function Create({
         </select>
       </label>
       <p>Quando alguém completar {circuitLaps} voltas, vence quem tiver mais moedas.</p>
-      <p>Se o prazo acabar, o jogo avança {automaticSteps} casas por você.</p>
+      <p>Se o prazo acabar, o jogo usa o dado por você e guarda suas ações.</p>
       <p>
         Somente quem tiver o convite ou o código poderá entrar. Você administra a sala e inicia a partida com
         2 a 6 jogadores.

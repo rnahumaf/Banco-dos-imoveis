@@ -1,0 +1,288 @@
+.circuit-game:is([data-dice], [data-reading]) {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.circuit-game[data-dice] .circuit-board {
+  position: absolute;
+  grid-area: auto;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  /* A moldura já tem sombra no SVG. Um filtro na tela inteira repinta o mapa a cada passo. */
+  filter: none;
+}
+.circuit-game[data-dice][data-moving="true"] .city-lights circle[fill="#fff98b"] {
+  animation-play-state: paused;
+}
+.play-window {
+  grid-area: map;
+  pointer-events: none;
+  margin: 4px 3px 8px;
+  min-height: 0;
+  min-width: 0;
+}
+[data-dice] :is(.circuit-header, .circuit-scores, .circuit-finish) {
+  z-index: 2;
+}
+.play-card {
+  grid-area: options;
+  z-index: 3;
+  background: var(--paper);
+  box-shadow: 0 7px 25px #00193140, 0 3px 0 #073f3a24;
+  border-radius: 23px;
+  margin: 5px 12px 16px;
+  padding: 16px 18px 19px;
+  width: auto;
+  max-height: min(48dvh, 485px);
+  min-width: 0;
+  align-self: end;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  font-size: 16px;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+.die-panel:has(.die-info) {
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+.die-panel > .die-info {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.die-panel > :is(.die-actions,.gold) {
+  flex: none;
+}
+.play-card > * + *, .die-info > * + *, .story-card p + p {
+  margin-top: 9px;
+}
+.play-card h2 {
+  font: 27px/1.06 var(--display);
+  color: var(--ink);
+}
+.play-card small {
+  text-transform: none;
+  letter-spacing: normal;
+  color: #62379a;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 950 15px/1.15 Nunito, sans-serif;
+}
+.play-card p {
+  color: var(--ink);
+  font-weight: 800;
+  line-height: 1.28;
+}
+.play-card small svg, .story-action svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.play-card .gold {
+  width: 100%;
+  font: 21px/1.1 var(--display);
+  min-height: 48px;
+  margin-top: 13px;
+}
+.play-card :is(.city-hand button, .city-target, .die-picks button, .die-back) {
+  font-weight: 950;
+  min-height: 46px;
+  min-width: 0;
+  padding-inline: 11px;
+  font-size: 15px;
+  line-height: 1.1;
+  border-radius: 14px;
+}
+.play-card .city-hand button:disabled {
+  opacity: .8;
+  filter: none;
+}
+.die-title, .die-actions, .die-picks, .die-picks button span, .story-coins, .story-action {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.die-picks {
+  flex-wrap: wrap;
+}
+.die-actions .city-hand {
+  display: contents;
+}
+.die-actions button {
+  flex: 1;
+}
+.die-actions:has(.city-target):has(.city-hand button:nth-child(2)) button {
+  padding-inline: 4px;
+  font-size: 14px;
+}
+.die-actions:has(.city-target):has(.city-hand button:nth-child(2)) svg {
+  display: none;
+}
+.die-picks button, .die-back {
+  color: #4d2986;
+  background: #e7dcff;
+  gap: 3px;
+  flex-direction: column;
+}
+.die-picks button {
+  flex: 1 1 28%;
+  overflow-wrap: anywhere;
+}
+.die-picks button b {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.die-picks [data-shift="2"] {
+  background: #c1f1e7;
+  color: #055750;
+}
+.die-picks button span + span {
+  font-size: 14px;
+  font-weight: 800;
+}
+.die-picks svg {
+  width: 18px;
+  height: 18px;
+}
+.die-title { gap: 12px; padding: 3px 1px 5px }
+.die-title h2 span + span { display: none }
+.die-title small { margin-bottom: 3px }
+.die-face {
+  position: relative;
+  display: grid;
+  align-items: center;
+  flex: none;
+  padding: 4px;
+  color: #492477;
+  background: #efe6ff;
+  border-radius: 14px;
+  box-shadow: 0 3px 0 #bba0ed;
+}
+.die-face svg {
+  width: 41px;
+  height: 41px;
+  stroke-width: 2.55;
+}
+.die-odds {
+  padding-block: 3px;
+  font-size: 15px;
+}
+.die-odds p + *, .die-odds small { margin-top: 4px }
+.die-odds strong { font: 18px/1 var(--display) }
+.die-panel .circuit-result {
+  min-height: 0;
+  font-size: 15px;
+  padding: 0;
+  white-space: normal;
+}
+.die-panel .circuit-result > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.story-card p {
+  font-size: 17px;
+  line-height: 1.32;
+}
+.story-card:focus { outline: none }
+.story-card .story-action, .story-card .story-coins {
+  color: #633c8e;
+  font-size: 15px;
+  font-weight: 900;
+}
+.story-card .story-coins { color: #076b58 }
+.story-card .story-coins i { margin-bottom: 2px }
+@media (prefers-reduced-motion: no-preference) {
+  .story-card { animation: tale-in .36s ease-out both }
+  .die-face[data-rolled="true"] { animation: tumble .58s cubic-bezier(.21,.72,.33,1) both }
+}
+@keyframes tale-in { from { opacity: 0; scale: .975 } }
+@keyframes tumble {
+  from { transform: translateX(-28px) rotate(-260deg) scale(.4) }
+  58% { transform: translateY(-5px) rotate(19deg) scale(1.16) }
+  82% { transform: rotate(-7deg) }
+}
+@media (min-width: 860px), (min-width: 540px) and (orientation: landscape) {
+  .circuit-game:is([data-dice], [data-reading]) {
+    grid-template:
+      'bar bar' auto
+      'map score' auto
+      'map options' minmax(0, 1fr) / minmax(0, 1fr) clamp(296px, 36vw, 450px);
+    padding-bottom: min(3vh, 32px);
+  }
+  .play-card {
+    margin: 0 0 4px;
+    max-height: 100%;
+  }
+  .story-scene { margin-bottom: 0 }
+  .circuit-game:is([data-dice], [data-reading]) .circuit-scores {
+    margin-bottom: 12px;
+  }
+}
+@media (orientation: portrait) and (max-width: 859px) {
+  .circuit-game:is([data-dice], [data-reading]) {
+    grid-template:
+      'bar' auto
+      'score' auto
+      'map' minmax(0, 1fr)
+      'options' auto / minmax(0, 1fr);
+  }
+  .circuit-game:is([data-dice], [data-reading]) .circuit-scores {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0 var(--gutter) 3px;
+  }
+  .circuit-game:is([data-dice], [data-reading]) .circuit-scores:is([data-count="2"], [data-count="4"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-height: 735px), (max-width: 360px) {
+  .play-card {
+    margin: 4px 7px 9px;
+    padding: 11px 13px 14px;
+    border-radius: 18px;
+    font-size: 15px;
+  }
+  .play-card h2 { font-size: 23px }
+  .play-card .gold { font-size: 19px; min-height: 44px; margin-top: 8px }
+  .play-card > * + *, .die-info > * + *, .story-card p + p { margin-top: 6px }
+  .story-card p { font-size: 16px }
+  .play-card :is(.city-hand button, .city-target, .die-picks button, .die-back) {
+    font-size: 14px;
+    padding: 6px 8px;
+    min-height: 44px;
+  }
+  .die-face svg { width: 34px; height: 34px }
+  .die-odds { font-size: 14px; padding: 0 }
+  .die-title h2 span:first-child { display: none }
+  .die-title h2 span + span { display: inline }
+  .die-title { padding: 1px 1px 3px }
+  .die-info small, .die-odds p { font-size: 14px }
+  .die-odds p + * { margin-top: 2px }
+  .die-actions { gap: 4px }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .play-card { max-height: 52dvh }
+  .die-panel .die-title { gap: 8px }
+}
+@media (min-width: 540px) and (max-height: 580px) and (orientation: landscape) {
+  .circuit-game:is([data-dice], [data-reading]) {
+    grid-template:
+      'bar options' auto
+      'score options' auto
+      'map options' minmax(0, 1fr) / minmax(0, 1fr) clamp(260px, 46vw, 420px);
+    padding-bottom: 0;
+  }
+  .circuit-game:is([data-dice], [data-reading]) .circuit-scores { margin-bottom: 0 }
+  .play-card { max-height: calc(100% - 16px); margin-inline: 1px }
+  .die-panel { padding-inline: 10px }
+  .play-card .die-picks [data-target] { padding-inline: 4px; font-size: 13px }
+  .die-odds p { line-height: 1.18 }
+  .die-info small { font-size: 13px }
+}

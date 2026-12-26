@@ -1,0 +1,7 @@
+<svg viewBox="0 0 340 160" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="al"><stop stop-color="#fff8bd"/><stop stop-color="#fea824" offset="1" stop-opacity="0"/></radialGradient></defs>
+<path fill="#abf8ff" opacity=".75" d="M3 126l48 1 80 7h93l111-12-31 10 34 3-214 11-79-8 23-7z"/>
+<path d="M44 92h268l-38 36-166 9-47-16Z" fill="#ed6042"/><path d="M44 92h268l-14 14-212 10-26-3Z" fill="#0d4663"/>
+<path fill="#fff6ce" d="M79 98V60l186-12 28 48Zm26-43V23l134-10 11 41Z"/><path fill="#863943" d="M60 59l22-12 188-8 11 11Zm30-36L118 9l105-7 29 13Z"/>
+<path fill="#337888" d="M84 93V66l173-8 14 29ZM114 50V27l110-6 7 22Z"/><path stroke-dasharray="14 7" d="M93 79l160-8m-133-32 103-5" stroke="#ffdf73" stroke-width="18"/><path fill="none" d="M50 99l257-10 2 8-256 12" stroke="#fff2ce" stroke-width="6"/>
+<g fill="url(#al)"><circle r="37" cx="117" cy="78"/><circle r="52" cx="218" cy="68"/><circle r="43" cx="162" cy="37"/><circle cx="300" cy="88" r="31"/></g>
+<g stroke="#fff4ae" stroke-width="4" stroke-linecap="round"><path d="M109 145h42m-15 7h28m61-13h23m-11 7h17M42 139h14"/></g></svg>

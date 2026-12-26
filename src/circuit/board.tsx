@@ -10,11 +10,14 @@ import art from './manaus.svg'
 import './board.css'
 
 export type BoardCamera = { zoom: (delta: number) => void }
+export type Destination = { to: number; steps: number; other?: number }
 
 type Props = {
   players: Player[]
   previous: Player[]
   city?: City
+  focus?: Destination
+  full?: boolean
   current?: Player
   selected?: number
   choose?: (steps: number) => void
@@ -108,23 +111,24 @@ function BoardBase({ city }: Pick<Props, 'city'>) {
   </>
 }
 
-function Tile({ index, count, steps, choose, selected }: Pick<Props, 'choose' | 'selected'> & {
+function Tile({ index, count, steps, choose, selected, full }: Pick<Props, 'choose' | 'selected' | 'full'> & {
   index: number
   count: number
   steps?: number
 }) {
   const tile = circuitTiles[index]
   const { x, y } = position(index)
-  const active = !!steps && steps === selected
-  const theme = steps ? active ? 'active' : 'step' : corners[index] ?? (tile.kind === 'luck' ? 'chance' : 'paper')
+  const marked = steps !== undefined
+  const active = marked && steps === selected
+  const theme = marked ? active ? 'active' : 'step' : corners[index] ?? (tile.kind === 'luck' ? 'chance' : 'paper')
   const Icon = icons[index]
-  const size = steps ? 49 : count ? 45 : corners[index] ? 86 : 73
-  const iconX = steps ? 29 : count ? -33 : 0
-  const label = steps ? `${steps} ${steps === 1 ? 'casa' : 'casas'}, ${tile.name}` : tile.name
+  const size = marked ? 49 : count ? 45 : corners[index] ? 86 : 73
+  const iconX = marked ? 29 : count ? -33 : 0
+  const label = marked ? `${steps} ${Math.abs(steps) === 1 ? 'casa' : 'casas'}, ${tile.name}` : tile.name
   const pick = steps && choose ? () => choose(steps) : undefined
   return <g transform={`translate(${x} ${y})`} color={palettes[theme][3]} data-board-step={steps} data-space={index}
-    role={steps ? 'button' : 'img'} tabIndex={pick ? 0 : undefined} aria-label={label}
-    aria-pressed={steps ? active : undefined} aria-disabled={steps && !pick ? true : undefined}
+    role={marked && !full ? 'button' : 'img'} tabIndex={pick ? 0 : undefined} aria-label={label}
+    aria-pressed={marked && !full ? active : undefined} aria-disabled={marked && !full && !pick ? true : undefined}
     onClick={pick} onKeyDown={event => {
       if (pick && (event.key === 'Enter' || event.key === ' ')) {
         event.preventDefault()
@@ -137,9 +141,9 @@ function Tile({ index, count, steps, choose, selected }: Pick<Props, 'choose' | 
     <rect x="-65" y="-58" width="130" height="115" rx="18" fill={`url(#bd-${theme})`}/>
     <path d="M-62 -31v-8q0 -16 16 -16h92q13 0 15 13" stroke="white" strokeOpacity=".62" fill="none" strokeWidth="4" strokeLinecap="round"/>
     {active && <rect x="-65" y="-58" width="130" height="116" rx="18" fill="none" stroke="#ffdd46" strokeWidth="6"/>}
-    {steps && <text x={count ? -37 : -28} y="27" textAnchor="middle" fill="currentColor"
-      fontFamily="var(--display)" fontSize={count > 2 ? 68 : 81} stroke="currentColor" strokeWidth="2">{steps}</text>}
-    {(!count || (!steps && count === 1)) && <Icon x={iconX - size / 2} y={(count ? -17 : 0) - size / 2}
+    {marked && <text x={count ? -37 : -28} y="27" textAnchor="middle" fill="currentColor"
+      fontFamily="var(--display)" fontSize={steps < 0 ? 54 : count > 2 ? 68 : 81} stroke="currentColor" strokeWidth="2">{steps}</text>}
+    {(!count || (!marked && count === 1)) && <Icon x={iconX - size / 2} y={(count ? -17 : 0) - size / 2}
       size={size} style={{ width: size, height: size, strokeWidth: 2.2 }}/>}
   </g>
 }
@@ -186,16 +190,18 @@ function Pawn({ player, seat, spot, moving, onArrive, previous }: Pick<Props, 'm
   const actor = moving?.id === player.id
   const side = moving?.effects?.find((e) => e.id === player.id)
   const start = actor ? moving?.from : side?.from
-  const steps = actor && moving ? moving.steps + (moving.result.extra ?? 0) : side?.steps
   const landing = moving?.steps ?? 0
-  const span = moving && Math.max(moving.result.extra ?? 0, ...(moving.effects ?? []).map((e) => e.steps))
+  const shift = moving?.target === player.id ? moving.shift ?? 0 : 0
+  const extra = actor ? moving?.result.extra ?? 0 : (side?.steps ?? 0) - shift
+  const span = moving && Math.max(moving.result.extra ?? 0, ...(moving.effects ?? []).map((e) =>
+    Math.abs(e.steps - (moving.target === e.id ? moving.shift ?? 0 : 0)))) + Math.abs(moving.shift ?? 0)
   const sequence = moving?.n
   const { x, y, scale } = spot
   const origin = previous.filter(p => p.pos === start)
   const slot = origin.findIndex((p) => p.id === player.id)
   const count = origin.length
   useLayoutEffect(() => {
-    if (start === undefined || !steps || !ref.current) return
+    if (start === undefined || !ref.current) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       if (!actor) return
       const timer = window.setTimeout(() => arrive.current(), 0)
@@ -204,9 +210,22 @@ function Pawn({ player, seat, spot, moving, onArrive, previous }: Pick<Props, 'm
     let from = placement(start, count, slot, false)
     const frames: Keyframe[] = [{ transform: transformFor(from) }]
     if (!actor) for (let k = 0; k < landing * 8 + 8; k++) frames.push(frames[0])
-    for (let i = 1; i <= steps; i++) {
-      if (actor && i === landing + 1) for (let k = 0; k < 8; k++) frames.push(frames.at(-1)!)
-      const to = i === steps ? { x, y, scale } : placement((start + i) % circuitTiles.length, 1, 0, false)
+    const path: number[] = []
+    let index = start
+    for (const segment of [actor ? landing : 0, shift, extra]) {
+      if (!segment) continue
+      if (path.length) path.push(index)
+      for (let step = 0; step < Math.abs(segment); step++) {
+        index = (index + Math.sign(segment) + circuitTiles.length) % circuitTiles.length
+        path.push(index)
+      }
+    }
+    for (const [i, at] of path.entries()) {
+      if (i && path[i - 1] === at) {
+        for (let k = 0; k < 8; k++) frames.push(frames.at(-1)!)
+        continue
+      }
+      const to = i === path.length - 1 ? { x, y, scale } : placement(at, 1, 0, false)
       const jump = from.y < 155 && to.y < 155 ? 15 : 35
       for (let part = 1; part <= 8; part++) {
         const t = part / 8
@@ -218,10 +237,10 @@ function Pawn({ player, seat, spot, moving, onArrive, previous }: Pick<Props, 'm
       }
       from = to
     }
-    const animation = ref.current.animate(frames, Math.min(1520, landing * 170 + (span ? 180 + span * 125 : 0)))
+    const animation = ref.current.animate(frames, Math.min(2100, landing * 170 + (span ? 210 + span * 150 : 0)))
     if (actor) animation.onfinish = () => arrive.current()
     return () => animation.cancel()
-  }, [start, steps, sequence, slot, count, x, y, scale, actor, landing, span])
+  }, [start, shift, extra, sequence, slot, count, x, y, scale, actor, landing, span])
 
   return <g ref={ref} data-pawn={seat} data-position={player.pos} style={{ transform: transformFor(spot) }}
     role="img" aria-label={`Peão ${seat + 1}, ${player.name}, ${circuitTiles[player.pos].name}`}>
@@ -264,7 +283,7 @@ function useCamera(camera: Props['camera'], move?: number) {
 
   function apply({ x, y, scale }: typeof home) {
     if (!host.current || !board.current) return
-    const { clientWidth: width, clientHeight: height } = host.current
+    const { clientWidth: width, clientHeight: height } = board.current
     const unit = Math.min(width / 1060, height / 1000) * scale
     const bound = (value: number, extra: number) => {
       const limit = Math.max(0, extra / 2)
@@ -286,8 +305,25 @@ function useCamera(camera: Props['camera'], move?: number) {
   }), [])
 
   useLayoutEffect(() => {
-    const observer = new ResizeObserver(() => apply(view.current))
+    const anchor = host.current!.parentElement?.querySelector<HTMLElement>('.play-window')
+    function resize() {
+      if (anchor && board.current && host.current) {
+        const parent = host.current.getBoundingClientRect()
+        const rect = anchor.getBoundingClientRect()
+        const w = Math.min(rect.width, rect.height * 1.06)
+        // Mantém o circuito inteiro entre o placar e o diálogo, com a câmera sobre a tela toda.
+        const root = board.current
+        root.style.width = w + 'px'
+        root.style.height = w / 1.06 + 'px'
+        root.style.left = rect.left - parent.left + (rect.width - w) / 2 + 'px'
+        root.style.top = rect.top - parent.top + (rect.height - w / 1.06) / 2 + 'px'
+      }
+      apply(view.current)
+    }
+    const observer = new ResizeObserver(resize)
     observer.observe(host.current!)
+    if (anchor) observer.observe(anchor)
+    resize()
     return () => observer.disconnect()
   }, [])
   useLayoutEffect(() => {
@@ -346,17 +382,19 @@ function useCamera(camera: Props['camera'], move?: number) {
   }
 }
 
-export default function CircuitBoard({ players, previous, city, current, selected, choose, moving, onArrive, camera }: Props) {
+export default function CircuitBoard({ players, previous, city, current, selected, choose, moving, onArrive, camera, full, focus }: Props) {
   const { gestures, board } = useCamera(camera, moving?.n)
   const tiles = circuitTiles.map((_, index) => {
     const distance = current && (index - current.pos + circuitTiles.length) % circuitTiles.length
-    const steps = distance && circuitSteps.includes(distance) ? distance : undefined
+    const steps = full ? focus?.to === index ? focus.steps : undefined :
+      distance && circuitSteps.includes(distance) ? distance : undefined
     return { index, steps, occupants: players.filter(p => p.pos === index) }
   })
   const pawns = players.map((player, seat) => {
     const { occupants, steps } = tiles[player.pos]
-    const spot = placement(player.pos, occupants.length, occupants.indexOf(player), !!steps)
-    const moves = moving?.id === player.id || moving?.effects?.some((e) => e.id === player.id && e.steps)
+    const spot = placement(player.pos, occupants.length, occupants.indexOf(player), steps !== undefined)
+    const moves = moving?.id === player.id || moving?.effects?.some((e) =>
+      e.id === player.id && (e.steps || (moving.target === e.id && moving.shift)))
     return { player, seat, spot, move: moves ? moving : undefined }
   })
   // O peão em movimento passa à frente dos demais.
@@ -365,8 +403,10 @@ export default function CircuitBoard({ players, previous, city, current, selecte
     <svg ref={board} viewBox="0 0 1060 1000" role="group" aria-label="Tabuleiro de Manaus">
       <BoardBase city={city}/>
       {tiles.map(({ index, steps, occupants }) => (
-        <Tile key={index} index={index} count={occupants.length} steps={steps} choose={choose} selected={selected}/>
+        <Tile key={index} index={index} count={occupants.length} steps={steps} choose={choose} selected={selected} full={full}/>
       ))}
+      {focus?.other !== undefined && <rect x={position(focus.other).x - 65} y={position(focus.other).y - 58}
+        width="130" height="116" rx="18" fill="#d6b4ff66" stroke="#7924ae" strokeWidth="9"/>}
       <g pointerEvents="none">
         {pawns.map(({ player, seat, spot, move }) => (
           <Pawn key={player.id} player={player} seat={seat} spot={spot}

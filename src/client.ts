@@ -103,7 +103,7 @@ export function practice(fresh = false, expectedVersion?: number, avatar?: numbe
     const game = create(
       training,
       { id: training, name: 'Você' },
-      { name: 'Partida de treino', rounds: world ? 0 : 8, hours: 168, avatar, world },
+      { name: 'Partida de treino', rounds: world ? 0 : 8, hours: 168, avatar, world, dice: world === 'circuit' },
     )
     // Se o jogador escolher o animal de um dos colegas, esse colega assume a capivara.
     join(game, { id: 'bot1', name: 'Bia' }, avatar === 1 ? 0 : undefined)
@@ -151,6 +151,7 @@ export function playDemo(action?: Action, expectedVersion?: number, world?: Worl
 function botAction(demo: Game): Action {
   if (demo.manaus) return botManaus(demo)
   const player = demo.players[demo.turn]
+  if (demo.circuit?.city?.die === 0) return { type: 'rollDie' }
   if (demo.circuit) return planCircuit(demo, player.id === 'bot1' ? 'rápido' : 'ganho')
   let bot: Action = demo.stage === 'roll' ? { type: 'roll' } : { type: player.cash > 550 ? 'buy' : 'pass' }
   // Caio só busca o prêmio de visita nas partidas que ainda o pagam.

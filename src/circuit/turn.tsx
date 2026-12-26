@@ -33,7 +33,7 @@ function Chances({ tile, details = false }: { tile: CircuitTile; details?: boole
   )
 }
 
-function Result({ last, me }: { last: CircuitMove; me: string }) {
+export function Result({ last, me }: { last: CircuitMove; me: string }) {
   const tile = circuitTiles[last.to]
   return (
     <div className="circuit-result" data-result={last.n}>

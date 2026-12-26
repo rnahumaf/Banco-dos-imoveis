@@ -6,9 +6,10 @@
 
 ## Na sua vez
 
-1. Você começa com **20 moedas** no Teatro Amazonas. Toque em uma das cinco casas amarelas ou escolha uma linha da lista. O número mostra quantas casas você vai andar.
-2. Confira os resultados possíveis. As opções de cada sorteio têm a mesma chance. Você só pode perder as moedas que tem. Para mudar de ideia, toque em outra casa.
-3. Confirme em **Ir 3 casas**, por exemplo. Seu peão avança no sentido horário e só vale o evento da chegada. O placar muda e o próximo jogador assume a vez.
+1. Você começa no Teatro Amazonas com **20 moedas** e um **Remo**. Toque em **Jogar dado**. O número que sair, de 1 a 6, mostra quantas casas seu peão vai andar.
+2. Confira os resultados da casa destacada. As opções de cada sorteio têm a mesma chance. Você pode usar uma ação guardada ou deixar para depois.
+3. Confirme a jogada. Seu peão anda no sentido horário pelo número sorteado. Só a parada final ativa um evento. O placar mostra o novo saldo.
+4. Quando aparecer uma história, leia no seu ritmo e toque em **Continuar**. No treino, Bia e Caio esperam. Nas salas online, os outros jogadores podem seguir enquanto você lê.
 
 Cada volta vale **8 moedas**, mesmo se você passar direto pelo Teatro. Quem fecha a terceira volta recebe o bônus e o resultado da casa antes da contagem final. A partida acaba ali, sem completar a rodada.
 
@@ -24,20 +25,21 @@ A partir das 18h, o Teatro pode receber uma visagem e o Porto pode receber um na
 
 ## Ações guardadas
 
-Uma casa com **+ Escudo**, **+ Lancha** ou **+ Trânsito** dá uma ação para usar depois. Cabem até duas ações diferentes ao lado de **Sua vez**. Toque em uma para preparar o uso e toque nela de novo para desistir. O jogo só gasta a ação quando você confirma o destino.
+Você pode guardar até duas ações diferentes. Depois de jogar o dado, toque em uma delas para preparar o uso e toque nela de novo para desistir. O jogo só gasta a ação quando você confirma o destino. O aviso **Guarde** indica que você recebe uma ação ao chegar.
 
+- Com o **Remo**, escolha seu peão ou o de outra pessoa. Toque em **Avançar 2** ou **Recuar 2**. No seu peão, o ajuste muda o destino do dado. Os outros peões mudam de lugar sem ativar a casa. O Remo pode completar uma volta e dar o bônus, mas não desfaz uma volta já concluída.
 - O **Escudo** evita perdas na chegada, anula o trânsito e impede novos ataques até sua próxima vez.
 - A **Lancha** leva você mais duas casas depois do evento.
 - Com **Trânsito**, escolha outro jogador. O prêmio da casa na próxima jogada dele diminui em até duas moedas. O bônus de volta continua inteiro. No Aeroporto e na Arena, você também pode mandar trânsito de graça.
 
-Quem já está no trânsito ou tem um escudo ativo fica fora da lista de alvos. O turno automático preserva as ações guardadas.
+Quem já está no trânsito não recebe outro. O Escudo também impede que os outros movam seu peão com o Remo.
 
 ## Jogar com amigos
 
 1. Selecione **Criar sala**. Escolha o prazo de cada turno, de uma hora a sete dias.
 2. Copie o link ou use **Convidar**. Para mandar convites por e-mail, confirme seu endereço no perfil. Quem abrir o link pode entrar com uma conta existente ou criar uma.
 3. Escolha seu personagem na sala de espera. Antes da partida, quem criou a sala pode remover um participante e impedir seu retorno. Com duas a seis pessoas, já pode iniciar o jogo.
-4. Cada pessoa pode fechar a página e voltar na sua vez. Se o prazo acabar, o jogo avança 4 casas por ela. O servidor grava a chegada, o saldo e o próximo turno juntos. Reabrir a sala mantém o resultado.
+4. Você pode fechar a página e voltar na sua vez. O dado mantém o resultado e o prazo continua o mesmo. Se o prazo acabar, o servidor usa o número que saiu ou joga o dado por você. Suas ações continuam guardadas.
 5. Abra **Minhas salas** para retomar o jogo. O perfil guarda os resultados, as pessoas com quem você jogou e os amigos que marcou com estrela.
 
 Em **Seu personagem**, toque na capivara, na arara, na onça, na tartaruga, no macaco ou no boto. Você pode trocar de ideia até a partida começar. Duas pessoas podem escolher o mesmo animal e se distinguir pela cor do lenço. A escolha mantém as mesmas regras para todos.
@@ -48,7 +50,7 @@ Cada link contém o código de acesso de uma sala privada. Compartilhe-o apenas 
 
 ## Partidas anteriores
 
-As salas e os treinos de circuito criados na V13 mantêm as regras originais. Crie uma sala ou reinicie o treino para jogar com o ciclo de dia e noite. Os treinos do circuito, do [Legado de Manaus](https://bancodosimoveis.pages.dev/treino/legado) e do [tabuleiro clássico](https://bancodosimoveis.pages.dev/treino/classico) têm salvamentos separados. A tela inicial oferece a retomada dos treinos antigos já salvos no navegador.
+As salas e os treinos de circuito das versões 13 e 14 mantêm a escolha de 1 a 5 casas. Para usar o dado e o Remo da versão 15, crie uma sala ou inicie um novo treino. Os treinos do circuito, do [Legado de Manaus](https://bancodosimoveis.pages.dev/treino/legado) e do [tabuleiro clássico](https://bancodosimoveis.pages.dev/treino/classico) têm salvamentos separados. A tela inicial oferece a retomada dos treinos antigos já salvos no navegador.
 
 <details>
 <summary>Guia do Legado de Manaus da V12</summary>
@@ -226,7 +228,7 @@ Abra [a versão local](http://127.0.0.1:8788). Para recarregamento automático d
 
 - `npm test` verifica as regras e a persistência do circuito e das edições anteriores, incluindo ações concorrentes e prazos com relógio simulado.
 - `npm run test:circuit-api` verifica convites, isolamento, reconexão, sorteio privado e confirmação concorrente no Pages com D1 local.
-- `npm run test:circuit` confere o treino, a troca de turno online, o toque nas cinco casas, o canto noturno, as animações de moedas e ações, a escolha de alvo, o Escudo e a retomada. O script mede o carregamento e os intervalos dos quadros durante a animação no Chrome e no WebKit. Instale o WebKit com `npx playwright install webkit`. A emulação usa o hardware do computador.
+- `npm run test:circuit` confere o dado, o Remo, a leitura das histórias, o treino, a troca de turno online, as animações e a retomada das partidas novas e antigas. Mede o carregamento e os intervalos dos quadros no Chrome e no WebKit. Instale o WebKit com `npx playwright install webkit`. A emulação usa o hardware do computador.
 
 Os comandos a seguir verificam a compatibilidade com as partidas anteriores.
 
@@ -241,7 +243,9 @@ Os comandos a seguir verificam a compatibilidade com as partidas anteriores.
 
 ## Simulação de estratégias
 
-Use `npm run simulate:circuit` para comparar quem anda sempre cinco casas, quem escolhe entre quatro e cinco e quem compara os ganhos das cinco opções. Outros perfis buscam o melhor resultado garantido, arriscam pelo maior prêmio ou mudam de estratégia conforme o placar. Os perfis só conhecem as possibilidades públicas de cada casa. As partidas alternam os assentos e dividem a vitória em caso de empate.
+Use `npx tsx scripts/simulate-dice.ts 1000 10000` para simular 15.000 partidas de 2 a 6 pessoas. O perfil rápido dá mais peso à distância. O perfil de ganho prioriza moedas. O terceiro perfil usa só o dado. Os perfis alternam os assentos com os mesmos sorteios. Na amostra, quem fechou a terceira volta venceu ou empatou em 7.824 partidas.
+
+Na versão 14, use `npm run simulate:circuit` para comparar quem anda sempre cinco casas, quem escolhe entre quatro e cinco e quem compara os ganhos das cinco opções. Outros perfis buscam o melhor resultado garantido, arriscam pelo maior prêmio ou mudam de estratégia conforme o placar. Os perfis só conhecem as possibilidades públicas de cada casa. As partidas alternam os assentos e dividem a vitória em caso de empate.
 
 Para reproduzir a amostra de 245.760 partidas, execute `npm run simulate:circuit -- 4096 10000`. Os argumentos definem a quantidade de sementes e a primeira semente. Todos os perfis podem usar ações guardadas e enviar trânsito. Nos duelos, o perfil rápido ganhou 56,8% contra quem buscava o maior ganho médio. Nas mesas com seis participantes, avançar sempre cinco casas encerrou 76,2% das partidas e rendeu 6,6% das vitórias. Esses números descrevem os perfis simulados.
 

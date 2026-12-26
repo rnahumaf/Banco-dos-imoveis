@@ -1,0 +1,98 @@
+.story-scene {
+  position: relative;
+  grid-area: map;
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  container-type: size;
+  pointer-events: none;
+  z-index: 1;
+  margin-bottom: -48px;
+  overflow: clip;
+  background: linear-gradient(transparent 30%, #0636534d 61%, #084962c4);
+  mask-image: linear-gradient(transparent, black 18% 80%, transparent);
+}
+.story-art {
+  position: absolute;
+  width: min(78cqw, 105cqh, 440px);
+  bottom: min(13cqh, 50px);
+  overflow: visible;
+  filter: drop-shadow(0 2px 12px #40e1ff8c) drop-shadow(0 8px 6px #10254a66);
+}
+.story-scene:is([data-scene="ship"], [data-scene="flood"]) .story-art {
+  filter: drop-shadow(0 1px 10px #83faff);
+}
+.waves {
+  position: absolute;
+  height: 51%;
+  inset: auto 0 0;
+  background: repeating-linear-gradient(175deg, transparent 0 22px, #39cbe795 26px, #6aeaffac 28px, transparent 32px),
+    linear-gradient(transparent 0%, #025a8aec 54%, #082657);
+  mask-image: linear-gradient(transparent, black 65%);
+}
+.waves.foam {
+  height: 22%;
+  opacity: .64;
+  background-size: 128% 100%;
+}
+.rain {
+  position: absolute;
+  inset: -128px;
+  background: repeating-linear-gradient(110deg, transparent 0 21px, #b1e8ff 22px, transparent 24px);
+  mask-image: repeating-linear-gradient(0deg, #000a 0 20px, transparent 30px 55px);
+}
+[data-scene="storm"], [data-scene="flood"], [data-scene="lights"] {
+  background: linear-gradient(#16204e88, #001135dd);
+}
+[data-scene="beast"], [data-scene="tracks"] {
+  background: linear-gradient(transparent, #002f2b95 55%, #00241d);
+}
+[data-scene="festival"] {
+  background: conic-gradient(from -40deg at 50% 95%, #fffa9d17, #ffeda481 12deg, transparent 31deg, #ec86ffaf 42deg, transparent 47deg, #7accff91 67deg, transparent 80deg);
+}
+.apparition { opacity: .85 }
+@media (prefers-reduced-motion: no-preference) {
+  .story-scene { animation: appear .45s both }
+  .story-art { animation: arrive .95s cubic-bezier(.22,.77,.13,1) both }
+  .story-art :is(.wing,.rowing,.float,.orbit) { transform-box: fill-box; transform-origin: center }
+  .story-art .float { animation: float-on-water 3.3s infinite ease-in-out alternate }
+  [data-scene="ship"] .story-art { animation: dock 3.6s cubic-bezier(.2,.7,.25,1) both }
+  .waves { animation: wave 6s linear infinite alternate }
+  .waves.foam { animation: wave 3s linear infinite alternate-reverse }
+  [data-scene="flood"] .waves { animation: rise 3.5s ease-out infinite alternate }
+  .rain { animation: rain .5s linear infinite }
+  [data-scene="storm"] .awning { animation: fly-off 4.5s ease-in-out infinite }
+  [data-scene="lights"] .windows { animation: power-out 4s linear infinite }
+  .story-art .wing { transform-origin: 86% 92%; animation: beat .58s ease-in-out infinite alternate }
+  .story-art .call { animation: music-call 1.9s ease-out infinite }
+  .story-art .apparition { animation: haunting 3.7s ease-in-out infinite alternate }
+  .story-art .peek { animation: peek 3s infinite alternate }
+  .story-art .glow { animation: shine 1.8s infinite alternate }
+  .story-art .bus { animation: drive 5s infinite }
+  .story-art .leap { animation: jump-river 2.6s infinite ease-in-out }
+  .story-art .orbit { animation: orbit 8s infinite linear }
+  .story-art .rowing { animation: paddle 2.4s infinite ease-in-out }
+}
+@keyframes appear { from { opacity: 0 } }
+@keyframes arrive { from { translate: 0 60%; opacity: 0 } }
+@keyframes dock { from { translate: -78% 10%; scale: .65; opacity: .1 } }
+@keyframes float-on-water { from { transform: translate(-10px,4px) rotate(-2deg) } to { transform: translate(11px,-4px) rotate(2deg) } }
+@keyframes wave { from { translate: -6% 4%; scale: 1.2 } to { translate: 6% 0; scale: 1.2 } }
+@keyframes rise { to { height: 80% } }
+@keyframes rain { to { transform: translate(-40px,110px) } }
+@keyframes fly-off {
+  0%, 23% { transform: none }
+  30% { transform: translate(-10px,4px) rotate(-3deg) }
+  65%, 80% { transform: translate(192px,-116px) rotate(24deg); opacity: 0 }
+  81% { transform: none; opacity: 0 }
+}
+@keyframes power-out { 18%, 68% { stroke: #0f294a } }
+@keyframes beat { to { transform: rotate(-35deg) scaleY(.22) } }
+@keyframes music-call { 0% { opacity: 0 } 24% { opacity: 1 } 80%,100% { transform: translateX(36px); opacity: 0 } }
+@keyframes haunting { from { transform: translate(-50px,8px); opacity: .45 } to { transform: translate(50px,-36px) } }
+@keyframes peek { 0%, 15% { transform: translateY(47px) } 70%,100% { transform: translateY(-12px) } }
+@keyframes shine { to { filter: drop-shadow(0 0 10px #ffb441) } }
+@keyframes drive { 0% { transform: translateX(-92px) } 65%,80% { transform: translateX(16px) } 100% { transform: translateX(310px) } }
+@keyframes jump-river { 0%, 100% { transform: translate(-31px,36px) } 50% { transform: translate(12px,-23px) } 85% { transform: translate(35px,36px) } }
+@keyframes orbit { to { transform: rotate(360deg) } }
+@keyframes paddle { 0%,100% { transform: translate(35px,-10px) rotate(-13deg) } 50% { transform: translate(-22px,5px) rotate(8deg) } }

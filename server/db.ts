@@ -26,7 +26,10 @@ function picker({ game, draws }: Entry) {
   return (count: number) => {
     // O índice muda a cada avanço, inclusive quando o relógio recupera vários prazos.
     const size = circuit.city ? 6 : 2
-    const value = Number(draws?.[circuit.last?.n ?? 0])
+    const turn = circuit.last?.n ?? 0
+    // O dado é público entre as duas confirmações. O evento usa outro sorteio.
+    const index = circuit.city?.die === undefined ? turn : 2 * turn + Number(circuit.city.die > 0)
+    const value = Number(draws?.[index])
     requireThat(size % count === 0 && value >= 0 && value < size, 500, 'Sorteio indisponível.')
     return Math.floor(value * count / size)
   }
@@ -34,18 +37,24 @@ function picker({ game, draws }: Entry) {
 
 async function write(db: D1Database, entry: Entry, now: number) {
   const { game, version, receipts } = entry
-  if (game.circuit && game.status === 'playing' && entry.draws === undefined) {
-    // Mesmo avançando uma casa por vez, ninguém joga mais que três voltas.
-    const turns = (game.circuit.last?.n ?? 0) + circuitTiles.length * circuitLaps * game.players.length
-    // Seis possibilidades equiprováveis permitem grupos de dois ou três sem viés.
-    const size = game.circuit.city ? 6 : 2
-    const limit = 256 - 256 % size
-    let draws = ''
-    while (draws.length < turns) {
-      const bytes = crypto.getRandomValues(new Uint8Array(turns - draws.length))
-      for (const byte of bytes) if (byte < limit) draws += byte % size
+  if (game.circuit && game.status === 'playing') {
+    const slots = game.circuit.city?.die === undefined ? 1 : 2
+    const used = (game.circuit.last?.n ?? 0) * slots
+    const reserve = circuitTiles.length * circuitLaps * game.players.length * slots
+    // Recuos podem prolongar a partida. Reserve inclusive todos os prazos automáticos restantes.
+    const needed = slots === 2 ? used + reserve : used + 1
+    if ((entry.draws?.length ?? 0) < needed) {
+      const length = used + reserve * slots
+      // Seis possibilidades equiprováveis permitem grupos de dois ou três sem viés.
+      const size = game.circuit.city ? 6 : 2
+      const limit = 256 - 256 % size
+      let draws = entry.draws ?? ''
+      while (draws.length < length) {
+        const bytes = crypto.getRandomValues(new Uint8Array(length - draws.length))
+        for (const byte of bytes) if (byte < limit) draws += byte % size
+      }
+      entry.draws = draws
     }
-    entry.draws = draws
   }
   if (game.status === 'finished') delete entry.draws
   for (const id of Object.keys(receipts))

@@ -165,6 +165,7 @@ export type Game = {
 }
 export type Action =
   | Advance
+  | { type: 'rollDie' }
   | CityAction
   | StreetAction
   | ProposalAction
@@ -181,7 +182,7 @@ export type Room = Omit<Game, 'blocked' | 'rules' | 'proposalSeq' | 'proposalSen
   proposalSent?: boolean
   lastTurn?: TurnSummary
 }
-export type Options = { name: string; hours: number; rounds: number; avatar?: number; world?: 'manaus' | 'circuit' }
+export type Options = { name: string; hours: number; rounds: number; avatar?: number; world?: 'manaus' | 'circuit'; dice?: boolean }
 export class RuleError extends Error {}
 export function check(test: unknown, message: string): asserts test {
   if (!test) throw new RuleError(message)
@@ -229,7 +230,7 @@ export function create(code: string, admin: Person, options: Options): Game {
     blocked: [],
     lots: {},
     ...(options.world === 'circuit'
-      ? { circuit: { city: { players: {} } } }
+      ? { circuit: { city: { players: {}, ...(options.dice === true && { die: 0 }) } } }
       : options.world === 'manaus'
         ? { manaus: newManaus() }
         : { market: createMarket() }),
@@ -1123,13 +1124,21 @@ function applyAction(g: Game, id: string, action: Action, now: number, pick: (n:
     return
   }
   if (g.circuit && action.type !== 'start' && action.type !== 'kick') {
-    const allowed = g.circuit.city ? ['type', 'steps', 'power', 'target'] : ['type', 'steps']
-    check(action.type === 'advance' && Object.keys(action).every((key) => allowed.includes(key)),
-      'Escolha o destino e, se quiser, uma ação.')
     check(g.status === 'playing' && g.players[g.turn].id === id, 'Aguarde a sua vez.')
     check(g.deadline !== null && now < g.deadline, 'O prazo deste turno terminou.')
+    const city = g.circuit.city
+    if (action.type === 'rollDie') {
+      check(city?.die === 0 && Object.keys(action).length === 1, 'O dado não está disponível.')
+      city.die = pick(6) + 1
+      return
+    }
+    const allowed = city ? ['type', 'steps', 'power', 'target'] : ['type', 'steps']
+    if (city?.die !== undefined) allowed.push('shift')
+    check(action.type === 'advance' && Object.keys(action).every((key) => allowed.includes(key)),
+      'Confira a jogada.')
     return moveCircuit(g, action, now, pick)
   }
+  check(action.type !== 'rollDie', 'O dado não está disponível.')
   if (action.type === 'propose' || action.type === 'respond') return handleProposal(g, id, action, now)
   if (action.type === 'rules') {
     const r = action.rules
@@ -1173,6 +1182,8 @@ function applyAction(g: Game, id: string, action: Action, now: number, pick: (n:
     check(g.status === 'lobby' && id === g.admin, 'Só quem criou a sala pode iniciar a partida.')
     check(g.players.length >= 2, 'Convide pelo menos mais uma pessoa.')
     g.status = 'playing'
+    const city = g.circuit?.city
+    if (city?.die !== undefined) for (const p of g.players) city.players[p.id] = { hand: ['paddle'] }
     g.deadline = now + g.hours * HOUR
     const balance = g.circuit ? startingCoins + ' moedas' : money(g.players[0].cash)
     log(g, 'Partida iniciada. Cada jogador recebeu ' + balance + '.')
@@ -1287,7 +1298,9 @@ export function expire(g: Game, now: number, pick = random) {
   while (g.status === 'playing' && g.deadline !== null && g.deadline <= now) {
     const deadline = g.deadline
     if (g.circuit) {
-      moveCircuit(g, { type: 'advance', steps: automaticSteps }, deadline, pick, true)
+      const city = g.circuit.city
+      if (city?.die === 0) city.die = 1 + pick(6)
+      moveCircuit(g, { type: 'advance', steps: city?.die ?? automaticSteps }, deadline, pick, true)
       turns++
       continue
     }

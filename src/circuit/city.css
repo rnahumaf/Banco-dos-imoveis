@@ -18,9 +18,6 @@
 .circuit-header em {
   font-style: normal;
 }
-.circuit-game:has(.city-show) .city-info {
-  visibility: hidden;
-}
 :is([data-hour='0'], [data-hour='18']) .circuit-header h1 {
   color: #fffef7;
   text-shadow: 0 2px #122443;

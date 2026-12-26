@@ -88,6 +88,7 @@ function App() {
   const [invitees, setInvitees] = useState<string[]>([])
   const [trainee, setTrainee] = useState(0)
   const [practiceId, setPracticeId] = useState(0)
+  const [reading, setReading] = useState(false)
   const restartVersion = useRef<number | undefined>(undefined)
   const serial = useRef(0)
   const timer = useRef<number | undefined>(undefined)
@@ -314,6 +315,7 @@ function App() {
       !room ||
       !demo ||
       cue ||
+      reading ||
       busy ||
       room.status !== 'playing' ||
       room.players[room.turn].id === training ||
@@ -334,7 +336,7 @@ function App() {
     const schedule = () => {
       clearTimeout(handle)
       const delay = room.circuit
-        ? room.circuit.last?.id === training ? 3600 : room.circuit.city ? 2650 : 1850
+        ? room.circuit.city?.die ? 1250 : room.circuit.last?.id === training ? 3600 : room.circuit.city ? 2650 : 1850
         : room.manaus ? 580 : room.stage === 'route' ? 1550 : 1810
       if (!document.hidden) handle = window.setTimeout(play, delay)
     }
@@ -344,7 +346,7 @@ function App() {
       clearTimeout(handle)
       document.removeEventListener('visibilitychange', schedule)
     }
-  }, [room, demo, panel, cue, busy])
+  }, [room, demo, panel, cue, busy, reading])
   async function auth(form: FormData) {
     const email = String(form.get('email')).trim().toLowerCase()
     if (panel === 'forgot') {
@@ -373,7 +375,7 @@ function App() {
   }
   async function createRoom(options: Options) {
     const n = serial.current
-    const g = await api<Room>('create', { ...options, world: 'circuit', avatar: preferredAvatar(id) })
+    const g = await api<Room>('create', { ...options, world: 'circuit', dice: true, avatar: preferredAvatar(id) })
     if (n !== serial.current) return
     enter(g)
     const targets = invitees
@@ -471,7 +473,7 @@ function App() {
   if (room && panel === 'recap') content = <Recap g={room} id={id} show={show} />
   if (panel === 'help')
     content = !room || room.circuit
-      ? <CircuitGuide city={!room || !!room.circuit?.city} close={() => show(null)} />
+      ? <CircuitGuide city={!room || !!room.circuit?.city} dice={!room || room.circuit?.city?.die !== undefined} close={() => show(null)} />
       : room.manaus
         ? <ManausGuide close={() => show(null)} />
         : <Guide city={isCity(room)} close={() => show(null)} />
@@ -670,7 +672,7 @@ function App() {
         <Suspense fallback={<div className="opening" role="status">Preparando o tabuleiro…</div>}>
           <CircuitMatch
             key={demo ? practiceId : room.code}
-            {...{ room, id, busy, show }}
+            {...{ room, id, busy, show, setReading }}
             act={move}
             exit={() => exit(true)}
             rematch={() => rematch(room.players.filter((p) => p.id !== id).map((p) => p.id))}

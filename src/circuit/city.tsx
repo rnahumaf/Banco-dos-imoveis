@@ -1,5 +1,5 @@
 import {
-  Bird, Bus, CircleHelp, CloudLightning, CloudRainWind, Coffee, Eye, Fish, Flower2, Footprints, Ghost,
+  ArrowLeftRight, Bird, Bus, CircleHelp, CloudLightning, CloudRainWind, Coffee, Eye, Fish, Flower2, Footprints, Ghost,
   Handshake, Hammer, Leaf, LightbulbOff, Microscope, MoonStar, Music, PawPrint, Sailboat, Shield,
   Ship, Sparkles, Store, Sun, Sunrise, Sunset, TrafficCone, Waves, type LucideIcon,
 } from 'lucide-react'
@@ -10,7 +10,7 @@ import {
 import type { Room } from '../../shared/game'
 import { Modal } from '../common'
 
-export const powerIcon = { boat: Sailboat, jam: TrafficCone, shield: Shield }
+export const powerIcon = { paddle: ArrowLeftRight, boat: Sailboat, jam: TrafficCone, shield: Shield }
 export const eventIcon: Record<EventKey, LucideIcon> = {
   urutau: Bird, matinta: MoonStar, owl: Eye, ghost: Ghost, ship: Ship, mother: Waves, tropical: Ghost,
   snake: Waves, submerged: Sparkles, beast: PawPrint, curupira: Footprints, song: Bird, flock: Bird,
@@ -28,8 +28,8 @@ export function Day({ round }: { round: number }) {
   </small>
 }
 
-export function PowerBar({ room, id, selected, disabled, use }: {
-  room: Room; id: string; selected?: Power; disabled: boolean; use: (power: Power) => void
+export function PowerBar({ room, id, selected, disabled, use, free }: {
+  room: Room; id: string; selected?: Power; disabled: boolean; use: (power: Power) => void; free?: boolean
 }) {
   const hand = statusOf(room, id).hand
   if (!hand.length) return <span>Volta <i className="circuit-coin" aria-hidden="true" /> +{lapBonus}</span>
@@ -39,7 +39,7 @@ export function PowerBar({ room, id, selected, disabled, use }: {
       const blocked = key === 'jam' && !targets(room).length
       return <button key={key} data-power={key} title={blocked ? 'Todos já estão no trânsito ou protegidos.' : powers[key].help}
         disabled={disabled || blocked} aria-pressed={selected === key} onClick={() => use(key)}>
-        <Icon />{powers[key].name}
+        <Icon />{powers[key].name}{key === 'jam' && free ? ' grátis' : ''}
       </button>
     })}
   </div>
@@ -72,12 +72,12 @@ export function condition(room: Room) {
     case 'urutau': return 'Urutau protege contra perdas.'
     case 'owl': return 'A coruja avisou o resultado.'
     case 'curupira': return 'Curupira trocou os efeitos de 1 e 5.'
-    case 'rush': return 'Trânsito. Andar 4 ou 5 custa 2.'
+    case 'rush': return room.circuit?.city?.die !== undefined ? 'Trânsito. Tirar 4 ou mais custa 2.' : 'Trânsito. Andar 4 ou mais custa 2.'
   }
   return activeText(room)
 }
 
-const hint: Record<EventKey, string> = {
+export const hint: Record<EventKey, string> = {
   urutau: 'Urutau protege', matinta: 'Matinta dá carona pelo café', owl: 'Coruja prevê a sorte',
   ghost: 'Repita os passos', ship: 'Todos no Porto avançam 1', mother: 'Vá à Ponta Negra',
   tropical: 'Corra 2 se estiver só', snake: 'Pule a Ponte até amanhecer', submerged: 'O rio copia o lado oposto',
@@ -86,7 +86,7 @@ const hint: Record<EventKey, string> = {
   monkeys: 'Feira e Mercado trocam ganhos', research: 'Ajuda aqui rende 4 a cada um',
   dolphin: 'Carona ao último até a água', pink: 'Alcance o próximo na volta', flood: 'Resgate de 4 casas',
   blackout: 'Casas de sorte zeradas', storm: 'Feira muda para o Quiosque', cuts: 'Ajuda no Jardim dá 4 a cada um',
-  spawn: 'Carona de 2 nos passeios', rush: 'Depois, andar 4 ou 5 custa 2', festival: 'Todos no Centro ganham 3',
+  spawn: 'Carona de 2 nos passeios', rush: 'Depois, andar 4 ou mais custa 2', festival: 'Todos no Centro ganham 3',
   repair: 'Os dois ganham 3', low: 'Praia grátis no restaurante', help: 'Os dois ganham 4',
   coffee: 'Avance mais 3', taxi: 'Voe com as araras', crossing: 'Avance até o Igarapé', calm: 'Sem custo',
   beach: 'Passeio na praia', market: 'Ganhe pelas duas bancas', echo: 'Vale a casa oposta',

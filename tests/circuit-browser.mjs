@@ -10,6 +10,27 @@ const mobile = { viewport: phone.screen, isMobile: true, hasTouch: true }
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const press = (target, touch) => touch ? target.tap() : target.click()
 const practice = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key)
+const resume = async (page, state) => {
+  await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key, state })
+  await page.reload()
+  await turn(page, state.turn)
+}
+async function legacy(page) {
+  const state = await practice(page)
+  state.circuit.city = { players: {} }
+  await resume(page, state)
+  return state
+}
+async function readToTurn(page, touch) {
+  const next = page.locator('.circuit-game[data-moving="false"]:not([data-reading]) [data-seat="0"][aria-current]')
+  const more = button(page, 'Continuar')
+  for (let i = 0; i < 4; i++) {
+    await next.or(more).waitFor()
+    if (await next.isVisible()) return
+    await press(more, touch)
+  }
+  assert.fail('O treino não devolveu a vez.')
+}
 const turn = (page, i) =>
   page.locator(`.circuit-game[data-moving="false"] [data-seat="${i}"][aria-current="step"]`).waitFor({ timeout: 35_000 })
 let errors = 0
@@ -48,7 +69,7 @@ async function layout(page) {
     for (const node of document.querySelectorAll('html, #root, .circuit-game')) {
       if (node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1) overflow++
     }
-    for (const node of document.querySelectorAll('[data-seat], [data-step], [data-confirm], [data-power], .city-target')) {
+    for (const node of document.querySelectorAll('[data-seat], [data-step], [data-confirm], [data-power], .city-target, .play-card button')) {
       const box = node.getBoundingClientRect()
       if (box.x < -1 || box.y < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1) clipped++
       if (!box.width || !box.height || node.scrollWidth > node.clientWidth + 1) clipped++
@@ -60,6 +81,7 @@ async function layout(page) {
     }
     return { overflow, clipped, hidden, small }
   })
+  if (Object.values(issues).some(Boolean)) console.error({ ...page.viewportSize(), ...issues })
   assert.deepEqual(issues, { overflow: 0, clipped: 0, hidden: 0, small: 0 })
 }
 
@@ -144,7 +166,7 @@ async function training(browser, options) {
     await page.goto(base + '/treino')
     await press(button(page, 'Iniciar treino'), options.hasTouch)
     await turn(page, 0)
-    const initial = await practice(page)
+    const initial = await legacy(page)
     await board(page, initial)
     const confirm = await choose(page, 3, options.hasTouch)
     assert.deepEqual(await practice(page), initial)
@@ -155,7 +177,7 @@ async function training(browser, options) {
     const metrics = await page.waitForFunction(() => window.motionStats)
     const stats = await metrics.jsonValue()
     assert.ok(stats.frames >= 2 && stats.positions >= 2 && Number.isFinite(stats.fps))
-    await turn(page, 0)
+    await readToTurn(page, options.hasTouch)
     const saved = await practice(page)
     assert.equal(saved.version, initial.version + initial.players.length)
     await page.reload()
@@ -184,6 +206,7 @@ async function closeGame(browser) {
     await button(page, 'Iniciar treino').tap()
     await turn(page, 0)
     const state = await practice(page)
+    state.circuit.city = { players: {} }
     for (let i = 3; i < 6; i++) {
       const name = 'Participante de teste ' + i
       state.players.push({ ...state.players[1], id: 'bot' + i, name, color: i })
@@ -227,25 +250,32 @@ async function closeGame(browser) {
     assert.equal(next.version, end.version + 1)
     assert.equal(next.players[0].cash, 20)
     assert.equal(next.players[0].laps, 0)
-    assert.deepEqual(next.circuit, { city: { players: {} } })
+    assert.deepEqual(next.circuit, { city: { die: 0, players: {
+      treino: { hand: ['paddle'] }, bot1: { hand: ['paddle'] }, bot2: { hand: ['paddle'] },
+    } } })
   } finally {
     await context.close()
   }
 }
 
-async function online(browser) {
+async function online(browser, dice = false) {
   const host = await browser.newContext(desktop)
   const guest = await browser.newContext(mobile)
   try {
     const ana = await open(host)
     const bia = await open(guest)
+    if (!dice) await ana.route('**/api/create', route => {
+      const data = route.request().postDataJSON()
+      delete data.dice
+      return route.continue({ postData: JSON.stringify(data) })
+    })
     await ana.goto(base)
     await button(ana, 'Criar sala').click()
     await register(ana, 'Ana')
     const form = ana.getByRole('dialog', { name: 'Criar sala' })
     await form.getByLabel('Nome da sala').fill('Passeio')
     const created = await response(ana, 'create', () => button(form, 'Criar sala privada').click())
-    assert.deepEqual(created.circuit, { city: { players: {} } })
+    assert.deepEqual(created.circuit, { city: { players: {}, ...(dice && { die: 0 }) } })
     const url = base + '/sala/' + created.code
     await bia.goto(url)
     await button(bia, 'Não tem conta? Cadastre-se').tap()
@@ -253,6 +283,38 @@ async function online(browser) {
     await ana.getByText('Jogadores (2/6)').waitFor()
     const started = await response(ana, 'act', () => button(ana, 'Iniciar partida').click())
     await board(bia, started)
+    if (dice) {
+      assert.equal(await button(bia, 'Jogar dado').count(), 0)
+      const roll = await response(ana, 'act', () => button(ana, 'Jogar dado').click())
+      const face = roll.circuit.city.die
+      assert.ok(face >= 1 && face <= 6)
+      assert.equal(roll.turn, started.turn)
+      assert.equal(roll.deadline, started.deadline)
+      assert.deepEqual(roll.players, started.players)
+      assert.equal(roll.circuit.last, undefined)
+      const restored = await response(ana, 'join', () => ana.reload())
+      assert.deepEqual(restored.circuit, roll.circuit)
+      await ana.locator('button[data-power="paddle"]').click()
+      await ana.locator('[data-target="1"]').click()
+      await ana.locator('[data-shift="2"]').click()
+      const played = await response(ana, 'act', () => ana.locator('[data-confirm]').click())
+      assert.equal(played.circuit.last.steps, face)
+      assert.equal(played.circuit.last.target, started.players[1].id)
+      assert.equal(played.players[1].pos, 2)
+      assert.equal(played.circuit.city.die, 0)
+      await board(bia, played)
+      await button(bia, 'Continuar').tap()
+      const again = await response(bia, 'act', () => button(bia, 'Jogar dado').tap())
+      const second = await response(bia, 'act', () => bia.locator('[data-confirm]').tap())
+      assert.equal(second.circuit.last.steps, again.circuit.city.die)
+      assert.equal(second.circuit.last.n, 2)
+      assert.ok(second.circuit.city.players[started.players[1].id].hand.includes('paddle'))
+      // Ana ainda lê a primeira história. A sala não precisa esperar.
+      assert.equal(await ana.locator('.story-card').getAttribute('data-result'), '1')
+      await button(ana, 'Continuar').click()
+      await board(ana, second)
+      return
+    }
     assert.equal(await bia.locator('button[data-step]:disabled').count(), 5)
     await bia.close()
     await board(ana, started)
@@ -277,6 +339,8 @@ async function online(browser) {
     assert.deepEqual(saved.players, second.players)
     assert.deepEqual(saved.circuit, second.circuit)
     await board(ana, saved)
+    await button(ana, 'Continuar').click()
+    await button(back, 'Continuar').tap()
     assert.equal(await ana.locator('.circuit-game').getAttribute('data-hour'), '12')
     await ana.locator('[data-step="4"]').click()
     await button(ana, 'Enviar trânsito').click()
@@ -285,6 +349,7 @@ async function online(browser) {
     const jam = await response(ana, 'act', () => ana.locator('[data-confirm]').click())
     assert.equal(jam.circuit.city.players[jam.players[1].id].jam, 'Ana')
     await board(back, jam)
+    await button(back, 'Continuar').tap()
     await back.locator('[data-power="shield"]').tap()
     await back.locator('[data-step="3"]').tap()
     const protectedMove = await response(back, 'act', () => back.locator('[data-confirm]').tap())
@@ -295,6 +360,7 @@ async function online(browser) {
     assert.equal(biaState.jam, undefined)
     const reload = await response(back, 'join', () => back.reload())
     assert.deepEqual(reload.circuit, protectedMove.circuit)
+    await button(ana, 'Continuar').click()
     await board(ana, reload)
   } finally {
     await Promise.all([host.close(), guest.close()])
@@ -309,6 +375,7 @@ async function nightActions(browser) {
     await button(page, 'Iniciar treino').tap()
     await turn(page, 0)
     const state = await practice(page)
+    state.circuit.city = { players: {} }
     state.round = 4
     state.circuit.city.players.treino = { hand: ['shield', 'jam'] }
     await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key, state })
@@ -334,8 +401,140 @@ async function nightActions(browser) {
     assert.equal(await page.locator('.city-info:visible').count(), 0)
     await page.reload()
     await turn(page, 1)
+    await button(page, 'Continuar').tap()
+    await page.reload()
+    await turn(page, 1)
     assert.equal(await page.locator('[data-effect]').count(), 0)
     assert.deepEqual(await practice(page), result)
+  } finally {
+    await context.close()
+  }
+}
+
+async function diceTraining(browser, options) {
+  const context = await browser.newContext(options)
+  const touch = options.hasTouch
+  try {
+    const page = await open(context)
+    await page.goto(base + '/treino')
+    await press(button(page, 'Iniciar treino'), touch)
+    await turn(page, 0)
+    const state = await practice(page)
+    assert.equal(state.circuit.city.die, 0)
+    assert.deepEqual(state.circuit.city.players.treino.hand, ['paddle'])
+    assert.equal(await page.locator('[data-board-step]').count(), 0)
+    await layout(page)
+    await press(button(page, 'Jogar dado'), touch)
+    await page.locator('[data-confirm]').waitFor()
+    const rolled = await practice(page)
+    assert.ok(rolled.circuit.city.die >= 1 && rolled.circuit.city.die <= 6)
+    assert.equal(await page.locator('.die-face').getAttribute('data-rolled'), 'true')
+    assert.equal(rolled.version, state.version + 1)
+    assert.deepEqual(rolled.players, state.players)
+    await page.reload()
+    await turn(page, 0)
+    assert.deepEqual(await practice(page), rolled)
+    assert.equal(await page.locator('.die-face').getAttribute('data-rolled'), 'false')
+    assert.equal(await page.locator('[data-board-step]').count(), 1)
+    assert.equal(await page.locator('[data-board-step]').getAttribute('data-space'), String(rolled.circuit.city.die))
+
+    // Situação fictícia com canto noturno garantido e dois alvos além do próprio jogador.
+    state.round = 4
+    state.players[1].pos = 7
+    state.circuit.city.die = 3
+    state.circuit.city.players.treino.hand.push('jam')
+    await resume(page, state)
+    const paddle = page.locator('button[data-power="paddle"]')
+    const shift = async (seat, amount) => {
+      await press(paddle, touch)
+      await press(page.locator('[data-target="' + seat + '"]'), touch)
+      if (seat === 2) assert.ok(await page.locator('[data-shift="-2"]').isDisabled())
+      await press(page.locator('[data-shift="' + amount + '"]'), touch)
+    }
+    await shift(0, -2)
+    assert.equal(await page.locator('[data-board-step]').getAttribute('data-space'), '1')
+    await press(paddle, touch)
+    await shift(2, 2)
+    await press(paddle, touch)
+    await shift(1, -2)
+    assert.deepEqual(await practice(page), state)
+    assert.equal(await page.locator('[data-board-step]').getAttribute('data-space'), '3')
+    await layout(page)
+    await page.evaluate(measureMotion)
+    await press(page.locator('[data-confirm]'), touch)
+    const next = button(page, 'Continuar')
+    await next.waitFor()
+    const end = await practice(page)
+    assert.equal(end.players[1].pos, 5)
+    assert.equal(end.players[1].cash, 20)
+    assert.equal(end.players[0].pos, 3)
+    assert.deepEqual(end.circuit.city.players.treino.hand, ['jam'])
+    assert.equal(end.circuit.last.shift, -2)
+    assert.equal(await page.locator('.story-scene').getAttribute('data-scene'), 'bird')
+    const stats = await (await page.waitForFunction(() => window.motionStats)).jsonValue()
+    assert.ok(stats.frames >= 2 && stats.positions >= 2 && Number.isFinite(stats.fps))
+    await page.reload()
+    await next.waitFor()
+    const loadMs = await page.evaluate(async () => {
+      const image = new Image()
+      image.src = document.querySelector('.circuit-board image').href.baseVal
+      await Promise.all([document.fonts.ready, image.decode()])
+      return Math.round(performance.now())
+    })
+    if (touch) for (const [width, height] of [[320, 568], [568, 320], [375, 667], [768, 1024], [390, 844]]) {
+      await page.setViewportSize({ width, height })
+      await layout(page)
+      assert.ok(await next.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight))
+      assert.ok(await page.locator('.circuit-board').evaluate(el => el.clientWidth === el.parentElement.clientWidth &&
+        el.clientHeight === el.parentElement.clientHeight))
+    }
+    // O treino esperava no máximo 3,6 s antes desta mudança.
+    await page.waitForTimeout(3800)
+    assert.deepEqual(await practice(page), end)
+    await press(next, touch)
+    await page.reload()
+    await turn(page, 1)
+    assert.equal(await page.locator('.story-card').count(), 0)
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).circuit.city.die > 0, key)
+    return { loadMs, ...stats }
+  } finally {
+    await context.close()
+  }
+}
+
+async function airport(browser) {
+  const context = await browser.newContext({ ...mobile, reducedMotion: 'reduce' })
+  try {
+    const page = await open(context)
+    await page.goto(base + '/treino')
+    await button(page, 'Iniciar treino').tap()
+    await turn(page, 0)
+    const state = await practice(page)
+    state.players[0].pos = 1
+    state.circuit.city.die = 6
+    state.circuit.city.players.treino.hand = ['boat', 'shield']
+    for (let i = 3; i < 6; i++) state.players.push({
+      ...state.players[1], id: 'bot' + i, name: 'Participante de teste ' + i, color: i,
+    })
+    await resume(page, state)
+    for (const [width, height] of [[320, 568], [568, 320], [375, 667], [390, 844]]) {
+      await page.setViewportSize({ width, height })
+      await layout(page)
+      assert.equal(await page.locator('.die-actions button').count(), 3)
+      await button(page, 'Trânsito grátis').tap()
+      await layout(page)
+      assert.equal(await page.locator('[data-target]').count(), 5)
+      await button(page, 'Voltar').tap()
+    }
+    await button(page, 'Trânsito grátis').tap()
+    await page.locator('[data-target="4"]').tap()
+    await page.locator('[data-confirm]').tap()
+    await button(page, 'Continuar').waitFor()
+    const after = await practice(page)
+    assert.equal(after.circuit.city.players.bot4.jam, 'Você')
+    assert.deepEqual(after.circuit.city.players.treino.hand, ['boat', 'shield'])
+    assert.equal(await page.locator('.city-flights').count(), 0)
+    assert.equal(await page.locator('.story-scene').evaluate(el => el.getAnimations({ subtree: true }).length), 0)
   } finally {
     await context.close()
   }
@@ -345,16 +544,22 @@ async function run() {
   const metrics = {}
   const chrome = await chromium.launch({ channel: 'chrome', chromiumSandbox: true })
   try {
+    metrics.dice = await diceTraining(chrome, desktop)
+    metrics.diceMobile = await diceTraining(chrome, mobile)
+    await airport(chrome)
     metrics.desktop = await training(chrome, desktop)
     metrics.mobile = await training(chrome, mobile)
     await nightActions(chrome)
     await closeGame(chrome)
     await online(chrome)
+    await online(chrome, true)
   } finally {
     await chrome.close()
   }
   const safari = await webkit.launch()
   try {
+    metrics.diceWebkit = await diceTraining(safari, phone)
+    await airport(safari)
     metrics.webkit = await training(safari, phone)
     await nightActions(safari)
   } finally {
@@ -366,7 +571,7 @@ async function run() {
 
 // Os erros do navegador podem conter o endereço da sala ou valores de formulário.
 run().catch((error) => {
-  const line = Number(error.stack?.match(/circuit-browser\.mjs:(\d+)/)?.[1] ?? 0)
-  console.error(JSON.stringify({ line, errors }))
+  const lines = Array.from(error.stack?.matchAll(/circuit-browser\.mjs:(\d+)/g) ?? [], m => Number(m[1]))
+  console.error(JSON.stringify({ lines, errors }))
   process.exitCode = 1
 })

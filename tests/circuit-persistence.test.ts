@@ -51,9 +51,43 @@ async function database(t: TestContext, setup?: (game: Game) => void, city = fal
   assert.equal(lobby.draws, undefined)
   const start = { code, version: lobby.version, action: { type: 'start' } } as const
   const playing = await submit(db, lobby, ana.id, start, 0)
-  assert.equal(playing.draws?.length, circuitTiles.length * circuitLaps * g.players.length)
+  const reserve = circuitTiles.length * circuitLaps * g.players.length
+  assert.equal(playing.draws?.length, g.circuit?.city?.die === 0 ? 4 * reserve : reserve)
   return { db, row, sql }
 }
+
+test('Lançar, reabrir e confirmar em duas abas usa um único dado e um sorteio independente na chegada', async (t) => {
+  const { db, row, sql } = await database(t, (g) => {
+    g.circuit!.city!.die = 0
+    g.players[0].pos = 11
+    g.round = 4
+  }, true)
+  // A face 6 leva ao Porto. O segundo número escolhe o navio, o terceiro dá 2 para Bia.
+  sql.prepare("UPDATE rooms SET state=json_set(state,'$.draws','501'||substr(json_extract(state,'$.draws'),4))").run()
+  const first = await read(db, code, 1)
+  const roll = { code, version: first.version, requestId: randomUUID(), action: { type: 'rollDie' } } as const
+  const both = await Promise.all([first, await read(db, code, 1)].map((entry) => submit(db, entry, ana.id, roll, 1)))
+  assert.deepEqual(both[0], both[1])
+  const pending = await read(db, code, 2)
+  assert.equal(pending.game.circuit!.city!.die, 6)
+  assert.equal(pending.game.circuit!.last, undefined)
+  assert.equal(pending.game.deadline, HOUR)
+  assert.ok(!('draws' in view(pending.game, bia.id, pending.version)))
+  assert.deepEqual(await submit(db, pending, ana.id, roll, 2), both[0])
+  const command = move(pending.version, 6)
+  const [a, b] = await Promise.all([pending, await read(db, code, 2)].map((entry) => submit(db, entry, ana.id, command, 3)))
+  assert.deepEqual(a, b)
+  assert.equal(a.game.circuit!.last!.result.event, 'ship')
+  assert.equal(a.game.players[0].pos, 18)
+  assert.equal(a.game.players[0].cash, 23)
+  const saved = row()
+  assert.deepEqual(await submit(db, await read(db, code, 4), ana.id, command, 4), a)
+  assert.deepEqual(row(), saved)
+  const next = await read(db, code, HOUR + 3)
+  assert.equal(next.game.circuit!.last!.steps, 2)
+  assert.equal(next.game.circuit!.last!.automatic, true)
+  assert.equal(next.game.circuit!.last!.n, 2)
+})
 
 test('O sorteio da chegada e o bônus de volta persistem em uma só gravação', async (t) => {
   const { db, row } = await database(t, (g) => {

@@ -15,15 +15,15 @@ function travel(p: Player, steps: number) {
 }
 
 export function resolveCity(g: Game, action: Advance, pick: (count: number) => number, automatic: boolean) {
-  const { steps, power, target } = action
+  const { steps, power, target, shift } = action
   const circuit = g.circuit!
   const city = circuit.city!
   const p = g.players[g.turn]
   const previous = statusOf(g, p.id)
   check(power === undefined || previous.hand.includes(power), 'Essa ação não está guardada.')
-  const { tile, from, to, canJam, freeJam, grant, swap } = previewTurn(g, steps, power)
-  const victim = target === undefined ? undefined : targets(g).find((q) => q.id === target)
-  check(target === undefined || (victim && (power === 'jam' || canJam)), 'Escolha outro adversário.')
+  const { tile, from, to, canJam, freeJam, grant, swap, steps: distance } = previewTurn(g, steps, power, target, shift)
+  const victim = target === undefined || shift ? undefined : targets(g).find((q) => q.id === target)
+  check(shift || target === undefined || (victim && (power === 'jam' || canJam)), 'Escolha outro adversário.')
   check(power !== 'jam' || victim, 'Escolha quem vai pegar trânsito.')
 
   // Um único sorteio por chegada. A parte que sobra decide o aviso da coruja ou o pouso das araras.
@@ -48,6 +48,7 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
   city.players[p.id] = state
   const last: CircuitMove = {
     n, from, to, steps, id: p.id, name: p.name, automatic, result, laps: p.laps ?? 0, bonus: 0,
+    ...(shift && { shift }),
     ...(spent && { power: spent }), ...(target && { target }), ...(grant && { granted: grant }),
   }
   function accompany(q: Player, distance: number, reward = 0) {
@@ -56,7 +57,16 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
     const bonus = travel(q, distance)
     q.cash += reward
     last.effects ??= []
-    last.effects.push({ id: q.id, from: start, steps: distance, coins: reward + bonus })
+    const earlier = last.effects.find((e) => e.id === q.id)
+    if (earlier) {
+      earlier.steps += distance
+      earlier.coins += reward + bonus
+    } else last.effects.push({ id: q.id, from: start, steps: distance, coins: reward + bonus })
+  }
+  if (shift) {
+    const rower = g.players.find((q) => q.id === target)!
+    notes.push(rower.name + (shift > 0 ? ' avançou' : ' recuou') + ' 2 casas com o Remo.')
+    accompany(rower, shift)
   }
   // A posição de quem chegou já foi considerada na prévia. Ninguém dispara uma segunda parada.
   const count = g.players.length
@@ -117,7 +127,7 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
       break
   }
   if (city.active && city.active.until <= n) delete city.active
-  last.bonus = travel(p, steps + (result.extra ?? 0))
+  last.bonus = travel(p, distance + (result.extra ?? 0))
   if (event === 'matinta') {
     state.coffee = coffeeStop(p.pos)
     notes.push('Café em ' + circuitTiles[state.coffee].short + '.')

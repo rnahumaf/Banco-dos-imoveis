@@ -28,6 +28,7 @@ export type CircuitMove = {
   result: Outcome
   automatic: boolean
   power?: Power
+  shift?: -2 | 2
   target?: string
   granted?: Power
   effects?: SideEffect[]
@@ -94,6 +95,9 @@ type Traveler = Pick<Player, 'pos' | 'laps'>
 export const circuitProgress = (p: Traveler) => (p.laps ?? 0) * circuitTiles.length + p.pos
 export function previewCircuit(p: Traveler & Pick<Player, 'cash'>, steps: number) {
   check(circuitSteps.includes(steps), 'Escolha de 1 a 5 casas.')
+  return previewDistance(p, steps)
+}
+export function previewDistance(p: Traveler & Pick<Player, 'cash'>, steps: number) {
   const next = p.pos + steps
   const to = next % circuitTiles.length
   const crossed = next >= circuitTiles.length
@@ -159,6 +163,7 @@ function nextTurn(g: Game, index: number, now: number) {
 export function moveCircuit(g: Game, action: Advance, now: number, pick: (n: number) => number, automatic = false) {
   if (g.circuit?.city) {
     resolveCity(g, action, pick, automatic)
+    if (g.circuit.city.die !== undefined) g.circuit.city.die = 0
     if (g.players.some((p) => (p.laps ?? 0) >= circuitLaps)) return finishCircuit(g)
     return nextTurn(g, g.turn + 1, now)
   }
