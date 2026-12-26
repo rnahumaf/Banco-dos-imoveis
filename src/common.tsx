@@ -57,19 +57,23 @@ export type Panel =
   | 'close'
   | 'kick'
   | 'assets'
+  | 'proposals'
+  | 'recap'
   | 'verify'
   | AuthMode
-export type Show = (panel: Panel | null) => void
+export type Show = (panel: Panel | null, tile?: number) => void
 export function Modal({
   children,
   close,
   title,
   wide = false,
+  guide = false,
 }: {
   children: ReactNode
   close: () => void
   title: string
   wide?: boolean
+  guide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -80,7 +84,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={wide ? 'wide' : ''}
+      className={guide ? 'city-guide' : wide ? 'wide' : ''}
       onCancel={(e) => {
         e.preventDefault()
         close()
@@ -574,12 +578,22 @@ export function Guide({ close }: { close: () => void }) {
     [
       Dices,
       'Lance os dados',
-      `Comece com R$ 1.800. Use dois dados para avançar de 2 a 12 casas ou escolha Passeio para ganhar ${money(strollReward)} e andar de 1 a 6 casas. O resultado libera um trecho da rua. Arraste na metade esquerda para andar e na direita para olhar ao redor. No teclado, use WASD ou as setas. Você também pode escolher um endereço em Casas liberadas. Voltar é grátis. A parada só se confirma quando você escolhe uma ação.`,
+      `Comece com R$ 1.800. Use dois dados para avançar de 2 a 12 casas ou escolha Passeio para ganhar ${money(strollReward)} e andar de 1 a 6 casas. Arraste o personagem ou o lado esquerdo da tela para andar. Arraste à direita para girar a câmera. No teclado, use WASD ou as setas. Para avançar nas falas, toque na tela ou em OK.`,
+    ],
+    [
+      Map,
+      'Planeje a parada',
+      'Em Casas liberadas, toque em um endereço para ver preço, aluguel e saldo previsto. Só o botão Caminhar até lá inicia a caminhada para o destino. Você pode voltar de graça até confirmar uma atividade ou parada. A casa da taxa municipal cobra R$ 100 na parada, inclusive em atividades nas partidas novas.',
     ],
     [
       Sparkles,
       'Converse na calçada',
-      'Interagir abre uma missão. Ao aceitar, pare na casa indicada em outro turno para ganhar R$ 60. A mochila mostra o destino. Você também pode comprar, administrar, viajar ou passar a vez. Mesmo em uma atividade, você paga o aluguel se o imóvel for de um rival.',
+      'Use Interagir ou F para conversar. Ao aceitar uma missão, pare na casa indicada em outro turno para ganhar R$ 60. A mochila mostra o destino. Você também pode comprar, administrar, viajar ou passar a vez. O aluguel de outro jogador continua valendo mesmo se você escolher uma atividade.',
+    ],
+    [
+      Building2,
+      'Entre nos estabelecimentos',
+      'Escolha Entrar durante a conversa. Você pode testar a atividade, pedir uma pista ao morador e voltar à rua. Veja os ganhos e os custos antes de confirmar. A confirmação do ganho ou da missão encerra a caminhada.',
     ],
     [
       Dices,
@@ -613,6 +627,16 @@ export function Guide({ close }: { close: () => void }) {
     ],
     [
       Coins,
+      'Acompanhe o mercado',
+      'Nas partidas novas, a demanda ajusta os aluguéis. Um índice de 100% mantém o valor de referência. As paradas na ilha e no setor atraem público, e imóveis do mesmo setor na ilha competem entre si. No fim da rodada, imóveis ativos geram renda e podem ganhar ou perder valor. A ficha mostra a projeção com as condições atuais.',
+    ],
+    [
+      Users,
+      'Negocie com outros jogadores',
+      'Abra Propostas pelo menu ou pelo painel. Você pode enviar uma proposta por rodada, com até dois imóveis sem hipoteca de cada lado e dinheiro de um só lado. Quem recebe pode aceitar ou recusar. Quem enviou pode cancelar antes da troca. O aceite é definitivo.',
+    ],
+    [
+      Coins,
       'Reserve dinheiro para o IPTU',
       'A partir da terceira rodada, o jogo cobra 6% do preço com melhorias no início do seu turno a cada duas rodadas. O imposto também vale para imóveis hipotecados ou danificados.',
     ],
@@ -634,7 +658,7 @@ export function Guide({ close }: { close: () => void }) {
     [
       Timer,
       'Jogue no seu tempo',
-      'O prazo vale para o turno inteiro, incluindo o caminho e a compra. Ao expirar, o jogo usa suas regras. A reserva protege seu caixa nas compras e reformas automáticas. Você pode voltar pelo link ou por Minhas salas.',
+      'O prazo vale para o turno inteiro, incluindo o caminho e a compra. Ao expirar, o jogo usa suas regras. A reserva protege seu caixa nas compras e reformas automáticas. Volte pelo link ou por Minhas salas. Abra Desde sua vez para conferir o saldo, as jogadas recentes e as propostas recebidas.',
     ],
     [
       Trophy,

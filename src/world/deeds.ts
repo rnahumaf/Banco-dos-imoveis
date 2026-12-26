@@ -65,21 +65,18 @@ function paint(map: T.CanvasTexture, info: Deed) {
   map.needsUpdate = true
 }
 
-function sign(k: Kit, root: Parent, i: number) {
+function sign(k: Kit, root: Parent, i: number, roof: number) {
   const { pos, yaw } = addresses[i]
   const site = group(root, pos.x, pos.y, pos.z, 1, yaw)
   const trim = new T.MeshLambertMaterial()
   const ring = k.ring(site, deep, 0, 0.13, 0, 1.365, 0.064)
   ring.material = trim
-  const frame = group(site, 0, 0.13, -0.55)
-  const post = k.box(frame, deep, -1.11, 1.8, 0, 0.13, 3.68, 0.136)
-  k.bulb(frame, sun, -1.11, 3.73, 0, 0.112)
-  k.box(frame, deep, 0.01, 3.59, 0, 2.4, 0.103, 0.112)
-  for (const x of [-0.62, 0.74]) k.disc(frame, sun, x, 3.47, 0, 0.033, 0.21)
-  const plaque = group(frame, 0.08, 2.78, 0)
+  const plaque = group(site, 0, roof + 0.86, 0)
+  k.box(plaque, deep, 0, -0.77, 0, 1.57, 0.09, 0.22)
+  for (const x of [-0.55, 0.55]) k.disc(plaque, sun, x, -0.71, 0, 0.046, 0.12)
   const backing = k.box(plaque, deep, 0, 0, 0, 2.15, 1.386, 0.11)
   backing.userData.tile = i
-  backing.material = post.material = trim
+  backing.material = trim
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 320
@@ -126,7 +123,7 @@ function sign(k: Kit, root: Parent, i: number) {
   }
 }
 
-export function signsFor(k: Kit, scene: Parent) {
+export function signsFor(k: Kit, scene: Parent, roofs: number[]) {
   const root = group(scene)
   const signs = new Map<number, ReturnType<typeof sign>>()
   const center = new T.Vector3()
@@ -148,19 +145,21 @@ export function signsFor(k: Kit, scene: Parent) {
       for (const i of Object.keys(g.lots).map(Number)) {
         const info = deed(g, i)
         if (!info) continue
-        if (!signs.has(i)) signs.set(i, sign(k, root, i))
+        if (!signs.has(i)) signs.set(i, sign(k, root, i, roofs[i]))
         signs.get(i)!.refresh(info, g.lots[i].damage)
       }
     },
-    draw(camera: T.Camera, near: number, aerial: boolean) {
+    draw(camera: T.Camera, near: number, aerial: boolean, hiddenTile?: number) {
       root.visible = !aerial
       if (aerial) return
-      for (const { site } of signs.values()) {
-        center.copy(site.position).y += 1.67
+      for (const [i, { site }] of signs) {
+        center.copy(site.position).y += roofs[i] + 0.86
         center.applyMatrix4(camera.matrixWorldInverse)
         // A placa também sai do caminho se passar entre a câmera e o personagem.
         site.visible =
-          -center.z < 29 && !(near > 0 && -center.z < near && Math.hypot(center.x, center.y * 0.7) < 2.45)
+          i !== hiddenTile &&
+          -center.z < 29 &&
+          !(near > 0 && -center.z < near && Math.hypot(center.x, center.y * 0.7) < 2.45)
       }
     },
     dispose() {

@@ -32,6 +32,9 @@ import {
   Sparkles,
   Users,
   ChevronDown,
+  Handshake,
+  History,
+  DoorOpen,
 } from 'lucide-react'
 import {
   board,
@@ -40,7 +43,6 @@ import {
   tax,
   strollReward,
   travelBudget,
-  shortcutFare,
   rentDue,
   type Action,
   type Room,
@@ -59,14 +61,23 @@ import {
 } from '../shared/neighborhood'
 import { adjustedSteps, activePerks } from '../shared/attractions'
 import { journeys, totalSteps } from '../shared/routes'
+import { venueAt } from '../shared/venues'
 import { Modal, type Show } from './common'
 import { Ownership } from './rating'
 import { Attraction, PerkList, routeInfo } from './attraction'
 import type { Perspective } from './board'
+import { Itinerary, TripCosts } from './itinerary'
+import { onArrival } from '../shared/market'
+import { MarketDetails } from './market'
+import { received } from './recap'
 import './street.css'
 
 type Props = {
+  greet: (title: string, text: string) => void
+  talking: boolean
   near: boolean
+  flat: boolean
+  unread: number
   go: (index: number) => void
   center: () => void
   perspective: Perspective
@@ -104,6 +115,8 @@ export function Mission({ p }: { p: Player }) {
 type Dialog =
   'menu' | 'bag' | 'list' | 'talk' | 'special' | 'buy' | 'event' | 'deal' | 'fork' | 'visit' | 'pass'
 export function Street({
+  greet,
+  talking,
   g,
   move,
   busy,
@@ -112,6 +125,8 @@ export function Street({
   exit,
   panel,
   near,
+  flat,
+  unread,
   go,
   center,
   perspective,
@@ -123,26 +138,32 @@ export function Street({
     lot = g.lots[t],
     place = board[t]
   const owner = g.players.find((q) => q.id === lot?.owner)
+  const journeyTo = journeys[t]?.to ?? t
   const [name, role, kind, task, destination, line] = residents[t],
     Icon = kinds[kind]
   const game = kind === 'notes' || kind === 'sums'
   const [dialog, set] = useState<Dialog | null>(null),
     [option, choose] = useState(0),
     [open, reveal] = useState(true)
-  const aerial = perspective !== 'third'
+  const aerial = !flat && perspective !== 'third'
   const extension = !!(w && g.last && pendingTurn(w, g.last))
   const funds = travelBudget(g, dialog === 'visit')
-  const cost = funds.fees ? money(funds.fees) + ' em atalhos' : funds.passes ? 'Atalho com passe' : ''
-  const due = owner && owner.id !== p.id ? rentDue(g, p) : 0
+  const end = dialog === 'visit' ? journeyTo : t
+  const due = g.lots[end] && g.lots[end].owner !== p.id ? rentDue(g, { ...p, pos: end }) : 0
   const pass = !!(!lot && place.price)
+  const pending = received(g, p.id).length
+  const venue = venueAt(t)
+  useEffect(() => {
+    if (!pass && (dialog === 'buy' || dialog === 'pass')) set('talk')
+  }, [pass, dialog])
   const action = pass
     ? 'Comprar · ' + money(place.price)
     : owner?.id === p.id
       ? 'Administrar'
-      : due
-        ? 'Aluguel · ' + money(due)
-        : journeys[t]
-          ? 'Viajar'
+      : journeys[t]
+        ? 'Viajar'
+        : due
+          ? 'Aluguel · ' + money(due)
           : 'Parar aqui'
   const first = () => {
     if (dialog || busy || panel) return
@@ -151,6 +172,23 @@ export function Street({
       return
     }
     reveal(true)
+    if (w) {
+      if (p.mission?.target === t)
+        greet('Você chegou!', 'Confirme a parada para concluir a missão e receber ' + money(taskReward) + '.')
+      else if (p.completed?.includes(t))
+        greet(
+          'Que bom ver você!',
+          'Obrigado por concluir a missão ' + task + '. Hoje temos outra atividade por aqui.',
+        )
+      else if (p.mission)
+        greet(
+          place.name,
+          'Sua missão continua em ' +
+            board[p.mission.target].name +
+            '. Se quiser ficar por aqui, veja o que temos hoje.',
+        )
+      else greet(task, line)
+    }
     set(w ? 'talk' : 'list')
   }
   const submit = (a: Action) => {
@@ -174,7 +212,7 @@ export function Street({
       )
         return
       if (e.code === 'KeyF') first()
-      if (e.code === 'KeyV') changeView(aerial ? 'third' : 'above')
+      if (e.code === 'KeyV' && !flat) changeView(aerial ? 'third' : 'above')
       if (e.key === 'Escape') reveal(!open)
     }
     window.addEventListener('keydown', key)
@@ -203,9 +241,13 @@ export function Street({
           : journeys[t]
             ? 'Viagem para ' + board[journeys[t].to].short
             : 'Escolha uma atividade'
-  const menu = (key: Parameters<Show>[0]) => {
+  const menu: Show = (key, tile) => {
     set(null)
-    show(key)
+    show(key, tile)
+  }
+  const enter = () => {
+    changeView('third')
+    submit({ type: 'door', tile: t, enter: true })
   }
   const home = () => {
     set(null)
@@ -213,6 +255,8 @@ export function Street({
   }
   const effects = activePerks(p.perks)
   const lock = busy
+  const planning = dialog === 'list' && w && g.last
+  const deciding = dialog && ['special', 'event', 'deal', 'talk', 'visit', 'pass', 'buy'].includes(dialog)
   const wallet = money(p.cash)
   return (
     <section className="street-view" aria-label="Na calçada">
@@ -224,18 +268,29 @@ export function Street({
         <span>
           Rodada {g.round}/{g.rounds}
         </span>
-        <button onClick={() => set('menu')} aria-label="Menu da partida">
+        <button
+          onClick={() => set('menu')}
+          aria-label="Menu da partida"
+          aria-description={unread ? 'Você tem novas propostas.' : undefined}
+        >
           <Menu />
+          {unread > 0 && (
+            <b className="new-proposals" role="status">
+              {unread}
+            </b>
+          )}
         </button>
       </header>
       <div className="street-label">
         <MapPin />
         Casa {t + 1} · {place.name}
       </div>
-      <button className="vision" onClick={() => changeView(aerial ? 'third' : 'above')}>
-        <Layers />
-        {aerial ? '3ª pessoa' : 'Superior'}
-      </button>
+      {!flat && (
+        <button className="vision" onClick={() => changeView(aerial ? 'third' : 'above')}>
+          <Layers />
+          {aerial ? '3ª pessoa' : 'Superior'}
+        </button>
+      )}
       {aerial && (
         <button
           className="scan"
@@ -245,7 +300,7 @@ export function Street({
           Raio-X
         </button>
       )}
-      {w && !aerial && near && (
+      {w && !flat && !aerial && near && (
         <button
           aria-label={'Conversar com ' + name}
           data-npc=""
@@ -312,9 +367,11 @@ export function Street({
         )
       )}
       <footer className="street-foot">
-        <button aria-label="Centralizar câmera" onClick={center}>
-          <Crosshair />
-        </button>
+        {!flat && (
+          <button aria-label="Centralizar câmera" onClick={center}>
+            <Crosshair />
+          </button>
+        )}
         <button
           className="focus"
           onClick={() => {
@@ -331,9 +388,35 @@ export function Street({
           <Backpack />
         </button>
       </footer>
-      {dialog && (
+      {planning && !talking && (
+        <Modal guide close={() => set(null)} title={title.list}>
+          <Itinerary
+            {...{ g, busy, near, go, enter }}
+            show={menu}
+            close={() => set(null)}
+            pass={pass && near ? () => set('pass') : undefined}
+            fork={extension && near ? () => set('fork') : undefined}
+          />
+        </Modal>
+      )}
+      {dialog && !planning && !talking && (
         <Modal key={dialog} close={() => set(null)} title={title[dialog]}>
           <div className="stack street-actions">
+            {deciding && (
+              <>
+                <TripCosts budget={funds} direct={dialog === 'visit'} />
+                {due > 0 && (
+                  <p>
+                    <TriangleAlert />A parada também cobra {money(due)} de aluguel.
+                  </p>
+                )}
+                {p.mission?.target === end && (
+                  <p>
+                    <Sparkles />A missão rende {money(taskReward)} nesta parada.
+                  </p>
+                )}
+              </>
+            )}
             {dialog === 'menu' && (
               <>
                 <p>
@@ -349,6 +432,19 @@ export function Street({
                 <button className="green" onClick={home}>
                   <Map />
                   Painel da partida
+                </button>
+                <button className="ivory" onClick={() => menu('proposals')}>
+                  <Handshake />
+                  Propostas{pending > 0 && ' · ' + pending}
+                  {unread > 0 && (
+                    <b className="new-proposals">
+                      {unread} {unread === 1 ? 'nova' : 'novas'}
+                    </b>
+                  )}
+                </button>
+                <button className="ivory" onClick={() => menu('recap')}>
+                  <History />
+                  Desde sua vez
                 </button>
                 <button className="ivory" onClick={() => menu('assets')}>
                   <Building2 />
@@ -391,79 +487,38 @@ export function Street({
                 </button>
               </>
             )}
-            {dialog === 'list' &&
-              (w && g.last ? (
-                <>
-                  <b>
-                    {g.last.dice.join(' + ')} {g.last.modifier && '· ' + g.last.modifier} ·{' '}
-                    {totalSteps(g.last)} {totalSteps(g.last) === 1 ? 'passo' : 'passos'}
-                  </b>
+            {dialog === 'list' && (
+              <>
+                <p>
+                  Lance os dados e escolha a direção. Em Casas liberadas, toque no endereço para consultar a
+                  ficha. Use Caminhar até lá para chegar e Interagir ou F para conversar.
+                </p>
+                {!flat && (
                   <p>
-                    Toque em um endereço para caminhar até ele. Arraste à esquerda para andar livremente e à
-                    direita para olhar ao redor. Só a interação confirmada encerra o passeio.
+                    Arraste o personagem ou o lado esquerdo da tela para andar. Solte para parar. Arraste à
+                    direita para girar a câmera. No teclado, use WASD ou as setas para andar e V para mudar a
+                    vista.
                   </p>
-                  {w.tiles.map((i, j) => (
-                    <button
-                      key={j}
-                      className={j === w.index ? 'green' : 'ivory'}
-                      aria-current={j === w.index ? 'step' : undefined}
-                      onClick={() => {
-                        set(null)
-                        go(j)
-                      }}
-                      disabled={busy}
-                    >
-                      <MapPin />
-                      <span>
-                        {i + 1} · {board[i].name}
-                        <small>
-                          {activityNames[residents[i][2]]}
-                          {p.mission?.target === i ? ' · Missão' : ''}
-                          {j === w.index ? ' · Aqui' : ''}
-                        </small>
-                      </span>
-                    </button>
-                  ))}
-                  {extension && near && (
-                    <button className="gold" onClick={() => set('fork')}>
-                      Escolher direção
-                    </button>
-                  )}
-                  {pass && near && (
-                    <button className="text" onClick={() => set('pass')}>
-                      Passar a vez aqui
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <p>
-                    Lance os dados e escolha a direção. Arraste na metade esquerda para andar e na direita
-                    para girar a câmera. Você pode voltar antes de confirmar uma interação.
-                  </p>
-                  <p>
-                    Use WASD ou as setas para andar, F para interagir e V para mudar a vista. A lista de casas
-                    também permite caminhar até o destino.
-                  </p>
-                  <p>
-                    Dois dados · {range(2, p)}. Passeio · {range(1, p)} e +
-                    {money(strollReward + (p.perks?.stroll ?? 0))}.
-                  </p>
-                  <p>
-                    Converse com um morador para receber uma missão. A compra, a missão ou outra atividade
-                    confirma a parada.
-                  </p>
-                  <button
-                    className="green"
-                    onClick={() => {
-                      set(null)
-                      reveal(true)
-                    }}
-                  >
-                    Voltar à rua
-                  </button>
-                </>
-              ))}
+                )}
+                <p>
+                  Dois dados · {range(2, p)}. Passeio · {range(1, p)} e +
+                  {money(strollReward + (p.perks?.stroll ?? 0))}.
+                </p>
+                <p>
+                  Converse com um morador para receber uma missão. A compra, a missão ou outra atividade
+                  confirma a parada.
+                </p>
+                <button
+                  className="green"
+                  onClick={() => {
+                    set(null)
+                    reveal(true)
+                  }}
+                >
+                  Voltar à rua
+                </button>
+              </>
+            )}
             {dialog === 'talk' && (
               <>
                 <strong>
@@ -474,10 +529,20 @@ export function Street({
                   {pass ? <KeyRound /> : <Navigation />}
                   {action}
                 </button>
+                <button className="green" disabled={lock} onClick={enter}>
+                  <DoorOpen />
+                  Entrar · {venue.name}
+                </button>
                 <button className="ivory" onClick={() => set('special')}>
                   <Icon />
                   {activityNames[kind]}
                 </button>
+                {owner && owner.id !== p.id && (
+                  <button className="ivory" disabled={lock} onClick={() => menu('proposals', t)}>
+                    <Handshake />
+                    Propor troca a {owner.name}
+                  </button>
+                )}
                 {p.mission ? (
                   <>
                     <Mission p={p} />
@@ -491,7 +556,6 @@ export function Street({
                   <p>Obrigado por concluir a missão {task}!</p>
                 ) : (
                   <>
-                    <p>“{line}”</p>
                     <strong>
                       {task} · {money(taskReward)}
                     </strong>
@@ -499,7 +563,11 @@ export function Street({
                       Aceitar confirma esta parada. Em outro turno, interaja em {board[destination].name} para
                       receber a recompensa.
                     </p>
-                    <button className="green" onClick={() => visit('mission')} disabled={busy}>
+                    <button
+                      className="green"
+                      onClick={() => visit('mission')}
+                      disabled={busy || !!funds.shortfall}
+                    >
                       <ScrollText />
                       Aceitar missão
                     </button>
@@ -598,7 +666,7 @@ export function Street({
                 ) : (
                   <button
                     className="green"
-                    disabled={busy || funds.cash < interventions[option].price}
+                    disabled={busy || !!funds.shortfall || funds.cash < interventions[option].price}
                     onClick={() => visit('event')}
                   >
                     Ativar por {money(interventions[option].price)}
@@ -606,12 +674,18 @@ export function Street({
                 )}
               </>
             )}
-            {dialog === 'buy' && (
+            {dialog === 'buy' && pass && (
               <>
                 <p>
                   {place.city} · Aluguel {money(rent(g, t, { owner: p.id, level: 0 }))} · IPTU{' '}
                   {money(tax(g, t))}
                 </p>
+                <p>
+                  {funds.cash >= place.price
+                    ? 'Após pagar o preço, sobram ' + money(funds.cash - place.price) + ' antes da atração.'
+                    : 'Faltam ' + money(place.price - funds.cash) + ' para a compra.'}
+                </p>
+                <MarketDetails g={onArrival(g, t)} tile={t} />
                 <Attraction tile={t} level={0} />
                 <button
                   className="gold"
@@ -621,7 +695,6 @@ export function Street({
                   <KeyRound />
                   Comprar por {money(place.price)}
                 </button>
-                {funds.cash < place.price && <p>Saldo insuficiente para a compra.</p>}
                 <button className="text" onClick={() => set('pass')}>
                   Passar a vez
                 </button>
@@ -633,6 +706,11 @@ export function Street({
                   <Ownership owner={owner} lot={lot} />
                 ) : (
                   <p>{journeys[t]?.story ?? 'Ao confirmar, o jogo aplica o efeito desta casa.'}</p>
+                )}
+                {journeys[t] && !g.lots[journeyTo] && (
+                  <p>
+                    No destino, {board[journeyTo].name} está à venda por {money(board[journeyTo].price)}.
+                  </p>
                 )}
                 <button className="green" disabled={busy} onClick={() => visit('enter')}>
                   {action}
@@ -657,11 +735,6 @@ export function Street({
                 </p>
                 {([0, 1] as const).map((way) => {
                   const info = routeInfo(g, way)
-                  const fee = way
-                    ? (p.perks?.passes ?? 0) > funds.passes
-                      ? 'Passe grátis'
-                      : money(shortcutFare)
-                    : 'Grátis'
                   return (
                     <button
                       key={way}
@@ -671,51 +744,27 @@ export function Street({
                     >
                       {way ? <ArrowUpRight /> : <ArrowUpLeft />}
                       <span>
-                        {way ? 'Direita' : 'Esquerda'} · {fee}
+                        {way ? 'Direita' : 'Esquerda'} · {info.price}
                         <small>
                           {info.length} · {info.offers} · {info.rentals}
                         </small>
+                        {info.market && <small>{info.market}</small>}
                       </span>
                     </button>
                   )
                 })}
               </>
             )}
-            {((dialog === 'deal' && funds.cash < itemCost) ||
-              (dialog === 'event' && funds.cash < interventions[option].price)) && (
-              <p>Saldo insuficiente. Você terá {money(funds.cash)} ao parar aqui.</p>
-            )}
-            {['special', 'event', 'deal', 'talk', 'visit', 'pass', 'buy'].includes(dialog) && (
-              <>
-                {(cost || funds.lap || funds.bonus > 0) && (
-                  <p>
-                    <Footprints />
-                    {[
-                      cost,
-                      funds.lap ? 'Bônus de volta' : '',
-                      funds.bonus ? 'Créditos da visita +' + money(funds.bonus) : '',
-                      'Saldo antes da ação ' + money(funds.cash),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                )}
-                {due > 0 && (
-                  <p>
-                    <TriangleAlert />A parada também cobra {money(due)} de aluguel.
-                  </p>
-                )}
-                {p.mission?.target === t && (
-                  <p>
-                    <Sparkles />
-                    Aqui você recebe {money(taskReward)} pela missão.
-                  </p>
-                )}
-                <button className="ivory" onClick={() => set(null)}>
-                  <Footprints />
-                  Continuar andando
-                </button>
-              </>
+            {!funds.shortfall &&
+              ((dialog === 'deal' && funds.cash < itemCost) ||
+                (dialog === 'event' && funds.cash < interventions[option].price)) && (
+                <p>Saldo insuficiente. Você terá {money(funds.cash)} ao parar aqui.</p>
+              )}
+            {deciding && (
+              <button className="ivory" onClick={() => set(null)}>
+                <Footprints />
+                Continuar andando
+              </button>
             )}
           </div>
         </Modal>

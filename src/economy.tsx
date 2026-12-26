@@ -21,7 +21,6 @@ import {
   rentDue,
   defaultCost,
   protectedLot,
-  bill,
   nextTaxRound,
   board,
   shortcutFare,
@@ -37,6 +36,7 @@ import {
   rent,
   stamps,
   tax,
+  taxDue,
   value,
   worth,
   type Action,
@@ -51,6 +51,7 @@ import { Ownership, Rating } from './rating'
 import { places } from './places'
 import { Seal } from './seal'
 import { directions, remaining, type Way } from '../shared/routes'
+import { MarketDetails, MarketPortfolio, ProjectedIncome } from './market'
 
 type Props = { g: Room; move: (a: Action) => void; busy: boolean }
 export function PropertyOps({ g, move, busy, tile }: Props & { tile: number }) {
@@ -76,9 +77,13 @@ export function PropertyOps({ g, move, busy, tile }: Props & { tile: number }) {
             <span>
               {o.label}
               {o.type === 'improve' && (
-                <small className="upgrade-preview">
-                  {stars(lot) + 1} estrelas · Aluguel {money(rent(g, tile, { ...lot, level: lot.level + 1 }))}
-                </small>
+                <>
+                  <small className="upgrade-preview">
+                    {stars(lot) + 1} estrelas · Aluguel{' '}
+                    {money(rent(g, tile, { ...lot, level: lot.level + 1 }))}
+                  </small>
+                  <ProjectedIncome g={g} tile={tile} lot={{ ...lot, level: lot.level + 1 }} />
+                </>
               )}
             </span>
             <b>
@@ -141,6 +146,7 @@ export function DirectionButtons({
               <span>{route.length}</span>
               <span>{route.offers}</span>
               <span>{route.rentals}</span>
+              {route.market && <span>{route.market}</span>}
             </button>
           )
         })}
@@ -266,6 +272,7 @@ export function Decision({
           {!lot && amount > rent(g, i) && ' com o par'}
         </p>
         <p>IPTU {money(tax(g, i))} a cada 2 rodadas</p>
+        <MarketDetails g={g} tile={i} />
       </div>
       {g.stage === 'buy' && <Attraction tile={i} level={0} />}
       {mine && g.stage === 'buy' && (
@@ -328,11 +335,8 @@ export function Decision({
     </>
   )
 }
-function nextTax(g: Room, p: Player) {
-  return Math.max(0, bill(g, p.id) - (p.perks?.tax ?? 0))
-}
 export function Portfolio({ g, me }: { g: Room; me: Player }) {
-  const taxes = nextTax(g, me)
+  const taxes = taxDue(g, me)
   const next = nextTaxRound(g, me)
   const owned = Object.keys(g.lots)
     .map(Number)
@@ -364,6 +368,7 @@ export function Portfolio({ g, me }: { g: Room; me: Player }) {
           </div>
         )}
       </section>
+      <MarketPortfolio g={g} me={me} />
       {g.status !== 'finished' && <PerkList player={me} />}
       <div className="passport">
         <p>
@@ -417,7 +422,7 @@ export function EconomyBar({ g, me, open }: { g: Room; me: Player; open: () => v
               Dívida {money(me.debt)}
             </>
           ) : next <= g.rounds ? (
-            'IPTU ' + money(nextTax(g, me)) + ' · Rod. ' + next
+            'IPTU ' + money(taxDue(g, me)) + ' · Rod. ' + next
           ) : (
             'Sem outro IPTU'
           )}

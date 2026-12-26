@@ -126,6 +126,7 @@ try {
   // A mudança de preferências atualiza a versão observada pelo primeiro navegador.
   await a.reload()
   await click(a, 'Lançar dados')
+  await click(a, 'OK')
   await a.locator('.route-picker button').first().waitFor()
   const routeText = await a.locator('.route-picker').textContent()
   assert.equal(await a.locator('.route-picker button').count(), 2)
@@ -140,6 +141,7 @@ try {
   await a.reload()
   await a.locator('.route-picker button').first().waitFor()
   assert.equal(await a.locator('.route-picker').textContent(), routeText)
+  await click(b, 'OK')
   await b.locator('.route-picker button:disabled').first().waitFor()
   async function finishTurn(p, waitFor, way, trade, initial) {
     for (let n = 0; n < 4; n++) {
@@ -175,20 +177,48 @@ try {
       if (state.stage === 'explore') {
         if (p === a) {
           await p.locator('.street-label').filter({ hasText: 'Ver-o-Peso' }).waitFor()
+          const savedSteps = []
+          const track = (req) => {
+            if (req.url() === base + '/api/act' && req.postDataJSON().action.type === 'step')
+              savedSteps.push(req.postDataJSON().action.index)
+          }
+          p.on('request', track)
           await click(p, 'Casas liberadas')
           await p.getByRole('button', { name: /3 · Teatro Amazonas/ }).click()
+          await button(p, 'Caminhar até lá').waitFor()
+          assert.deepEqual(savedSteps, [], 'Consultar o teatro não move o personagem')
+          assert.match(await p.locator('.street-label').innerText(), /Ver-o-Peso/)
+          await click(p, 'Caminhar até lá')
           await p.locator('.street-label').filter({ hasText: 'Teatro Amazonas' }).waitFor()
+          await button(p, 'Conversar com Lia').waitFor()
+          p.off('request', track)
+          assert.deepEqual(savedSteps, [1], 'Uma travessia só deve gravar a casa de destino uma vez')
           await p.reload()
           await p.locator('.street-label').filter({ hasText: 'Teatro Amazonas' }).waitFor()
           await click(p, 'Interagir')
+          await click(p, 'OK')
           await click(p, 'Comprar · R$ 220')
           await click(p, 'Comprar por R$ 220')
           await p.locator('.deed-reveal').getByText('Concerto na floresta').waitFor()
+          // A fala de um observador não termina a animação do outro.
+          await Promise.all(
+            [a, b].map(async (tab) => {
+              await tab.locator('.deed-reveal').getByText('Concerto na floresta').waitFor()
+              await click(tab, 'OK')
+              await tab.locator('.deed-reveal').getByText('Casa cheia').waitFor()
+            }),
+          )
+          await click(b, 'OK')
+          await visible(b, 'Sua vez')
+          assert.ok(await p.locator('.deed-reveal').isVisible())
+          await click(a, 'OK')
         } else {
           assert.equal(state.players[1].pos, 3)
           await button(p, 'Interagir').tap()
+          await button(p, 'OK').tap()
           await button(p, 'Aceitar missão').tap()
-          await button(p, 'Continuar').tap()
+          await p.locator('.speech-card').getByText('Fitas da festa').waitFor()
+          await button(p, 'OK').tap()
           await p.reload()
           await click(p, 'Imóveis (0)')
           await dialog(p, 'Meus imóveis').getByText('Fitas da festa').waitFor()
@@ -213,6 +243,7 @@ try {
   await button(b, 'Passeio').tap()
   const result = await rolled
   assert.ok(result.ok())
+  await Promise.all([click(a, 'OK'), click(b, 'OK')])
   await finishTurn(b, 'Vez de Joana', 1, 'Passar', await result.json())
   await visible(b, 'Vez de Joana')
   await visible(a, 'Sua vez')
@@ -229,9 +260,46 @@ try {
   await a.locator('input[type=password]').fill(password)
   await click(dialog(a, 'Entrar'), 'Entrar')
   await visible(a, 'Sua vez')
+  // O destinatário pode estar offline. A consulta da oferta e a revisão não transferem o bem.
+  await a.goto('about:blank')
+  await click(b, 'Propostas')
+  const offer = dialog(b, 'Propostas')
+  await offer.getByLabel('Dinheiro que você entrega em reais').fill('230')
+  await offer.getByLabel('Adicionar imóvel que você recebe').selectOption('2')
+  await click(offer, 'Revisar proposta')
+  await offer.getByText('Teatro Amazonas').waitFor()
+  const pending = b.waitForResponse((res) => res.url() === base + '/api/act')
+  await click(offer, 'Enviar proposta')
+  const sent = await (await pending).json()
+  assert.equal(sent.proposals.length, 1)
+  assert.equal(sent.lots[2].owner, sent.players[0].id)
+  await load(a, path)
+  await button(a, 'Menu da partida').locator('.new-proposals').filter({ hasText: '1' }).waitFor()
+  await click(a, 'Menu da partida')
+  await click(a, 'Desde sua vez')
+  const recap = dialog(a, 'Desde sua última vez')
+  await click(recap, 'Ver proposta')
+  const incoming = dialog(a, 'Propostas')
+  await incoming.getByText('Proposta de Marcelo').waitFor()
+  await click(incoming, 'Aceitar troca')
+  await incoming.getByText('Confirmar troca?').waitFor()
+  const transaction = a.waitForResponse((res) => res.url() === base + '/api/act')
+  await click(incoming, 'Confirmar troca')
+  const accepted = await (await transaction).json()
+  assert.equal(accepted.lots[2].owner, sent.players[1].id)
+  assert.equal(accepted.deadline, sent.deadline)
+  assert.equal(accepted.turn, sent.turn)
+  assert.equal(accepted.proposals.length, 0)
+  assert.deepEqual(accepted.players.map((p, i) => p.cash - sent.players[i].cash), [230, -230])
+  for (const page of [a, b]) {
+    await page.locator('.deed-reveal').getByText('Negócio fechado').waitFor()
+    await click(page, 'OK')
+  }
+  await b.reload()
+  await button(b, 'Imóveis (1)').waitFor()
   assert.deepEqual(failures, [])
   console.log(
-    'OK · desktop e celular, convite, sessões, câmera 3D, realces do Raio-X, rotas por toque no piso e no painel, turnos, regras e novo login pelo link.',
+    'OK · desktop e celular, convite, sessões, câmera 3D, Raio-X, rotas, turnos, regras, login, retomada e troca assíncrona.',
   )
 } finally {
   await browser.close()

@@ -307,8 +307,11 @@ test('prazo de aluguel, remoção do credor e reforma automática', () => {
   expire(g, g.deadline!, () => 0)
   assert.equal(g.lots[4].level, 1)
 })
-test('IPTU só no início do turno nas rodadas 3, 5… e insolvência não trava a partida', () => {
+function taxAtTurn(withMarket: boolean) {
   const g = setup(2)
+  if (!withMarket) delete g.market
+  const firstIncome = withMarket ? 10 : 0
+  const secondIncome = withMarket ? 8 : 0
   act(g, '0', { type: 'start' }, 0)
   g.lots[2] = { owner: '0', level: 1 }
   g.lots[4] = { owner: '0', level: 0, mortgage: 121 }
@@ -316,11 +319,11 @@ test('IPTU só no início do turno nas rodadas 3, 5… e insolvência não trava
   g.players[1].pos = 4
   act(g, '1', { type: 'roll' }, 1, () => 0)
   assert.equal(g.round, 2)
-  assert.equal(g.players[0].cash, 1800)
+  assert.equal(g.players[0].cash, 1800 + firstIncome)
   g.turn = 1
   g.players[1].pos = 4
   act(g, '1', { type: 'roll' }, 2, () => 0)
-  assert.equal(g.players[0].cash, 1800 - 20 - 13)
+  assert.equal(g.players[0].cash, 1800 + firstIncome + secondIncome - 20 - 13)
   assert.equal(g.round, 3)
   assert.equal(nextTaxRound(g, g.players[0]), 5)
   assert.equal(nextTaxRound(g, g.players[1]), 3)
@@ -337,9 +340,14 @@ test('IPTU só no início do turno nas rodadas 3, 5… e insolvência não trava
   g.players[1].pos = 10
   act(g, '1', { type: 'roll' }, 4, () => 0)
   assert.equal(g.status, 'finished')
-})
-test('o IPTU elimina quem não tem como pagar e passa ao próximo sem cobrar duas vezes', () => {
+}
+test('IPTU só no início do turno nas rodadas 3, 5… e insolvência não trava a partida', () => taxAtTurn(false))
+test('O mercado paga renda antes do IPTU e mantém a base do imposto mesmo com desvalorização', () =>
+  taxAtTurn(true))
+
+function taxAfterElimination(withMarket: boolean) {
   const g = setup()
+  if (!withMarket) delete g.market
   act(g, '0', { type: 'start' }, 0)
   g.round = 2
   g.turn = 2
@@ -350,10 +358,15 @@ test('o IPTU elimina quem não tem como pagar e passa ao próximo sem cobrar dua
   act(g, '2', { type: 'roll' }, 1, () => 0)
   assert.equal(g.turn, 1)
   assert.equal(g.players[0].out, true)
-  assert.equal(g.players[1].cash, 1789)
+  const balance = 1800 + (withMarket ? 3 : 0) - 11
+  assert.equal(g.players[1].cash, balance)
   assert.equal(expire(g, 2), 0)
-  assert.equal(g.players[1].cash, 1789)
-})
+  assert.equal(g.players[1].cash, balance)
+}
+test('O IPTU elimina quem não tem como pagar e passa ao próximo sem cobrar duas vezes', () =>
+  taxAfterElimination(false))
+test('A eliminação por IPTU preserva a renda e a cobrança única de quem joga em seguida', () =>
+  taxAfterElimination(true))
 test('passaporte dá um único bônus e o festival muda os aluguéis por ilha', () => {
   const g = setup()
   act(g, '0', { type: 'start' }, 0)

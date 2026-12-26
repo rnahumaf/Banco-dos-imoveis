@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Clock3, Music2, Calculator, Trophy, X, Flame, TicketCheck } from 'lucide-react'
+import { Clock3, Music2, Calculator, Trophy, X } from 'lucide-react'
 import type { Action, Room } from '../shared/game'
 import { money } from '../shared/game'
-import { prize, activityNames, solves, type Race, type Report } from '../shared/neighborhood'
+import { prize, activityNames, solves, type Race } from '../shared/neighborhood'
 import { Modal } from './common'
 import { chime, playNote } from './audio'
 
@@ -113,25 +113,6 @@ export function Challenge({ g, id, race, busy, move }: Props) {
         <button className="ivory" onClick={() => setWatch(true)}>
           <X />
           Só assistir
-        </button>
-      </div>
-    </Modal>
-  )
-}
-
-export function Receipt({ result, close }: { result: Report; close: () => void }) {
-  const Icon = result.fire
-    ? Flame
-    : result.title.includes('Desafio') || result.title.includes('Soma')
-      ? Trophy
-      : TicketCheck
-  return (
-    <Modal title={result.title} close={close}>
-      <div className={'stack result' + (result.fire ? ' fire' : '')}>
-        <Icon aria-hidden="true" />
-        <p>{result.detail}</p>
-        <button className="green" onClick={close}>
-          Continuar
         </button>
       </div>
     </Modal>

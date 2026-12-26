@@ -6,6 +6,7 @@ type Theme = {
   title: string
   rhythm: string
   bpm: number
+  ambience: [waves: number, leaves: number]
   lead: Voice
   chords: number[][]
   melody: number[][]
@@ -18,6 +19,7 @@ export const themes: Theme[] = [
     title: 'Maré de Belém',
     rhythm: 'Carimbó',
     bpm: 100,
+    ambience: [0.1, 0],
     lead: 'flute',
     chords: [
       [38, 54, 57, 59, 64],
@@ -47,6 +49,7 @@ export const themes: Theme[] = [
     title: 'Renda de sol',
     rhythm: 'Baião',
     bpm: 112,
+    ambience: [0.08, 0.04],
     lead: 'reed',
     chords: [
       [43, 53, 59, 62],
@@ -76,6 +79,7 @@ export const themes: Theme[] = [
     title: 'Passeio entre arcos',
     rhythm: 'Choro',
     bpm: 118,
+    ambience: [0.038, 0.055],
     lead: 'strings',
     chords: [
       [48, 55, 59, 64],
@@ -105,6 +109,7 @@ export const themes: Theme[] = [
     title: 'Varanda ao entardecer',
     rhythm: 'Bossa nova',
     bpm: 84,
+    ambience: [0, 0.085],
     lead: 'keys',
     chords: [
       [41, 52, 57, 60, 67],

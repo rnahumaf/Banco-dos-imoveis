@@ -1,0 +1,278 @@
+dialog.venue {
+  --edge: clamp(8px, 2.4vw, 22px);
+  --gap: clamp(7px, 1.05dvh, 11px);
+  --yellow: #ffcd46;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: calc(var(--inset-top) + var(--edge)) calc(env(safe-area-inset-right, 0px) + var(--edge))
+    calc(var(--inset-bottom) + max(12px, var(--edge))) calc(env(safe-area-inset-left, 0px) + var(--edge));
+  overflow: hidden;
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(#20182e9c, #20182e54 70px, transparent 135px, transparent 48%, #061c2d88);
+  color: var(--ink);
+  font:
+    750 clamp(13px, 3.6vw, 16px)/1.32 Nunito,
+    system-ui,
+    sans-serif;
+  touch-action: manipulation;
+}
+.venue[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.venue::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.venue-title {
+  position: relative;
+  color: #fff3cf;
+  text-align: center;
+  text-shadow: 0 1px 5px #181127c9;
+}
+.venue-title h1 {
+  margin: var(--gap) 0 2px;
+  color: inherit;
+  transform: none;
+  letter-spacing: normal;
+  padding: 0;
+  font: 400 clamp(21px, 5.8vw, 32px)/1.1 var(--display);
+}
+.venue-title button {
+  min-width: 88px;
+  gap: 5px;
+  color: var(--paper);
+  text-shadow: inherit;
+}
+.venue-title button svg {
+  width: 18px;
+  filter: drop-shadow(0 1px 2px #181127);
+}
+.venue-title [role='status'] {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  line-height: 44px;
+  white-space: nowrap;
+  font-weight: 950;
+  pointer-events: none;
+}
+.venue-title:has([role='status']:not(:empty)) button {
+  opacity: 0;
+}
+.venue-title button:disabled,
+.venue-panel:disabled button:not([disabled]) {
+  cursor: progress;
+  opacity: 1;
+}
+.venue-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  width: min(100%, 540px);
+  max-height: max(56dvh, 342px);
+  min-height: 0;
+  padding: 7px clamp(12px, 3.5vw, 20px) clamp(12px, 1.8dvh, 18px);
+  border-radius: 20px;
+  box-shadow:
+    0 4px #09282850,
+    0 9px 26px #0e2d3838;
+  background: var(--paper);
+}
+.venue-panel > header,
+.venue-panel > footer,
+.venue-info {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+.venue-panel > header {
+  justify-content: space-between;
+}
+.venue-panel:has(.venue-track) {
+  max-height: max(56dvh, 365px);
+}
+.venue-panel h2 {
+  font: 400 clamp(21px, 5.5vw, 26px)/1.1 var(--display);
+  outline: 0;
+}
+.venue-panel .venue-close {
+  width: 44px;
+  flex: none;
+  margin-right: -9px;
+}
+.venue-panel p {
+  font: inherit;
+  color: inherit;
+}
+.venue-body {
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: var(--gap);
+  min-height: 0;
+  padding: 3px;
+  margin: -3px;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.venue-panel > footer {
+  padding-top: calc(var(--gap) + 3px);
+}
+.venue-panel > footer button {
+  flex: 1;
+  background: var(--mint);
+  box-shadow: 0 2px 0 #103f4344;
+}
+.venue-panel :is(footer button, .venue-keys button, .venue-offers button) {
+  padding: 6px;
+  min-width: 0;
+  border-radius: 12px;
+}
+.venue-keys,
+.venue-offers {
+  display: grid;
+  gap: 6px;
+}
+.venue-keys {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.venue-keys button,
+.venue-offers button {
+  gap: 4px;
+  background: #d9e8e5;
+  line-height: 1.24;
+}
+.venue-keys b {
+  display: block;
+}
+.venue-keys button[aria-pressed='true'],
+.venue-panel footer .venue-main,
+.venue-offers button[aria-pressed='true'] {
+  background: var(--yellow);
+  opacity: 1;
+}
+.venue-panel footer button.venue-main[disabled] {
+  opacity: 0.6;
+}
+.venue :is(button:focus-visible, .venue-offers button[aria-pressed='true']) {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.venue-title button:focus-visible {
+  outline-color: var(--paper);
+}
+.venue-offers button {
+  justify-content: space-between;
+  text-align: left;
+  padding: 9px 12px;
+  font-weight: 750;
+}
+.venue-offers strong {
+  display: block;
+  margin-bottom: 2px;
+}
+.venue-info {
+  justify-content: space-between;
+  background: var(--mint);
+  padding: 8px;
+  border-radius: 9px;
+  font-size: max(13px, 0.94em);
+}
+.venue-info:has(.venue-undo) {
+  padding-block: 0;
+}
+.venue-undo {
+  gap: 3px;
+  flex: none;
+  color: var(--green);
+}
+.venue-panel .venue-error {
+  color: var(--red);
+  margin-top: 5px;
+}
+.venue-dose {
+  display: flex;
+  overflow: hidden;
+  background: #e1eae7;
+  border-radius: 6px;
+  border: 1px solid #a7947d;
+  height: 14px;
+}
+.venue-dose span {
+  background: #633d2a;
+}
+.venue-dose [data-dose='1'] {
+  background: #fff1c6;
+}
+.venue-dose [data-dose='2'] {
+  background: white;
+}
+.venue-order {
+  padding-left: 21px;
+}
+.venue-order li[aria-current='step'] {
+  color: var(--green);
+  font-weight: 950;
+}
+.venue-track button[disabled] {
+  background: #e7efed;
+  opacity: 1;
+}
+.venue-track button:not([disabled]) {
+  background: var(--green);
+  color: white;
+}
+.venue-track button[aria-current='step'] {
+  background: var(--yellow);
+}
+.venue-track button svg,
+.venue-undo svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-height: 540px) and (min-width: 568px) {
+  .venue[open] {
+    --edge: 12px;
+    flex-direction: row;
+    font-size: 13px;
+    gap: 10px;
+  }
+  .venue-title {
+    align-self: flex-start;
+    flex: 1;
+  }
+  .venue-title h1 {
+    font-size: 22px;
+  }
+  .venue-panel,
+  .venue-panel:has(.venue-track) {
+    width: min(51%, 490px);
+    max-height: 100%;
+    padding: 2px 12px 9px;
+  }
+  .venue-panel h2 {
+    font-size: 20px;
+  }
+}
+@media (max-width: 360px) {
+  .venue-panel .venue-keys button {
+    padding-inline: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .venue button {
+    transition: none;
+  }
+}

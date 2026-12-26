@@ -1,10 +1,8 @@
 import { useEffect, useState, useRef } from 'react'
 import {
   Building2,
-  KeyRound,
   ChevronRight,
   Clock3,
-  Dices,
   History,
   MapPin,
   X,
@@ -15,6 +13,7 @@ import {
   UserPlus,
   UserRoundMinus,
   Wallet,
+  Handshake,
 } from 'lucide-react'
 import {
   board,
@@ -32,12 +31,13 @@ import {
 } from '../shared/game'
 import { ruleText } from '../shared/api'
 import { Board, type MapHandle } from './board'
-import type { Cue } from './world/engine'
+import type { Cue } from './story'
 import { animals, themes } from './world/layout'
 import { Decision, EconomyBar, Portfolio, PropertyOps } from './economy'
 import { Attraction } from './attraction'
 import { Ownership, Rating } from './rating'
 import { journeys, totalSteps, type Way } from '../shared/routes'
+import { pendingTurn } from '../shared/neighborhood'
 import './map.css'
 import { Modal, type Show } from './common'
 import { training } from './client'
@@ -46,7 +46,10 @@ import { places } from './places'
 import { topOfApp } from './viewport'
 import { soundtrack } from './audio'
 import { Street, Mission } from './street'
-import { Receipt, Challenge } from './challenge'
+import { Dialogue } from './dialogue'
+import { MarketDetails } from './market'
+import { received } from './recap'
+import { Venue } from './venue'
 
 function Clock({ end }: { end: number }) {
   const [now, setNow] = useState(Date.now())
@@ -75,15 +78,33 @@ type MatchProps = {
   id: string
   show: Show
   kick: (p: Player) => void
-  move: (action: Action) => void
+  move: (action: Action) => Promise<boolean>
   busy: boolean
   rematch: () => void
   exit: () => void
   panel: string | null
-  cue: Cue
-  onCue: (cue: Cue) => void
+  cue: Cue | null
+  advance: (cue: Cue) => void
+  greet: (title: string, text: string) => void
+  interrupted: boolean
+  unread: number
 }
-export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCue, exit }: MatchProps) {
+export function Match({
+  g,
+  id,
+  show,
+  kick,
+  move,
+  busy,
+  rematch,
+  panel,
+  cue,
+  advance,
+  greet,
+  interrupted,
+  unread,
+  exit,
+}: MatchProps) {
   const [tab, setTab] = useState(0)
   const controls = useRef<MapHandle | null>(null)
   const [atlas, setAtlas] = useState(false)
@@ -101,16 +122,28 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
   const [overview, mapView] = useState(false)
   const [perspective, changeView] = useState<import('./board').Perspective>('third')
   const [near, proximity] = useState(true)
-  const [received, acknowledge] = useState(g.report?.turn)
+  const [flat, fallback] = useState(false)
   const streetAllowed = mine && (g.stage === 'roll' || g.stage === 'explore')
-  const street = streetAllowed && !overview && (!cue || g.stage === 'explore')
+  const street = streetAllowed && !overview
+  const inside = !!(street && g.walk?.inside && !cue)
+  const extension = !!(street && !inside && near && g.walk && g.last && pendingTurn(g.walk, g.last))
+  const pending = received(g, id).length
+  const talking = cue?.shot.kind === 'talk'
+  const immersive = !!cue || street
+  useEffect(() => {
+    if (cue) {
+      setTile(null)
+      setAtlas(false)
+      setHover(undefined)
+    }
+  }, [!!cue])
   useEffect(() => {
     mapView(false)
     if (mine && g.stage === 'roll') changeView('third')
   }, [g.stage, g.turn, mine])
   const go = (index: number) => {
     if (controls.current) controls.current.go(index)
-    else move({ type: 'step', index })
+    else if (index !== g.walk?.index) move({ type: 'step', index })
   }
   const turnPanel = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -138,36 +171,37 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
   }
   const turn = mine ? 'Sua vez' : 'Vez de ' + player.name
   return (
-    <main className={'match' + (street ? ' street-mode' : '')}>
-      {street && !cue && (
+    <main
+      className={
+        'match' + (immersive ? ' street-mode' : '') + (cue ? ' screening' : '') + (inside ? ' inside' : '')
+      }
+    >
+      {inside && <Venue g={g} busy={busy} move={move} />}
+      {street && !inside && (!cue || talking) && (
         <Street
-          {...{ g, busy, move, show, exit, panel, near, perspective, changeView, go }}
+          {...{ g, busy, move, show, exit, panel, near, perspective, changeView, go, greet, talking }}
+          {...{ flat, unread }}
           center={() => controls.current?.command('fit')}
           map={() => mapView(true)}
         />
       )}
-      {g.stage === 'challenge' && g.race && !g.race.closed && (
-        <Challenge key={g.race.id} race={g.race} {...{ id, g, busy, move }} />
-      )}
-      {g.report &&
-        (!g.report.personal || g.report.personal === id) &&
-        received !== g.report.turn &&
-        g.stage !== 'challenge' &&
-        !cue &&
-        !panel && <Receipt result={g.report} close={() => acknowledge(g.report!.turn)} />}
-
+      {cue && !panel && !interrupted && <Dialogue cue={cue} g={g} advance={advance} />}
       <Board
-        {...{ perspective, changeView, busy, proximity }}
-        immersive={street}
+        {...{ changeView, busy, proximity, fallback, extension, inside }}
+        perspective={cue || inside || flat ? 'third' : perspective}
+        immersive={immersive}
         arrive={(index) => move({ type: 'step', index })}
         g={g}
         id={id}
         select={pick}
         controls={controls}
         cue={cue}
-        onCue={onCue}
         hover={hover}
-        choose={mine && !busy ? (way) => move({ type: 'route', way }) : undefined}
+        choose={
+          mine && !busy && !cue && !inside
+            ? (way) => move(extension ? { type: 'extend', way } : { type: 'route', way })
+            : undefined
+        }
         close={() => setTile(null)}
         list={() => setAtlas(true)}
         inspect={
@@ -211,6 +245,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                     Preço <b>{money(info.price)}</b> · Aluguel <b>{money(rent(g, tile))}</b>
                   </p>
                   <p>IPTU {money(tax(g, tile))} a cada 2 rodadas</p>
+                  <MarketDetails g={g} tile={tile} />
                   <p>
                     {owner ? (
                       <>
@@ -225,6 +260,12 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
                     level={owner ? Math.min(2, g.lots[tile].level + 1) : 0}
                     complete={g.lots[tile]?.level === 2}
                   />
+                  {owner && owner.id !== id && !finished && !me.out && (
+                    <button className="green" onClick={() => show('proposals', tile)}>
+                      <Handshake />
+                      Propor troca a {owner.name}
+                    </button>
+                  )}
                   {owner?.id === id &&
                     !finished &&
                     (canImprove || (mine && g.stage === 'manage' && tile === me.pos && !cue) ? (
@@ -248,53 +289,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
       />
       <aside ref={turnPanel} className="card game-panel">
         <div className="stack turn">
-          {cue && typeof cue === 'object' && g.lots[cue.tile] ? (
-            <div className="deed-reveal" role="status">
-              <small>
-                <KeyRound />
-                {cue.title}
-              </small>
-              <h2>{board[cue.tile].name}</h2>
-              <Ownership
-                owner={g.players.find((p) => p.id === g.lots[cue.tile].owner)!}
-                lot={g.lots[cue.tile]}
-              />
-              <p>
-                Aluguel <b>{money(rent(g, cue.tile))}</b>
-              </p>
-              {cue.special && (
-                <Attraction tile={cue.tile} level={cue.special.level} result={cue.special.detail} />
-              )}
-            </div>
-          ) : cue ? (
-            <div className="action-progress" aria-live="polite">
-              <Dices />
-              <div>
-                <small>{g.players.find((p) => p.id === g.last?.id)?.name}</small>
-                <h2>
-                  {cue === 'dice'
-                    ? g.last?.dice.length === 1
-                      ? 'Rolando o dado…'
-                      : 'Rolando os dados…'
-                    : cue === 'walk'
-                      ? 'A caminho…'
-                      : g.last?.event?.title}
-                </h2>
-                {cue !== 'dice' && g.last && (
-                  <p>
-                    {g.last.dice.join(' + ')} {g.last.dice.length === 1 ? 'no dado' : 'nos dados'}
-                    {g.last.modifier && (
-                      <>
-                        {' '}
-                        · {g.last.modifier} · {totalSteps(g.last)}{' '}
-                        {totalSteps(g.last) === 1 ? 'passo' : 'passos'}
-                      </>
-                    )}
-                  </p>
-                )}
-              </div>
-            </div>
-          ) : finished ? (
+          {cue ? null : finished ? (
             <>
               <small>Fim de partida</small>
               <h2>
@@ -348,14 +343,7 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
         <div className="news" aria-live="polite">
           <MapPin />
           <span>
-            {cue
-              ? typeof cue === 'object' && cue.special
-                ? g.players.find((p) => p.id === cue.special?.owner)?.name +
-                  ' ativou a atração de ' +
-                  board[cue.tile].name +
-                  '.'
-                : 'Acompanhe a jogada no mapa.'
-              : g.log[0]}
+            {g.log[0]}
             {!cue && g.last?.prize && !g.log[0].includes('visitou o festival') && (
               <b className="earned">
                 Festival · {g.players.find((p) => p.id === g.last?.id)?.name} +{money(g.last.prize)}
@@ -374,6 +362,23 @@ export function Match({ g, id, show, kick, move, busy, rematch, panel, cue, onCu
           </button>
         </div>
         {!finished && <EconomyBar g={g} me={me} open={() => show('assets')} />}
+        <div className="guide-links match-links">
+          <button onClick={() => show('recap')}>
+            <History />
+            Desde sua vez
+          </button>
+          {!finished && !me.out && (
+            <button onClick={() => show('proposals')}>
+              <Handshake />
+              Propostas{pending > 0 && !unread && ' · ' + pending}
+              {unread > 0 && (
+                <b className="new-proposals" role="status">
+                  {unread}
+                </b>
+              )}
+            </button>
+          )}
+        </div>
         {!finished && (
           <button className="rule" onClick={() => show('rules')}>
             <Settings2 />

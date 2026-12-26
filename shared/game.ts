@@ -1,5 +1,8 @@
 import { directions, exits, journeys, remaining, type Trip, type Way } from './routes'
 import { adjustedSteps, attraction, toward, type Perks, type Special } from './attractions'
+import { closeMarket, createMarket, demandIndex, recordVisit, type Market } from './market'
+import { handleProposal, proposalsFor, pruneProposals, type Proposal, type ProposalAction } from './proposals'
+import { changeDoor, chooseWork, performWork, quoteWork } from './venues'
 import {
   residents,
   offers,
@@ -39,7 +42,8 @@ export const districts = [
   '#ba4c9b',
   '#4d9a64',
 ]
-export const money = (value: number) => 'R$ ' + value.toLocaleString('pt-BR')
+const amountFormat = new Intl.NumberFormat('pt-BR')
+export const money = (value: number) => 'R$ ' + amountFormat.format(value)
 export const duration = (h: number) =>
   h === 1 ? '1 hora' : h < 24 ? h + ' horas' : h === 24 ? '1 dia' : h / 24 + ' dias'
 
@@ -110,7 +114,8 @@ export type Player = Person & {
   mission?: Mission
   completed?: number[]
 }
-export type Lot = { owner: string; level: number; damage?: number; mortgage?: number }
+export type Lot = { owner: string; level: number; damage?: number; mortgage?: number; appreciation?: number }
+type TurnSummary = { round: number; cash: number; worth: number; logSeq: number }
 export type Game = {
   code: string
   name: string
@@ -123,6 +128,11 @@ export type Game = {
   rules: Record<string, Rules>
   blocked: string[]
   lots: Record<number, Lot>
+  market?: Market
+  proposals?: Proposal[]
+  proposalSeq?: number
+  proposalSends?: Record<string, number>
+  turnSummaries?: Record<string, TurnSummary>
   turn: number
   walk?: Walk
   race?: Race
@@ -133,16 +143,23 @@ export type Game = {
   last: Trip | null
   special?: Special
   log: string[]
+  logSeq?: number
 }
 export type Action =
   | StreetAction
+  | ProposalAction
   | { type: 'roll'; dice?: 1 | 2; free?: boolean }
   | { type: 'start' | 'buy' | 'pass' | 'pay' | 'default' }
   | { type: 'route'; way: Way }
   | { type: Operation; tile: number }
   | { type: 'kick'; target: string }
   | { type: 'rules'; rules: Rules }
-export type Room = Omit<Game, 'blocked' | 'rules'> & { settings: Rules; version: number }
+export type Room = Omit<Game, 'blocked' | 'rules' | 'proposalSeq' | 'proposalSends' | 'turnSummaries'> & {
+  settings: Rules
+  version: number
+  proposalSent?: boolean
+  lastTurn?: TurnSummary
+}
 export type Options = { name: string; hours: number; rounds: number }
 export class RuleError extends Error {}
 export function check(test: unknown, message: string): asserts test {
@@ -151,15 +168,24 @@ export function check(test: unknown, message: string): asserts test {
 function random(n: number) {
   return Math.floor((crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * n)
 }
-function log(g: Pick<Game, 'log'>, note: string) {
+export function log(g: Pick<Game, 'log' | 'logSeq'>, note: string) {
+  g.logSeq = (g.logSeq ?? g.log.length) + 1
   g.log.unshift(note)
   g.log.length = Math.min(g.log.length, 80)
 }
 export function view(game: Game, id: string, version: number): Room {
-  const { blocked, rules, ...room } = game
+  const { blocked, rules, proposalSeq, proposalSends, turnSummaries, ...room } = game
   const { reserve, buy, way, upgrade } = rules[id]
   if (room.race && !room.race.closed) room.race = { ...room.race, serverTime: Date.now() }
-  return { ...room, settings: { reserve, buy, way, upgrade }, version }
+  return {
+    ...room,
+    settings: { reserve, buy, way, upgrade },
+    proposals: proposalsFor(game, id),
+    proposalSent: proposalSends?.[id] === game.round,
+    lastTurn: turnSummaries?.[id],
+    logSeq: game.logSeq ?? game.log.length,
+    version,
+  }
 }
 export function create(code: string, admin: Person, options: Options): Game {
   check(periods.includes(options.hours) && lengths.includes(options.rounds), 'Confira o prazo e as rodadas.')
@@ -179,6 +205,7 @@ export function create(code: string, admin: Person, options: Options): Game {
     rules: {},
     blocked: [],
     lots: {},
+    market: createMarket(),
     turn: 0,
     stage: 'roll',
     improved: false,
@@ -199,7 +226,7 @@ export function join(g: Game, user: Person) {
   g.rules[user.id] = { ...defaults }
   log(g, user.name + ' entrou na sala.')
 }
-type Assets = Pick<Game, 'lots' | 'players'>
+type Assets = Pick<Game, 'lots' | 'players' | 'market'>
 export function holdings(g: Assets, id: string) {
   return Object.keys(g.lots)
     .map(Number)
@@ -222,6 +249,7 @@ export const festivalReward = 100
 export const wonFestival = (p: Player, round: number) => p.festivalVisit === season(round)
 export const repairCost = (i: number) => Math.round(board[i].price * 0.15)
 export const shortcutFare = 43
+export const municipalFee = 100
 export const strollReward = 25
 export const arrears = (amount: number, tile: number) => Math.round(amount * 1.2) + repairCost(tile)
 export const stamps = (p: Player) => p.stamps ?? []
@@ -231,13 +259,31 @@ export function appraisal(g: Assets, i: number) {
 }
 export function value(g: Assets, i: number) {
   const lot = g.lots[i]
-  return appraisal(g, i) - repairCost(i) * (lot?.damage ?? 0) - (lot?.mortgage ?? 0)
+  const adjusted = appraisal(g, i) + (lot?.appreciation ?? 0)
+  return adjusted - repairCost(i) * (lot?.damage ?? 0) - (lot?.mortgage ?? 0)
 }
 export function tax(g: Assets, i: number) {
   return Math.round(appraisal(g, i) * 0.06)
 }
 export function bill(g: Assets, id: string) {
   return holdings(g, id).reduce((total, i) => total + tax(g, i), 0)
+}
+function taxStatement(g: Assets, p: Player) {
+  const gross = bill(g, p.id)
+  const credit = Math.min(gross, p.perks?.tax ?? 0)
+  return { due: gross - credit, credit }
+}
+export const taxDue = (g: Assets, p: Player) => taxStatement(g, p).due
+export function settleTax(g: Assets & Pick<Game, 'log' | 'logSeq' | 'round'>, p: Player) {
+  const { due, credit } = taxStatement(g, p)
+  if (credit && p.perks) {
+    delete p.perks.tax
+    log(g, p.name + ' abateu ' + money(credit) + ' do IPTU.')
+  }
+  if (due) {
+    log(g, 'IPTU de ' + p.name + ' na rodada ' + g.round + ' · ' + money(due) + '.')
+    pay(g, p, due)
+  }
 }
 export function nextTaxRound(g: Pick<Game, 'round' | 'turn' | 'players'>, p: Player) {
   const pending = g.players.findIndex((o) => o.id === p.id) > g.turn
@@ -258,9 +304,9 @@ export function rent(g: Assets & { round?: number }, i: number, lot = g.lots[i])
         j !== i && board[i].group === board[j].group && !g.lots[j].mortgage && (g.lots[j].damage ?? 0) < 2,
     )
   const season = g.round && festival(g.round) === regionOf(i) ? 1.25 : 1
-  return Math.round(
-    board[i].price * 0.25 * (stars(lot) || 1) * (pair ? 1.5 : 1) * season * (1 - (lot?.damage ?? 0) * 0.5),
-  )
+  const base = board[i].price * 0.25 * (stars(lot) || 1) * (pair ? 1.5 : 1)
+  const condition = 1 - (lot?.damage ?? 0) * 0.5
+  return Math.round((base * season * demandIndex(g, i) * condition) / 100)
 }
 export type Operation = 'improve' | 'repair' | 'mortgage' | 'redeem'
 export function operations(g: Assets, i: number) {
@@ -398,14 +444,27 @@ function finish(g: Game) {
   const first = ranking(g)[0]
   log(g, `${first.name} venceu com ${money(worth(g, first))} em patrimônio!`)
 }
-// Procura a próxima pessoa na ordem original. A remoção de quem joga desloca o índice.
-function advance(g: Game, now: number, removed = false) {
+function advance(g: Game, now: number, mode: 'played' | 'automatic' | 'removed' = 'played') {
+  // Um período offline pode vencer vários turnos. O resumo parte da última jogada da pessoa.
+  if (mode === 'played') {
+    const p = g.players[g.turn]
+    const summaries = (g.turnSummaries ??= {})
+    summaries[p.id] = {
+      round: g.round,
+      cash: p.cash,
+      worth: worth(g, p),
+      logSeq: g.logSeq ?? g.log.length,
+    }
+  }
   delete g.walk
   if (g.race) g.race.closed = true
   if (g.players.filter((p) => !p.out).length <= 1) return finish(g)
-  let index = g.turn + (removed ? 0 : 1)
+  // A remoção de quem joga desloca o índice da próxima pessoa.
+  let index = g.turn + (mode === 'removed' ? 0 : 1)
   while (true) {
     if (index >= g.players.length) {
+      const summary = closeMarket(g)
+      if (summary) log(g, summary)
       if (g.round >= g.rounds) return finish(g)
       g.round++
       index = 0
@@ -413,18 +472,8 @@ function advance(g: Game, now: number, removed = false) {
     const next = g.players[index]
     if (!next.out) {
       if (g.round >= 3 && g.round % 2 === 1) {
-        let taxes = bill(g, next.id)
-        if (taxes && next.perks?.tax) {
-          const credit = Math.min(next.perks.tax, taxes)
-          taxes -= credit
-          delete next.perks.tax
-          log(g, next.name + ' abateu ' + money(credit) + ' do IPTU com a feira de livros.')
-        }
-        if (taxes) {
-          log(g, 'IPTU de ' + next.name + ' na rodada ' + g.round + ' · ' + money(taxes) + '.')
-          pay(g, next, taxes)
-          if (g.players.filter((p) => !p.out).length <= 1) return finish(g)
-        }
+        settleTax(g, next)
+        if (next.out && g.players.filter((p) => !p.out).length <= 1) return finish(g)
       }
       if (!next.out) break
     }
@@ -435,7 +484,7 @@ function advance(g: Game, now: number, removed = false) {
   g.improved = false
   g.deadline = now + g.hours * HOUR
 }
-function pay(g: Game, p: Player, amount: number) {
+function pay(g: Assets & Pick<Game, 'log' | 'logSeq'>, p: Player, amount: number) {
   const assets = holdings(g, p.id).sort((a, b) => value(g, a) - value(g, b))
   for (const i of assets) {
     if (p.cash >= amount) break
@@ -655,6 +704,22 @@ function visitIsland(g: JourneyState, p: Player) {
     )
   }
 }
+// Antes do mercado, a taxa era exclusiva da visita direta à prefeitura.
+function municipalCharge(g: Pick<Game, 'market'>, tile: number, direct: boolean) {
+  return board[tile].kind === 'tax' && (direct || g.market) ? municipalFee : 0
+}
+// A prévia do orçamento simula a visita. Só a decisão final entra na demanda do mercado.
+function confirmStop(g: Game, p: Player, direct: boolean) {
+  visitIsland(g, p)
+  recordVisit(g, p.pos)
+  const fee = municipalCharge(g, p.pos, direct)
+  if (fee) {
+    const title = board[p.pos].name
+    g.last!.event = { title, detail: 'Contribuição para as obras da cidade.', amount: -fee }
+    log(g, title + ' · ' + p.name + ' · − ' + money(fee))
+    pay(g, p, fee)
+  }
+}
 function arrive(g: Game, p: Player, pick: (n: number) => number) {
   const last = g.last!
   const journey = journeys[p.pos]
@@ -664,7 +729,7 @@ function arrive(g: Game, p: Player, pick: (n: number) => number) {
     p.pos = journey.to
     log(g, board[last.travel].name + ' · ' + p.name + ' viajou até ' + board[p.pos].name + '.')
   }
-  visitIsland(g, p)
+  confirmStop(g, p, true)
   const t = board[p.pos],
     lot = g.lots[p.pos]
   if (t.kind === 'property') {
@@ -676,11 +741,10 @@ function arrive(g: Game, p: Player, pick: (n: number) => number) {
     else log(g, t.name + ' está ' + (lot.mortgage ? 'com hipoteca' : 'em interdição') + '. Não há aluguel.')
     return
   }
-  if (t.kind === 'start') return
+  if (t.kind === 'start' || t.kind === 'tax') return
   let upgraded: number | undefined
-  let amount = t.kind === 'tax' ? -100 : 150
-  let detail =
-    t.kind === 'tax' ? 'Contribuição para as obras da cidade.' : 'A temporada de festas lotou as pousadas!'
+  let amount = 150
+  let detail = 'A temporada de festas lotou as pousadas!'
   if (p.pos === 28) {
     amount = [-80, 120, 280][pick(3)]
     detail = amount < 0 ? 'O passeio na mina exigiu reparos.' : 'Você encontrou uma pepita na mina!'
@@ -829,7 +893,21 @@ export function travelBudget(g: Room | Game, travel = false) {
   const player = g.players[g.turn],
     walk = g.walk,
     last = g.last
-  if (!walk || !last) return { cash: player.cash, fees: 0, passes: 0, lap: false, bonus: 0 }
+  const sold: number[] = []
+  if (!walk || !last)
+    return {
+      cash: player.cash,
+      debt: player.debt ?? 0,
+      fees: 0,
+      passes: 0,
+      lap: false,
+      lapCredit: 0,
+      bonus: 0,
+      municipal: 0,
+      shortfall: 0,
+      sold,
+      out: player.out,
+    }
   const p = {
     ...player,
     pos: last.from,
@@ -838,10 +916,13 @@ export function travelBudget(g: Room | Game, travel = false) {
     completed: [...(player.completed ?? [])],
   }
   const preview: JourneyState = { last: { ...last, path: [] }, log: [], round: g.round }
-  let count = 0
+  let count = 0,
+    lapCredit = 0
   for (const to of walk.tiles.slice(0, walk.index + 1)) {
     if (isShortcut(p.pos, to)) count++
+    const prior = p.cash
     followStreet(preview, p, to)
+    if (to === 0) lapCredit += p.cash - prior
   }
   const passes = Math.min(count, player.perks?.passes ?? 0)
   const fees = shortcutFare * (count - passes)
@@ -849,7 +930,27 @@ export function travelBudget(g: Room | Game, travel = false) {
   if (travel && journeys[p.pos]) p.pos = journeys[p.pos].to
   const before = p.cash
   visitIsland(preview, p)
-  return { cash: p.cash, fees, passes, lap, bonus: p.cash - before }
+  const bonus = p.cash - before
+  const municipal = municipalCharge(g, p.pos, travel)
+  const shortfall = Math.max(0, municipal - p.cash)
+  if (shortfall) {
+    const lots = { ...g.lots }
+    pay({ lots, players: g.players, log: [] }, p, municipal)
+    for (const tile of holdings(g, p.id)) if (!lots[tile]) sold.push(tile)
+  } else p.cash -= municipal
+  return {
+    cash: p.cash,
+    debt: p.debt ?? 0,
+    fees,
+    passes,
+    lap,
+    lapCredit,
+    bonus,
+    municipal,
+    shortfall,
+    sold,
+    out: p.out,
+  }
 }
 function report(g: JourneyState, p: Player, result: Omit<Report, 'turn'>) {
   g.report = { ...result, turn: g.last!.n }
@@ -869,8 +970,11 @@ function resolveRace(g: Game, now: number, winner?: Player) {
       ? winner.name + ' resolveu primeiro e ganhou ' + money(prize) + '.'
       : 'O tempo acabou sem uma solução.',
   })
-  if (owesRent(g, host)) g.stage = 'rent'
-  else advance(g, now)
+  if (owesRent(g, host)) {
+    g.stage = 'rent'
+    // Se o desafio passou do prazo, a próxima vez começa após o resultado e o acerto.
+    if (g.deadline !== null && g.deadline < now) g.deadline = now
+  } else advance(g, now, winner === host ? 'played' : 'automatic')
 }
 function owesRent(g: Game, p: Player) {
   const lot = g.lots[p.pos]
@@ -887,9 +991,12 @@ function visit(
     lot = g.lots[i]
   const { mode, option = -1 } = action
   const [name, , kind, quest, target] = residents[i]
-  const funds = travelBudget(g).cash
+  const { cash: funds, shortfall } = travelBudget(g)
+  check(mode === 'enter' || !shortfall, 'O saldo deve cobrir a taxa municipal antes da atividade.')
+  const work = mode === 'work' ? quoteWork(g.walk!, option) : undefined
   if (mode === 'buy')
     check(!lot && board[i].price > 0 && funds >= board[i].price, 'Saldo insuficiente ou imóvel indisponível.')
+  else if (mode === 'work') check(work && funds >= work.cost, 'Confira a atividade e o saldo disponível.')
   else if (mode === 'pass') check(!lot && board[i].price > 0, 'Esta casa não está à venda.')
   else if (mode === 'mission')
     check(!p.mission && !p.completed?.includes(i), 'Conclua sua missão atual ou procure outro morador.')
@@ -919,8 +1026,9 @@ function visit(
     if (mode === 'buy') sale(g, p)
     if (mode === 'pass' && g.stage === 'buy') decline(g, p)
   } else {
-    visitIsland(g, p)
-    if (mode === 'mission') {
+    confirmStop(g, p, false)
+    if (work) report(g, p, { ...performWork(p, work), personal: p.id })
+    else if (mode === 'mission') {
       p.mission = { from: i, target }
       report(g, p, {
         personal: p.id,
@@ -949,11 +1057,16 @@ function visit(
   advance(g, now)
 }
 export function act(g: Game, id: string, action: Action, now: number, pick = random) {
+  applyAction(g, id, action, now, pick)
+  pruneProposals(g)
+}
+function applyAction(g: Game, id: string, action: Action, now: number, pick: (n: number) => number) {
   check(g.status !== 'finished', 'A partida terminou.')
   check(
     g.players.some((p) => p.id === id),
     'Você não participa desta sala.',
   )
+  if (action.type === 'propose' || action.type === 'respond') return handleProposal(g, id, action, now)
   if (action.type === 'rules') {
     const r = action.rules
     check(
@@ -977,13 +1090,15 @@ export function act(g: Game, id: string, action: Action, now: number, pick = ran
     const [removed] = g.players.splice(i, 1)
     g.blocked.push(removed.id)
     delete g.rules[removed.id]
+    if (g.turnSummaries) delete g.turnSummaries[removed.id]
+    if (g.proposalSends) delete g.proposalSends[removed.id]
     for (const j of holdings(g, removed.id)) delete g.lots[j]
     log(g, removed.name + ' foi removido da sala.')
     if (g.status === 'playing') {
-      if (i === g.turn || g.players.filter((p) => !p.out).length <= 1) advance(g, now, true)
+      if (i === g.turn || g.players.filter((p) => !p.out).length <= 1) advance(g, now, 'removed')
       else {
         if (i < g.turn) g.turn--
-        if (creditor) advance(g, now)
+        if (creditor) advance(g, now, 'automatic')
       }
     }
     return
@@ -1017,6 +1132,7 @@ export function act(g: Game, id: string, action: Action, now: number, pick = ran
       check(solves(race, action.answer), 'Solução incorreta. Tente outra vez.')
       resolveRace(g, now, who)
     }
+    if (g.deadline !== null && g.deadline <= now) expire(g, now, pick)
     return
   }
   const p = g.players[g.turn]
@@ -1024,6 +1140,8 @@ export function act(g: Game, id: string, action: Action, now: number, pick = ran
   check(g.deadline && now < g.deadline, 'O prazo deste turno terminou.')
   if (g.stage === 'explore' && g.walk && g.last) {
     const w = g.walk
+    if (action.type === 'step' || action.type === 'extend')
+      check(!w.inside, 'Saia do estabelecimento antes de continuar o passeio.')
     if (action.type === 'step') {
       check(
         Number.isInteger(action.index) && action.index >= 0 && action.index < w.tiles.length,
@@ -1037,6 +1155,16 @@ export function act(g: Game, id: string, action: Action, now: number, pick = ran
         'Não há mais bifurcações neste trecho.',
       )
       unlock(g, p, action.way)
+    } else if (action.type === 'door') {
+      check(
+        action.tile === p.pos && changeDoor(w, action.tile, action.enter, g.last.n),
+        'Confira a entrada ou a saída deste estabelecimento.',
+      )
+    } else if (action.type === 'choose') {
+      check(
+        action.tile === p.pos && chooseWork(w, action.tile, action.option),
+        'Esta escolha não está disponível aqui.',
+      )
     } else if (action.type === 'visit') visit(g, p, action, now, pick)
     else throw new RuleError('Escolha uma casa liberada.')
     return
@@ -1083,6 +1211,7 @@ export function expire(g: Game, now: number, pick = random) {
   let turns = 0
   if (g.status === 'playing' && g.stage === 'challenge' && g.race && !g.race.closed && g.race.ends <= now) {
     resolveRace(g, g.race.ends)
+    pruneProposals(g)
     turns++
   }
   while (g.status === 'playing' && g.deadline !== null && g.deadline <= now) {
@@ -1105,7 +1234,8 @@ export function expire(g: Game, now: number, pick = random) {
       const op = operations(g, p.pos).find((o) => o.type === 'repair' || o.type === 'improve')
       if (op && p.cash - op.price >= rule.reserve) manage(g, p, p.pos, op.type)
     }
-    advance(g, deadline)
+    advance(g, deadline, 'automatic')
+    pruneProposals(g)
     turns++
   }
   return turns

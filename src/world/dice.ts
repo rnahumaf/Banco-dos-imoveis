@@ -70,9 +70,17 @@ export function diceOverlay(k: Kit) {
           'ZXY',
         )
         cube.scale.setScalar(Math.max(0.01, Math.min(1, t * 8, (1 - t) * 7)))
-        cube.position.set(values.length === 1 ? 0 : sign * (1.36 + rot * 1.16), bounce - rot * 2.5, 0)
+        cube.updateMatrix()
+        const m = cube.matrix.elements
+        // Extensão projetada do cubo, inclusive quando uma quina aponta para o outro dado.
+        const side = Math.abs(m[0]) + Math.abs(m[4]) + Math.abs(m[8]) + 0.085
+        cube.position.set(
+          values.length === 1 ? 0 : sign * Math.max(side, 1.46 + rot * 1.16),
+          bounce - rot * 2.5,
+          0,
+        )
       })
-      const size = Math.min(400, w * 0.87, h * 0.92)
+      const size = Math.min(400, w * 0.87, h * 0.66)
       renderer.clearDepth()
       renderer.setViewport(x + w * 0.5 - size * 0.5, y + h * 0.5 - size * 0.5, size, size)
       renderer.render(scene, camera)

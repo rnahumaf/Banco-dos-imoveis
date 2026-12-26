@@ -336,3 +336,33 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+Banco dos Imóveis • Áudio e efeitos visuais
+
+O jogo usa quatro partituras instrumentais originais em src/music.ts.
+O navegador sintetiza as vozes dos instrumentos com a Web Audio API.
+
+Os clipes abaixo foram gerados com o Sound da OpenAI para o jogo.
+Foram editados, mixados e codificados para reprodução local.
+
+audio/objetos.wav    20 recortes de passos na calçada e na madeira, dados,
+                     moedas, papel, chaves, martelo, interruptores e café.
+audio/baia.mp3       Água junto ao cais.
+audio/jardim.mp3     Folhagem ao vento e pássaros ao longe.
+audio/cafe.mp3       Tema instrumental dos estabelecimentos.
+audio/volta.mp3      Tema instrumental do fim da partida.
+
+Os efeitos de água, vento e iluminação foram escritos para o jogo.
+As referências técnicas abaixo foram consultadas para estudar as técnicas
+de renderização e sincronização. Nenhum código, modelo, imagem ou som
+desses repositórios foi incorporado.
+
+Gökay Aydoğan (gokayfem), licença MIT
+Estudos de ondas costeiras, luz refletida e vento nos materiais.
+https://github.com/gokayfem/glsl-studies
+https://github.com/gokayfem/shader-skills
+
+Kevin Ngo (kevintngo), licença MIT
+Variações de iluminação por cenário e sincronização de efeitos com ações.
+https://github.com/kevintngo/cinderwatch
+https://github.com/kevintngo/nightglass-afterstrike

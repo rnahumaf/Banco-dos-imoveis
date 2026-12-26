@@ -1,8 +1,6 @@
 import * as T from 'three'
-import { group, deep, sun, white, rose, tau, center, pos, type Kit, type Parent } from './model'
+import { group, deep, sun, white, tau, center, type Kit, type Parent } from './model'
 import type { Trip } from '../../shared/routes'
-import { worldScale, islands } from './layout'
-import { links, type Lots } from './streets'
 
 // As montanhas e o céu ficam fora do caminho jogável.
 export function shoreline(k: Kit, scene: T.Scene) {
@@ -12,17 +10,24 @@ export function shoreline(k: Kit, scene: T.Scene) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
+      uniforms: { warmth: k.warmth, muted: k.muted },
       vertexShader: `varying vec3 ray;
     void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-      fragmentShader: `varying vec3 ray;
-  void main(){
-    vec3 v=normalize(ray);
-    vec3 col=mix(vec3(.87,.985,.995),vec3(.022,.49,.99),smoothstep(-.055,.28,v.y));
-    float d=distance(v,normalize(vec3(-.74,.185,-.7)));
-    col+=vec3(1.,.73,.28)*(.3*exp(-7.*d)+1.4*(1.-smoothstep(.046,.05,d)));
-    gl_FragColor=vec4(col,1.);
-    #include <colorspace_fragment>
-  }`,
+      fragmentShader: `
+        uniform float warmth, muted;
+        varying vec3 ray;
+        void main(){
+          vec3 v = normalize(ray);
+          vec3 horizon = mix(vec3(.84, .95, .9), vec3(1., .75, .53), warmth);
+          vec3 middle = mix(vec3(.21, .82, .97), vec3(.85, .42, .36), warmth);
+          vec3 top = mix(vec3(.045, .49, .98), vec3(.16, .2, .53), warmth);
+          vec3 color = mix(horizon, middle, smoothstep(.01, .22, v.y));
+          color = mix(color, top, smoothstep(.10, .50, v.y));
+          float d = distance(v, normalize(vec3(-.764, .42 - warmth * .28, .645)));
+          color += vec3(1., .68, .26) * (.85 * exp(-5. * d) + 2. * (1. - smoothstep(.041, .046, d)));
+          gl_FragColor = vec4(mix(color, vec3(.49, .54, .56), muted), 1.);
+          #include <colorspace_fragment>
+        }`,
     }),
   )
   sky.renderOrder = -3
@@ -73,12 +78,15 @@ export function shoreline(k: Kit, scene: T.Scene) {
     }
   })
   const fog = new T.Fog('#e9f5ed', 8, 29)
+  const air = new T.Color('#ecf9f0'),
+    sunset = new T.Color('#ffd6b5')
   scene.fog = fog
   return {
     update(t: number, aerial: boolean, camera: T.Camera) {
       sky.position.copy(camera.position)
       clouds.rotation.y = t * 0.004
       sky.visible = ridge.visible = clouds.visible = !aerial
+      fog.color.lerpColors(air, sunset, k.warmth.value)
       const height = Math.max(0, camera.position.y - 9)
       fog.near = aerial ? 430 : 8 + height * 1.1
       fog.far = aerial ? 530 : 29 + height * 1.45
@@ -90,86 +98,6 @@ export function shoreline(k: Kit, scene: T.Scene) {
     },
   }
 }
-export function avenue(k: Kit, root: Parent, lots: Lots) {
-  const { box, line, rock, disc, bulb } = k
-  const shades = ['#119f9c', rose, '#f09814', '#7155c9']
-  for (const [x, y, z, a] of [
-    [-2.96, 0, 10.27, 0.1],
-    [-8.87, 0, 6.39, -0.21],
-    [-11.4, 1, -4.55, 0.6],
-    [-6.15, 1, -4.11, -0.55],
-    [2.37, 2, -7.8, 0.03],
-    [9.66, 2, -6.97, 1.8],
-    [11.65, 3, 3.19, 0.4],
-    [5.25, 3, 6.04, -0.45],
-  ]) {
-    const near = lots.nearest(pos(x * worldScale, islands[y].y, z * worldScale), 1.245, y, 5.65, 'feira')
-    if (!near) continue
-    const g = group(root, near.x, near.y, near.z, 1.22, a)
-    box(g, '#b9592e', 0, 0.314, 0, 1.34, 0.58, 0.657)
-    box(g, '#ffe697', 0, 0.64, 0, 1.422, 0.077, 0.693)
-    for (const side of [-1, 1]) disc(g, '#724329', side * 0.57, 0.98, 0, 0.04, 1.14)
-    for (let j = 0; j < 7; j++) {
-      const c = j % 2 ? white : shades[y]
-      box(g, c, (j - 3) * 0.222, 1.49, 0, 0.222, 0.084, 1.07).rotation.x = 0.205
-      box(g, c, (j - 3) * 0.222, 1.328, 0.51, 0.222, 0.16, 0.049)
-      bulb(g, c, (j - 3) * 0.222, 1.258, 0.508, 0.111, 0.086, 0.04)
-      for (let n = 0; n < 2; n++)
-        bulb(
-          g,
-          [sun, '#9aca3a', rose][Math.floor((j * 3) / 7)],
-          (j - 3) * 0.165,
-          0.75 + n * 0.09,
-          n * 0.183 - 0.13,
-          0.102,
-        )
-    }
-  }
-  // Os mastros ficam do lado de fora da calçada, com vão livre por cima da pista.
-  for (const road of links) {
-    if (road.bridge || road.i % 3 === 1) continue
-    const d = road.length * 0.55
-    const sites = [-1, 1].map((s) => road.point(d, s * 2.46))
-    if (!sites.every((p) => lots.free(p, 0.156))) continue
-    const p = road.point(d)
-    const portal = group(root, p.x, p.y, p.z, 1, road.heading)
-    for (const site of sites) {
-      lots.mark(site, 0.156, 'mastro')
-      disc(root, '#975325', site.x, site.y + 1.82, site.z, 0.058, 4.04)
-      bulb(root, sun, site.x, site.y + 3.88, site.z, 0.128)
-    }
-    for (let n = 0; n < 15; n++) {
-      const x = (n - 7) * 0.328
-      const h = 3.31 + x * x * 0.086
-      line(
-        portal,
-        deep,
-        [x - 0.164, 3.31 + (x - 0.164) ** 2 * 0.086, 0],
-        [x + 0.164, 3.31 + (x + 0.164) ** 2 * 0.086, 0],
-        0.016,
-      )
-      const flag = disc(portal, [rose, sun, '#168ac2', '#29ad69'][n % 4], x, h - 0.197, 0, 0.18, 0.39, 3.4, 3)
-      flag.scale.x = 0.056
-      flag.scale.z = 0.012
-    }
-  }
-  for (const road of links)
-    for (const s of [-1, 1])
-      for (let d = 2.5; d < road.length - 2; d += 0.65) {
-        if (road.bridge) continue
-        const p = road.point(d, s * 2.54, -0.134)
-        if (!lots.free(p, 0.255)) continue
-        lots.mark(p, 0.255, 'flores')
-        const area = road.i % 4
-        const g = group(root, p.x, p.y, p.z, 1, road.heading)
-        for (let n = 0; n < 4; n++) {
-          const s = (n - 1.5) * 0.1
-          rock(g, '#42863d', s, 0.079, 0, 0.056, 0.136, 0.059).rotation.z = 1 - n * 0.51
-          rock(g, n % 2 ? white : shades[area], s, 0.177 + 0.037 * Math.sin(n * 2), 0, 0.062)
-        }
-      }
-}
-
 // Balão de papel, labaredas e fumaça ficam no lote sorteado, fora da faixa de circulação.
 export function lantern(k: Kit, scene: Parent) {
   const root = group(scene),
@@ -184,27 +112,27 @@ export function lantern(k: Kit, scene: Parent) {
   const smoke = Array.from({ length: 12 }, (_, i) =>
     k.rock(root, i % 2 ? '#665655' : '#918585', 0, 0, 0, 0.39, 0.4, 0.37, 1),
   )
-  return (lot: T.Vector3 | undefined, seconds: number) => {
+  return (lot: T.Vector3 | undefined, seconds: number, roof: number) => {
     root.visible = !!lot
     if (!lot) return
     root.position.copy(lot)
     const t = Math.min(1, seconds / 1.54)
     paper.visible = t < 1
-    paper.position.set((1 - t) * 1.7, 4.15 - 3.18 * t * t, Math.sin(t * Math.PI))
+    paper.position.set((1 - t) * 0.93, roof + 0.08 + 3.6 * (1 - t * t), Math.sin(t * Math.PI) * 0.65)
     paper.rotation.z = 0.35 * Math.cos(t * 7)
     const heat = Math.min(1, Math.max(0, (seconds - 1.3) * 3), Math.max(0, (4 - seconds) * 2))
     embers.forEach((m, i) => {
       const a = i * 2.4,
         f = (seconds * 1.85 + 0.397 * i) % 1,
         r = 1.2 - 0.31 * f
-      m.position.set(r * Math.sin(a), 0.46 + 1.8 * f, r * Math.cos(a))
+      m.position.set(r * Math.sin(a), roof * 0.62 + 1.8 * f, r * Math.cos(a))
       const size = heat * (1 - f)
       m.scale.set(0.34 * size, (1.36 + (i % 3) * 0.42) * size, 0.34 * size)
       m.rotation.z = 0.33 * Math.sin(seconds * 16 + i)
     })
     smoke.forEach((m, i) => {
       const f = (seconds * 0.72 + i * 0.213) % 1
-      m.position.set(0.77 * Math.sin(i * 2.4) + f, 1.45 + 2.37 * f, 0.75 * Math.cos(i * 2.4))
+      m.position.set(0.77 * Math.sin(i * 2.4) + f, roof + 0.18 + 2.37 * f, 0.75 * Math.cos(i * 2.4))
       m.scale.setScalar(0.39 * heat * Math.sin(Math.PI * f))
     })
   }
@@ -229,8 +157,8 @@ export function hazards(k: Kit, root: Parent) {
   const leaves = Array.from({ length: 39 }, (_, i) =>
     k.rock(wind, i % 3 ? '#7fc841' : white, 0, 0, 0, 0.14, 0.035, 0.086),
   )
-  const stones = Array.from({ length: 22 }, (_, i) =>
-    k.rock(slide, i % 2 ? '#a15338' : '#84523b', 0, 0, 0, 0.18 + (i % 4) * 0.051),
+  const stones = Array.from({ length: 14 }, (_, i) =>
+    k.rock(slide, i % 2 ? '#a15338' : '#84523b', 0, 0, 0, 0.18 + (i % 4) * 0.04),
   )
   return (event: Trip['event'], tile: number, progress: number) => {
     rain.visible = event?.disaster === 'flood'
@@ -252,13 +180,10 @@ export function hazards(k: Kit, root: Parent) {
       })
     if (slide.visible)
       stones.forEach((stone, i) => {
-        const f = Math.min(1, t * 1.8 - (i % 5) * 0.13),
-          a = i * 2.41
-        stone.position.set(
-          Math.cos(a) * 1.41,
-          Math.max(0.16, 3.2 - f * f * 3.13),
-          Math.sin(a) * 1.32 + f * 0.6,
-        )
+        const f = Math.min(1.3, Math.max(0, t * 2.1 - (i % 5) * 0.13))
+        const a = (i * tau) / stones.length
+        const height = f < 1 ? 3.2 * (1 - f * f) : 0.13 * Math.sin(((f - 1) * Math.PI) / 0.3)
+        stone.position.set(Math.cos(a) * 1.41, 0.2 + (i % 4) * 0.04 + height, Math.sin(a) * 1.41)
         stone.rotation.set(a * f, f * 5, 0)
       })
   }

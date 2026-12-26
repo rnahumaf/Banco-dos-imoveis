@@ -85,6 +85,7 @@ try {
   await tap('Voltar ao jogo')
   await tap('3ª pessoa')
   await tap('Passeio')
+  await tap('OK')
   await p.getByRole('button', { name: 'Seguir à direita' }).waitFor()
   await tap('Seguir à direita')
   await p.locator('.walk-rail').waitFor()
@@ -124,6 +125,29 @@ try {
     await tap('Fechar posições')
     await tap('3ª pessoa')
   }
+  await tap('Interagir')
+  await p.locator('.speech-card').waitFor()
+  for (const [width, height] of [
+    [320, 568],
+    [844, 390],
+    [768, 1024],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await p.waitForFunction((h) => visualViewport.height === h, height)
+    const dialog = p.locator('.speech-card')
+    const box = await dialog.boundingBox()
+    const button = await p.getByRole('button', { name: 'OK', exact: true }).boundingBox()
+    assert.ok(
+      box.x >= 0 &&
+        box.x + box.width <= width + 1 &&
+        button.y + button.height <= height &&
+        button.height >= 44,
+    )
+    assert.ok(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1))
+  }
+  await tap('OK')
+  await p.locator('dialog .street-actions').waitFor()
   assert.deepEqual(failures, [])
   console.log(
     'OK · WebKit móvel, rolagem interna, bordas, rotação, mapa expandido, legenda, ficha e passeio.',

@@ -240,6 +240,15 @@ test('As 36 missões têm falas distintas e destinos alcançáveis, com saldo co
         act(g, p.id, { type: 'extend', way }, 4)
       }
       act(g, p.id, { type: 'step', index: 11 }, 5)
+      const { shortfall, debt } = travelBudget(g)
+      if (shortfall > 0) {
+        assert.equal(p.pos, 12)
+        const before = structuredClone(g)
+        assert.throws(() => act(g, p.id, { type: 'visit', mode: 'mission' }, 6))
+        assert.deepEqual(g, before)
+        p.cash += shortfall + Math.max(0, debt - (p.debt ?? 0))
+        assert.equal(travelBudget(g).shortfall, 0)
+      }
       const { cash } = travelBudget(g)
       act(g, p.id, { type: 'visit', mode: 'mission' }, 6)
       assert.equal(p.cash, cash)

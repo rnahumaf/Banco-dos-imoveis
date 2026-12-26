@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { board } from '../../shared/game'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { board, regionOf } from '../../shared/game'
 import { places } from '../places'
 import { journeys } from '../../shared/routes'
 import { balloon, boat, plane } from './characters'
@@ -8,12 +9,15 @@ import { addresses, blocks, links, clearance, along } from './streets'
 import { pavement, type SurfaceTexture } from './paving'
 import { pos, deep, group, rose, tau, white, type Kit, type Parent } from './model'
 import { property } from './properties'
-import { neighborhood, neighbors, localFacade } from './frontage'
+import { neighbors } from './frontage'
 import { landmarks } from './town'
-import { avenue } from './ambience'
+import { neighborhood, pavilion } from './quarters'
+import { breeze } from './wind'
+export { ocean } from './water'
 
 export function coast(k: Kit, g: Parent) {
-  islands.forEach(({ y, outline, grass }, index) => {
+  const strips = new Map<string, T.BufferGeometry[]>()
+  islands.forEach(({ y, outline, grass }) => {
     const curve = new T.CatmullRomCurve3(
       outline.map(([x, z]) => new T.Vector3(x, 0, z)),
       true,
@@ -28,52 +32,30 @@ export function coast(k: Kit, g: Parent) {
       [grass, y, 0],
     ]
     for (const [color, top, edge] of bands) {
-      const geometry = k.geometry('island' + index + color, () =>
-        new T.ExtrudeGeometry(shape, {
-          depth: top + 0.16,
-          bevelEnabled: true,
-          bevelSegments: 2,
-          bevelThickness: 0.11,
-          bevelSize: 0.12 + edge,
-        }).rotateX(-Math.PI / 2),
-      )
-      k.part(g, geometry, color, 0, -0.27, 0)
+      const geometry = new T.ExtrudeGeometry(shape, {
+        depth: top + 0.16,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        bevelThickness: 0.11,
+        bevelSize: 0.12 + edge,
+      }).rotateX(-Math.PI / 2)
+      if (!strips.has(color)) strips.set(color, [])
+      strips.get(color)!.push(geometry)
     }
   })
+  // As cinco ilhas compartilham as faixas de espuma, areia e terra.
+  for (const [color, parts] of strips) {
+    const geometry = k.geometry('coast' + color, () =>
+      parts.length === 1 ? parts[0] : mergeGeometries(parts),
+    )
+    for (const piece of parts) if (piece !== geometry) piece.dispose()
+    k.part(g, geometry, color, 0, -0.27, 0)
+  }
 }
-export function ocean(k: Kit) {
-  const material = new T.ShaderMaterial({
-    uniforms: { muted: k.muted, clock: { value: 0 } },
-    vertexShader: `varying vec2 plane;
-      void main(){plane=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform float clock;uniform float muted;
-    varying vec2 plane;
-    float noise(vec2 point){return fract(sin(dot(point,vec2(21.131,19.729)))*3549.7);}
-    void main(){
-      float t=clock*.53;
-      vec2 q=plane;
-      float a=.5+.5*sin(q.x*.46+cos(q.y*.36+t)*.72+t*.25)*cos(q.y*.76-.34*t);
-      float b=clamp(.76-length(q)*.027+.25*a,0.,1.);
-      vec3 col=mix(vec3(.018,.327,.715),vec3(.015,.785,.761),b);
-      vec2 p=q*vec2(.56,1.18);
-      p.x+=.12*sin(t+p.y*2.2);
-      vec2 cell=floor(p);
-      float r=noise(cell);
-      vec2 u=fract(p)-.5;
-      float w=.42+.58*sin(r*17.+t*3.);
-      float sparkle=(1.-smoothstep(.5,.7,length(vec2((u.x-.15*sin(r*6.))*(4.-2.*w),(u.y-.19*sin(r*7.)+.026*cos(u.x*12.))*21.))))*max(w,0.);
-      col+=sparkle*vec3(.42,.41,.34);
-      float haze=smoothstep(9.,32.,length(plane*vec2(1.,-1.)-cameraPosition.xz))*(1.-smoothstep(10.,22.,cameraPosition.y));
-      col=mix(col,vec3(.91,.92,.8),haze);
-      gl_FragColor=vec4(mix(col,vec3(.095,.128,.141)+b*.086+sparkle*.055,muted),1.);
-      #include <colorspace_fragment>
-    }`,
-  })
-  const mesh = new T.Mesh(new T.PlaneGeometry(1200, 1200), material)
-  mesh.rotation.x = -Math.PI / 2
-  return mesh
-}
+
 function buildings(k: Kit, parent: Parent) {
+  const roofs: number[] = []
+  const box3 = new T.Box3()
   for (const [i, tile] of board.entries()) {
     const site = addresses[i],
       base = group(parent, site.pos.x, site.pos.y, site.pos.z, 1, site.yaw)
@@ -84,11 +66,9 @@ function buildings(k: Kit, parent: Parent) {
     disc(base, places[i].tint, 0, 0.056, 0, 1.33, 0.081)
     disc(base, '#ffedc9', 0, 0.104, 0, 1.196, 0.036)
     const g = group(base, 0, 0.11, 0, 1.43)
-    if ([0, 1, 2].includes(i)) localFacade(k, base, i)
-    else if (tile.kind === 'property') {
-      g.scale.y = 2.12
-      property(k, g, i, tile.group)
-    } else if (journeys[i]) {
+    if (!i) pavilion(k, base)
+    else if (tile.kind === 'property') property(k, base, i)
+    else if (journeys[i]) {
       const type = journeys[i].vehicle
       if (type === 'balloon') balloon(k, g, 0, 0.08, 0, 0.63)
       else if (type === 'plane') {
@@ -116,7 +96,10 @@ function buildings(k: Kit, parent: Parent) {
         }
       }
     }
+    // Meça antes de juntar os prédios. O telhado define a placa e o fim da queda do balão.
+    roofs.push(box3.setFromObject(base, true).max.y - site.pos.y)
   }
+  return roofs
 }
 function coin(k: Kit, g: Parent, h: number, r: number) {
   // Borda, face e relevo ocupam raios e alturas diferentes, inclusive no verso.
@@ -134,18 +117,19 @@ export function landscape(k: Kit, scene: Parent, texture?: SurfaceTexture) {
   coast(k, terrain)
   const lots = blocks()
   const { dispose, highlight, update } = pavement(k, scene, terrain, lots, texture)
-  buildings(k, town)
+  const roofs = buildings(k, town)
   landmarks(k, town, lots)
-  neighborhood(k, town, lots)
-  neighbors(k, scene)
-  avenue(k, town, lots)
-  const { bulb, disc, rock, line } = k
+  const wind = breeze(k, scene)
+  neighborhood(k, town, lots, wind)
+  wind.finish()
+  const greet = neighbors(k, scene)
+  const { disc, rock, line } = k
   let seed = 72134
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   function palm(parent: Parent, x: number, z: number, y: number, s = 1) {
     const g = group(parent, x, y, z, s, random() * tau)
-    line(g, '#a25a2c', [0, 0, 0], [0.16, 1.523, 0], 0.116, 0.59)
-    line(g, '#cd763b', [0.16, 1.523, 0], [0.426, 2.22, 0], 0.085, 0.78)
+    line(g, '#a25a2c', [0, 0, 0], [0.16, 1.523, 0], 0.116, 0.526)
+    line(g, '#cd763b', [0.16, 1.523, 0], [0.426, 2.22, 0], 0.079, 0.526)
     for (let j = 0; j < 8; j++) {
       const leaf = group(g, 0.426, 2.206, 0, 1, (j * tau) / 8)
       const tint = ['#138949', '#3ab83d', '#a4da32', '#189448'][j % 4]
@@ -153,7 +137,7 @@ export function landscape(k: Kit, scene: Parent, texture?: SurfaceTexture) {
       rock(leaf, tint, 0, 0.068, 0.92, 0.207, 0.1, 0.518).rotation.x = 0.625
     }
     for (let n = 0; n < 3; n++)
-      bulb(g, '#914d25', 0.426 + Math.sin(n * 2) * 0.17, 2, Math.cos(n * 2) * 0.17, 0.123)
+      rock(g, '#914d25', 0.426 + Math.sin(n * 2) * 0.17, 2, Math.cos(n * 2) * 0.17, 0.123)
   }
   function tree(parent: Parent, x: number, z: number, y: number, s: number, tint: number) {
     const g = group(parent, x, y, z, s, random() * tau)
@@ -161,12 +145,17 @@ export function landscape(k: Kit, scene: Parent, texture?: SurfaceTexture) {
     const palette = [
       ['#087749', '#25ac49', '#69c936'],
       ['#df407f', '#f869ab', '#ffafc3'],
-      ['#068144', '#50b331', '#9dda30'],
+      ['#b47915', '#efa527', '#ffdc45'],
       ['#7951b7', '#a761d4', '#cd8bfb'],
     ][tint]
-    rock(g, palette[0], 0, 0.99, 0, 0.67, 0.641, 0.621, 1)
-    rock(g, palette[1], -0.15, 1.235, 0.05, 0.59, 0.594, 0.597, 1)
-    rock(g, palette[2], -0.27, 1.509, 0.013, 0.44, 0.373, 0.445)
+    rock(g, palette[0], 0, 0.99, 0, 0.639, 0.592, 0.609)
+    for (let n = 0; n < 5; n++) {
+      const angle = (n * tau) / 5
+      const branch = group(g, 0, 1.206 + 0.093 * Math.sin(n * 3.27), 0, 1, angle)
+      rock(branch, palette[1], 0, 0, 0.306, 0.354, 0.373, 0.318)
+      rock(branch, palette[2], 0, 0.204, 0.343, 0.267, 0.24, 0.277)
+    }
+    rock(g, palette[2], -0.048, 1.481, 0.013, 0.399, 0.352, 0.421)
   }
   for (let n = 0; n < 260; n++) {
     const island = n % 4,
@@ -176,20 +165,26 @@ export function landscape(k: Kit, scene: Parent, texture?: SurfaceTexture) {
       [u, v] = shape.outline[(i + 1) % shape.outline.length]
     const p = pos(x, shape.y, z).lerp(pos(u, shape.y, v), random())
     const s = 0.68 + random() * 0.75
-    const coconut = n % 4 === 0 || n % 7 === 1
+    const coconut = island < 2 && n % 3 !== 1
     const spot = lots.nearest(p, s * (coconut ? 1.99 : 0.78), island, 1.45, coconut ? 'coqueiro' : 'árvore')
     if (!spot) continue
     if (coconut) palm(town, spot.x, spot.z, spot.y, s)
-    else tree(town, spot.x, spot.z, spot.y, s, Math.floor(random() * 4))
+    else tree(town, spot.x, spot.z, spot.y, s, (island + Math.floor(random() * 2)) % 4)
   }
   for (const road of links) {
-    const area = road.i < 24 ? Math.floor(road.i / 6) : Math.floor((road.i - 24) / 3)
+    const area = regionOf(road.i)
     if (road.bridge) continue
     for (let i = 0; i < 10; i++) {
       const p = road.point(road.length * random(), (i % 2 ? -1 : 1) * (2.82 + 4.75 * random()), -0.16)
       const s = 0.45 + random() * 0.72
+      const palmSite =
+        area < 2 && i % 3 === 0 ? lots.nearest(p, s * 1.538, area, 1.07, 'coqueiro') : undefined
+      if (palmSite) {
+        palm(town, palmSite.x, palmSite.z, palmSite.y, s * 0.767)
+        continue
+      }
       const place = lots.nearest(p, s * 0.84, area, 1.07, 'ipê')
-      if (place) tree(town, place.x, place.z, place.y, s, Math.floor(random() * 4))
+      if (place) tree(town, place.x, place.z, place.y, s, random() < 0.64 ? area : 0)
     }
   }
   for (const { outline, y } of islands)
@@ -245,10 +240,15 @@ export function landscape(k: Kit, scene: Parent, texture?: SurfaceTexture) {
   line(car, deep, [0, 0.31, 0], [0, 0.677, 0], 0.03)
   k.batch(car, false)
   return {
-    dispose,
+    dispose() {
+      dispose()
+      wind.dispose()
+    },
     highlight,
     update,
     lots,
+    roofs,
+    greet,
     town,
     animate(time: number) {
       floating.forEach((m, i) => {

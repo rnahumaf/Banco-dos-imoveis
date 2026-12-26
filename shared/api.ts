@@ -1,4 +1,5 @@
-import type { Person, Game, Rules } from './game'
+import type { Action, Person, Game, Rules } from './game'
+export type ActionRequest = { code: string; version: number; action: Action; requestId?: string }
 export type Summary = Pick<
   Game,
   'name' | 'code' | 'status' | 'deadline' | 'round' | 'rounds' | 'hours' | 'admin'
@@ -7,6 +8,7 @@ export type Summary = Pick<
   players: Person[]
   current: Person
   winner: Person | null
+  pendingProposals?: number
 }
 export type Contact = Person & { games: number; friend: boolean }
 export type Invite = { code: string; name: string; sender: string }

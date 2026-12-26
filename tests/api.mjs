@@ -1,6 +1,6 @@
 // Exercita o Pages e D1 locais sem enviar e-mails.
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 
 const base = 'http://127.0.0.1:8788/api/'
 const run = randomBytes(6).toString('hex')
@@ -45,6 +45,9 @@ const get = () => a.post('room', { code })
 let g = await get()
 const cmd = (action, who = a, status = 200) => who.post('act', { code, version: g.version, action }, status)
 assert.equal(g.players.length, 6)
+await a.post('act', { code, version: g.version, action: [] }, 400)
+await a.post('act', { code, version: [g.version], action: { type: 'start' } }, 400)
+await a.post('act', { code, version: g.version, action: { type: 'start' }, requestId: 'x' }, 400)
 await cmd({ type: 'kick', target: a.id }, b, 400)
 for (const u of clients.slice(2, 6)) g = await cmd({ type: 'kick', target: u.id })
 await c.post('join', { code }, 400)
@@ -71,6 +74,7 @@ assert.equal(g.players[0].pos, 1)
 await cmd({ type: 'step', index: 1 }, b, 400)
 g = await cmd({ type: 'step', index: 1 })
 assert.equal((await b.post('room', { code })).players[0].pos, 2)
+assert.deepEqual(await a.post('join', { code }), g)
 g = await cmd({ type: 'visit', mode: 'race' })
 assert.equal(g.stage, 'challenge')
 const answer = Array.from({ length: 6 }, (_, i) => g.race.board.indexOf(i + 1))
@@ -117,6 +121,81 @@ assert.equal((await b.post('me')).invites.length, 0)
 await b.post('close', second, 403)
 await a.post('close', second)
 await b.post('room', second, 404)
+
+// A resposta de compra pode se perder. A mesma chave recupera a sala sem debitar outra vez.
+const market = { code: (await a.post('create', options)).code }
+await b.post('join', market)
+let state = await c.post('join', market)
+const request = (action) => ({ ...market, version: state.version, requestId: randomUUID(), action })
+async function move(player, action) {
+  state = await player.post('act', request(action))
+}
+await move(a, { type: 'start' })
+await move(a, { type: 'roll', free: true })
+await move(a, { type: 'route', way: 0 })
+assert.equal(state.players[0].pos, 1)
+const purchase = request({ type: 'visit', mode: 'buy' })
+const [bought, duplicate] = await Promise.all([a.post('act', purchase), a.post('act', purchase)])
+assert.deepEqual(duplicate, bought)
+assert.equal(bought.version, purchase.version + 1)
+assert.equal(bought.lots[1].owner, a.id)
+assert.equal(bought.turn, 1)
+state = await b.post('room', market)
+await move(b, {
+  type: 'propose',
+  to: a.id,
+  give: { cash: 180, tiles: [] },
+  want: { cash: 0, tiles: [1] },
+})
+const proposal = state.proposals[0].id
+assert.equal(state.deadline, bought.deadline)
+assert.equal(state.turn, bought.turn)
+assert.equal(state.stage, bought.stage)
+const resumed = await a.post('join', market)
+assert.deepEqual(resumed.proposals, state.proposals)
+assert.deepEqual(await a.post('act', purchase), resumed)
+const outsider = await c.post('room', market)
+assert.deepEqual(outsider.proposals, [])
+assert.deepEqual(outsider.log, bought.log)
+const summary = async (player) => (await player.post('me')).rooms.find((r) => r.code === market.code)
+assert.equal((await summary(a)).pendingProposals, 1)
+assert.equal((await summary(b)).pendingProposals, 0)
+const otherSummary = await summary(c)
+assert.equal(otherSummary.pendingProposals, 0)
+assert.ok(!('proposals' in otherSummary))
+for (const view of [state, resumed, outsider]) {
+  for (const key of ['receipts', 'turnSummaries', 'proposalSeq', 'proposalSends', 'rules', 'blocked'])
+    assert.ok(!(key in view))
+  assert.ok(!JSON.stringify(view).includes(purchase.requestId))
+}
+const accept = { type: 'respond', proposal, decision: 'accept' }
+await c.post('act', request(accept), 400)
+await a.post('act', { ...request(accept), requestId: purchase.requestId }, 409)
+const attempts = [request(accept), request(accept)]
+const replies = await Promise.all(attempts.map((body) => a.post('act', body, 0)))
+assert.deepEqual([...replies].sort(), [200, 409])
+const confirmed = attempts[replies.indexOf(200)]
+const closed = await a.post('act', confirmed)
+assert.equal(closed.version, resumed.version + 1)
+assert.equal(closed.logSeq, resumed.logSeq + 1)
+assert.equal(closed.lots[1].owner, b.id)
+assert.equal(closed.deadline, bought.deadline)
+assert.deepEqual(closed.proposals, [])
+assert.deepEqual(
+  closed.players.map((p, i) => p.cash - bought.players[i].cash),
+  [180, -180, 0],
+)
+assert.deepEqual(await a.post('room', market), closed)
+assert.equal((await b.post('join', market)).lots[1].owner, b.id)
+assert.equal((await summary(a)).pendingProposals, 0)
+assert.deepEqual((await c.post('room', market)).log, closed.log)
+await a.post('act', { ...confirmed, action: { ...accept, decision: 'decline' } }, 409)
+state = closed
+await a.post('act', request(accept), 400)
+await move(a, { type: 'kick', target: c.id })
+await move(a, { type: 'kick', target: b.id })
+assert.equal(state.status, 'finished')
+await a.post('act', confirmed, 409)
 console.log(
-  'OK · login, 7 contas, regras privadas, expulsão, ações concorrentes, partida completa, histórico, amigos e convite.',
+  'OK · 7 contas, regras privadas, expulsão, desafio, retomada, compra, proposta privada, transferência única, histórico, amigos e convite.',
 )

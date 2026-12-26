@@ -15,25 +15,18 @@ import {
   Scan,
   Footprints,
   Layers,
-  CloudLightning,
-  ChevronsRight,
-  Plane,
-  Sailboat,
-  Balloon,
-  PartyPopper,
-  Dices,
 } from 'lucide-react'
 import { board, colors, money, regionOf, type Room } from '../shared/game'
 import { soundtrack } from './audio'
-import { exits, journeys, directions, type Way } from '../shared/routes'
+import { exits, directions, type Way } from '../shared/routes'
 import { filters, highlights, type Filter } from './xray'
 import { Rating } from './rating'
 import { routeInfo } from './attraction'
-import { attraction } from '../shared/attractions'
 import { deed } from './ownership'
 import { places } from './places'
 import { stops, worldScale } from './world/layout'
-import type { createMap, Cue } from './world/engine'
+import type { createMap } from './world/engine'
+import type { Cue } from './story'
 import type { MapCommand } from './world/navigation'
 
 export type Perspective = 'third' | 'above' | 'xray'
@@ -43,13 +36,15 @@ export type BoardProps = {
   changeView: (perspective: Perspective) => void
   immersive: boolean
   busy: boolean
-  arrive: (index: number) => void
+  arrive: (index: number) => Promise<boolean>
   proximity: (near: boolean) => void
+  fallback: (flat: boolean) => void
+  extension: boolean
+  inside: boolean
   g: Room
   id: string
   select: (i: number) => void
-  cue: Cue
-  onCue: (cue: Cue) => void
+  cue: Cue | null
   choose?: (w: Way) => void
   hover?: Way
   controls: { current: MapHandle | null }
@@ -69,11 +64,13 @@ export function Board({
   busy,
   arrive,
   proximity,
+  fallback: setFlat,
+  extension,
+  inside,
   g,
   id,
   select,
   cue,
-  onCue,
   hover,
   choose,
   controls,
@@ -84,7 +81,7 @@ export function Board({
   const canvas = useRef<HTMLCanvasElement>(null),
     stage = useRef<HTMLDivElement>(null)
   const engine = useRef<ReturnType<typeof createMap> | null>(null)
-  const live = useRef(g)
+  const live = useRef({ g, cue })
   const [mode, setMode] = useState<'launch' | '3d' | 'flat'>('launch')
   const xray = perspective === 'xray',
     aerial = perspective !== 'third'
@@ -120,9 +117,6 @@ export function Board({
     engine.current?.resize()
   }, [immersive, mode])
   useEffect(() => {
-    if (!busy) engine.current?.reconcile()
-  }, [busy])
-  useEffect(() => {
     if (!more && !roster) return
     const hide = () => {
       setMore(false)
@@ -151,9 +145,10 @@ export function Board({
   const [expanded, setExpanded] = useState(false)
   // Oculta as decisões antes de pintar o primeiro quadro do deslocamento.
   useLayoutEffect(() => {
-    live.current = g
-    engine.current?.update(g)
-  }, [g])
+    live.current = { g, cue }
+    engine.current?.update(g, cue)
+    if (cue) setExpanded(false)
+  }, [g, cue])
   useEffect(() => {
     let active = true
     const target = canvas.current!
@@ -162,24 +157,29 @@ export function Board({
       engine.current?.dispose()
       engine.current = null
       controls.current = null
+      proximity(true)
+      setFlat(true)
       stage.current?.classList.remove('moving', 'detailed')
       stage.current?.querySelectorAll<HTMLElement>('[data-stop]').forEach((el) => {
         el.hidden = false
         el.style.removeProperty('transform')
       })
       setMode('flat')
-      onCue(null)
     }
     target.addEventListener('webglcontextlost', fallback)
     engineModule()
       .then((module) => {
         if (!active) return
-        const map = module.createMap(target, stage.current!, live.current, onCue, {
+        const map = module.createMap(target, stage.current!, live.current.g, live.current.cue, {
           id,
           proximity,
           arrive(index) {
             if (actions.current.busy) return false
-            actions.current.arrive(index)
+            // A liberação dos controles pode anteceder a atualização da cena.
+            // Corrija a posição apenas se o servidor recusou este deslocamento.
+            void actions.current.arrive(index).then((accepted) => {
+              if (active && !accepted) map.reconcile(index)
+            })
             return true
           },
         })
@@ -197,9 +197,8 @@ export function Board({
       engine.current?.dispose()
       engine.current = null
       controls.current = null
-      onCue(null)
     }
-  }, [controls, onCue, id, proximity])
+  }, [controls, id, proximity, setFlat])
   useEffect(() => {
     engine.current?.preview(hover)
   }, [hover])
@@ -211,10 +210,8 @@ export function Board({
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
   }, [expanded, more, roster])
-  const actor = (cue && g.last ? g.players.find((p) => p.id === g.last?.id) : null) ?? g.players[g.turn]
-  const fork = g.stage === 'route' && !cue
-  const trip = g.last?.travel !== undefined ? journeys[g.last.travel] : undefined
-  const event = g.last?.event
+  const actor = (cue ? g.players.find((p) => p.id === cue.shot.actor) : null) ?? g.players[g.turn]
+  const fork = (g.stage === 'route' || extension) && !cue
   const flat = mode === 'flat'
   useEffect(() => {
     if (flat) soundtrack(g.status === 'playing' ? regionOf(g.players[g.turn].pos) : null)
@@ -234,6 +231,7 @@ export function Board({
   )
   return (
     <div
+      inert={inside}
       className={
         'table' +
         (expanded ? ' fullscreen' : '') +
@@ -542,45 +540,6 @@ export function Board({
             </button>
           </div>
         )}
-        {cue && (
-          <button className="skip" onClick={() => engine.current?.skip()}>
-            <ChevronsRight />
-            Pular animação
-          </button>
-        )}
-        {(cue === 'travel' || cue === 'event') && event && (
-          <div className="adventure" role="status">
-            {event.disaster ? (
-              <CloudLightning />
-            ) : trip?.vehicle === 'boat' ? (
-              <Sailboat />
-            ) : trip?.vehicle === 'balloon' ? (
-              <Balloon />
-            ) : trip ? (
-              <Plane />
-            ) : (
-              <PartyPopper />
-            )}
-            <div>
-              <h3>{event.title}</h3>
-              <p>
-                {event.detail}{' '}
-                {!!event.amount && (
-                  <b>
-                    {event.amount < 0 ? '−' : '+'}
-                    {money(Math.abs(event.amount))}
-                  </b>
-                )}
-              </p>
-            </div>
-          </div>
-        )}
-        {cue && typeof cue === 'object' && cue.special && (
-          <div className="rolling special-title">
-            <PartyPopper />
-            {attraction(cue.tile, cue.special.level).title}
-          </div>
-        )}
         {expanded && fork && !aerial && !inspect && (
           <div className="fork-legend">
             {directions.map((d, i) => {
@@ -594,16 +553,11 @@ export function Board({
                   <span>
                     {info.offers} · {info.rentals}
                   </span>
+                  {info.market && <span>{info.market}</span>}
                 </div>
               )
             })}
             <strong>Mesmos passos. O atalho aproxima o bônus de volta.</strong>
-          </div>
-        )}
-        {cue === 'dice' && (
-          <div className="rolling">
-            <Dices />
-            {actor.name} · {g.last?.dice.length === 1 ? 'Rolando o dado' : 'Rolando os dados'}
           </div>
         )}
         {expanded && !aerial && !inspect && !cue && g.players[g.turn].id === id && g.status === 'playing' && (

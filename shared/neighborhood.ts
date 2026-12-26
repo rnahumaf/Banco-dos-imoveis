@@ -1,5 +1,6 @@
 import { exits, forks, totalSteps, type Trip, type Way } from './routes'
 import type { Game, Player } from './game'
+import type { Inside } from './venues'
 
 export type Activity = 'market' | 'notes' | 'sums' | 'square'
 type Resident = [name: string, role: string, kind: Activity, mission: string, target: number, line: string]
@@ -329,12 +330,14 @@ export const interventions = [
 export const prize = 90,
   taskReward = 60,
   itemCost = 25
-export type Walk = { tiles: number[]; index: number }
+export type Walk = { tiles: number[]; index: number; inside?: Inside }
 export type Mission = { from: number; target: number }
-export type Visit = 'enter' | 'buy' | 'mission' | 'race' | 'deal' | 'event' | 'pass'
+export type Visit = 'enter' | 'buy' | 'mission' | 'race' | 'deal' | 'event' | 'pass' | 'work'
 export type StreetAction =
   | { type: 'step'; index: number }
   | { type: 'extend'; way: Way }
+  | { type: 'door'; tile: number; enter: boolean }
+  | { type: 'choose'; tile: number; option: number | 'undo' }
   | { type: 'visit'; mode: Visit; option?: number }
   | { type: 'solve'; roundId: number; answer: number[] }
   | { type: 'raceEnd' }

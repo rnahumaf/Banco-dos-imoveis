@@ -118,8 +118,6 @@ body:has(.fullscreen) {
 }
 .map-tools,
 .locate,
-.skip,
-.rolling,
 .compact-warning {
   display: flex;
   align-items: center;
@@ -154,15 +152,11 @@ body:has(.fullscreen) {
   transform: translateX(-50%);
   z-index: 2;
 }
-.locate,
-.skip,
-.rolling {
+.locate {
   gap: 8px;
   white-space: nowrap;
   padding: 11px 16px;
   font-size: 14px;
-}
-.locate {
   min-height: 46px;
 }
 .map-stage [hidden] {
@@ -351,19 +345,6 @@ body:has(.fullscreen) {
   margin-top: 3px;
   line-height: 1.15;
 }
-.action-progress {
-  display: flex;
-  gap: 15px;
-  align-items: center;
-  min-height: 102px;
-}
-.action-progress > svg {
-  width: 40px;
-  height: 40px;
-  color: #c88915;
-}
-.skip,
-.rolling,
 .back-choice {
   position: absolute;
   z-index: 2;
@@ -371,19 +352,11 @@ body:has(.fullscreen) {
   transform: translateX(-50%);
   bottom: 84px;
 }
-.rolling {
-  bottom: auto;
-  top: 16%;
-  background: #093e49e8;
-  color: white;
-}
-button.skip:active,
 button.back-choice:hover,
 button.back-choice:active {
   transform: translateX(-50%) !important;
 }
-.inspect,
-.adventure {
+.inspect {
   position: absolute;
   bottom: 86px;
   left: 22px;
@@ -405,30 +378,11 @@ button.back-choice:active {
 .inspect header {
   margin-bottom: 6px;
 }
-.inspect h3,
-.adventure h3 {
+.inspect h3 {
   font: 21px var(--display);
 }
-.inspect p,
-.adventure p {
+.inspect p {
   font-size: 14px;
-}
-.adventure {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  pointer-events: none;
-  left: 22px;
-  bottom: 87px;
-  top: auto;
-  width: max-content;
-  max-width: min(415px, 94%);
-  border-bottom: 4px solid #ffba32;
-}
-.adventure > .lucide {
-  width: 32px;
-  height: 32px;
-  color: #d68416;
 }
 .map-list .row {
   padding: 9px 0;
@@ -555,28 +509,14 @@ button.back-choice:active {
     max-width: 720px;
     max-height: none;
   }
-  .adventure {
-    top: 14%;
-    bottom: auto;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 10px 13px;
-  }
-  .adventure h3,
   .inspect h3 {
     font-size: 18px;
   }
-  .adventure p,
   .inspect p {
     font-size: 13px;
   }
-  .skip,
   .back-choice {
     bottom: 69px;
-  }
-  .rolling {
-    top: 18%;
-    font-size: 13px;
   }
   .table.fullscreen {
     height: 100dvh;
@@ -606,26 +546,7 @@ button.back-choice:active {
     height: 100dvh;
   }
 }
-@media (min-width: 801px) {
-  .table:has(.adventure) .skip {
-    left: auto;
-    right: 23px;
-    transform: none !important;
-  }
-}
 @media (max-width: 610px) {
-  .adventure {
-    top: 11%;
-    bottom: auto;
-    background: #fffef6f0;
-  }
-  .adventure h3 {
-    font-size: 16px;
-  }
-  .adventure p {
-    font-size: 12px;
-    line-height: 1.25;
-  }
   .detailed .marker {
     translate: 0 -7px;
   }
@@ -847,9 +768,6 @@ button.back-choice:active {
 .fork-legend strong {
   grid-column: 1/-1;
 }
-.special-title {
-  pointer-events: none;
-}
 .attraction,
 .active-perks {
   background: #e3f5ea;
@@ -881,8 +799,7 @@ button.back-choice:active {
   margin: 3px 0 0;
   font-weight: 700;
 }
-.inspect .attraction,
-.deed-reveal .attraction {
+.inspect .attraction {
   margin: 10px auto;
 }
 .active-perks li:first-child {
@@ -1657,15 +1574,6 @@ button.back-choice:active {
   color: #983c25;
   font-weight: 850;
   font-style: normal;
-}
-.deed-reveal small {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 5px;
-}
-.deed-reveal .deed {
-  margin-block: 9px;
 }
 .operations button > span {
   text-align: left;

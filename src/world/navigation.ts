@@ -23,8 +23,8 @@ export class Navigation {
   private home = 0
   private touches = new Map<number, { x: number; y: number }>()
   private moved = 0
+  private settling = false
   private listeners = new AbortController()
-  private limited = matchMedia('(prefers-reduced-motion: reduce)').matches
   private canvasWidth = 1
   private canvasHeight = 1
   private canvasTop = 0
@@ -32,6 +32,11 @@ export class Navigation {
   follow = true
   focus?: number
   aerial = false
+  private locked = false
+  lock(locked: boolean) {
+    this.locked = locked
+    if (locked) this.touches.clear()
+  }
   constructor(stage: HTMLElement) {
     this.stage = stage
     const signal = this.listeners.signal
@@ -39,6 +44,7 @@ export class Navigation {
     stage.addEventListener(
       'wheel',
       (e) => {
+        if (this.locked) return
         e.preventDefault()
         this.magnify(Math.exp(-clamp(e.deltaY * (e.deltaMode === 1 ? 17 : 1), -220, 220) * 0.00187))
       },
@@ -47,7 +53,7 @@ export class Navigation {
     stage.addEventListener(
       'pointerdown',
       (e) => {
-        if (!(e.target instanceof Element)) return
+        if (this.locked || !(e.target instanceof Element)) return
         if (!this.touches.size) this.moved = 0
         this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
         e.target.setPointerCapture(e.pointerId)
@@ -58,6 +64,9 @@ export class Navigation {
     stage.addEventListener('pointerup', stop, { signal })
     stage.addEventListener('pointercancel', stop, { signal })
     stage.addEventListener('lostpointercapture', stop, { signal })
+    const clear = () => this.touches.clear()
+    window.addEventListener('blur', clear, { signal })
+    document.addEventListener('visibilitychange', clear, { signal })
     stage.addEventListener(
       'pointermove',
       (e) => {
@@ -80,19 +89,9 @@ export class Navigation {
       { signal },
     )
     stage.addEventListener(
-      'click',
-      (e) => {
-        if (this.moved > 6 && e.detail > 0) {
-          e.preventDefault()
-          e.stopPropagation()
-        }
-      },
-      { capture: true, signal },
-    )
-    stage.addEventListener(
       'keydown',
       (e) => {
-        if (e.altKey || e.ctrlKey || e.metaKey) return
+        if (this.locked || e.altKey || e.ctrlKey || e.metaKey) return
         const keys: Record<string, MapCommand> = {
           '+': 'in',
           '=': 'in',
@@ -129,8 +128,10 @@ export class Navigation {
     const f = 2 * Math.tan((this.camera.fov * Math.PI) / 360)
     const tall = viewH > 1.19 * w
     this.home = tall ? Math.PI / 2 : 0
+    // Reserva a orla além das casas nas duas orientações. Em retrato o eixo
+    // curto do arquipélago é o que limita a largura visível da câmera.
     this.fitDistance =
-      worldScale * Math.min(156, Math.max(tall ? 37 : 28.2, ((tall ? 29 : 38) * viewH) / w) / f)
+      worldScale * Math.min(156, Math.max(tall ? 39 : 29.8, ((tall ? 32.5 : 40) * viewH) / w) / f)
     if (this.aerial && this.follow) this.reset()
     this.canvasWidth = c.width
     this.canvasHeight = c.height
@@ -158,6 +159,7 @@ export class Navigation {
     )
   }
   command(type: MapCommand, i?: number) {
+    if (this.locked) return
     if (type === 'player' || type === 'property') this.focus = i
     if (type === 'fit') this.reset()
     if (type === 'property' && !this.aerial && i !== undefined) {
@@ -175,12 +177,14 @@ export class Navigation {
     if (type === 'in' || type === 'out') this.magnify(type === 'in' ? 1.32 : 1 / 1.32)
     if (type === 'left' || type === 'right') this.angleOffset += ((type === 'left' ? -1 : 1) * Math.PI) / 5
   }
-  frameLot(i: number, crowd = 0) {
+  roofs: number[] = []
+  frameLot(i: number) {
     const site = addresses[i]
-    this.look.copy(center(i)).lerp(site.pos, 0.53 - 0.23 * crowd).y += 1.35
+    const high = Math.max(0, (this.roofs[i] ?? 2) - 2)
+    this.look.copy(center(i)).lerp(site.pos, 0.53).y += 1.46 + 0.43 * high
     this.yaw = site.yaw + 0.39
-    this.chasePitch = 0.34 + 0.4 * crowd
-    this.target = (8.75 + 9 * crowd) * Math.max(1, Math.min(1.75, (this.height - 120) / this.width))
+    this.chasePitch = 0.34
+    this.target = (9.3 + high * 0.96) * Math.max(1, Math.min(1.75, (this.height - 120) / this.width))
   }
   mode(aerial: boolean) {
     this.aerial = aerial
@@ -206,13 +210,30 @@ export class Navigation {
     this.chasePitch = pitch
     this.target = range * Math.max(1, Math.min(1.75, (this.height - 120) / this.width))
   }
-  street(loc: T.Vector3, heading: number) {
+  street(loc: T.Vector3, heading: number, moving = false) {
     if (!this.follow || this.aerial) return
     const close = !!this.stage.closest('.street-mode')
-    this.yaw = heading + Math.PI
-    this.target = close ? 5.45 : 8.5
-    this.chasePitch = 0.31
-    this.look.copy(loc).y += close ? 1.05 : 1.18
+    const portrait = this.width / this.height < 0.84
+    const lead = moving && close ? 0.5 : 0
+    // Desloca o visitante para a esquerda. À direita do morador sobra espaço
+    // para a entrada da loja, sem deslocar o ponto físico da caminhada.
+    const shoulder = close ? (portrait ? 0.32 : 1.15) : 0
+    this.yaw = heading + Math.PI + (close ? (portrait ? -0.06 : 0.34) : 0)
+    this.target = close ? (portrait ? 6.53 : 6.12) + lead : 8.5
+    this.chasePitch = 0.31 + lead * 0.095
+    this.look.set(
+      loc.x + lead * Math.sin(heading) + shoulder * Math.cos(this.yaw + this.angleOffset),
+      loc.y + (close ? 1.05 : 1.18),
+      loc.z + lead * Math.cos(heading) - shoulder * Math.sin(this.yaw + this.angleOffset),
+    )
+  }
+  cinematic(target: T.Vector3, bearing: number, distance: number, pitch: number, cut = false) {
+    this.follow = true
+    this.look.copy(target)
+    this.yaw = bearing
+    this.target = distance
+    this.chasePitch = pitch
+    if (cut) this.distance = 0
   }
   project(v: T.Vector3) {
     v.project(this.camera)
@@ -232,17 +253,43 @@ export class Navigation {
   get angle() {
     return this.bearing
   }
-  tick(dt: number) {
+  // A área de toque acompanha o corpo e o zoom, inclusive na vista superior.
+  actorBounds(point: T.Vector3) {
+    const head = this.project(point.clone().setY(point.y + 1.22))
+    const foot = this.project(point.clone().setY(point.y + 0.27))
+    const side = this.project(
+      pos(point.x + Math.cos(this.bearing) * 0.61, point.y + 1.22, point.z - Math.sin(this.bearing) * 0.61),
+    )
+    return {
+      head,
+      foot,
+      radius: Math.max(23, Math.hypot(side.x - head.x, side.y - head.y)),
+      aerial: this.aerial,
+      depth: Math.max(0.48, Math.sin(this.pitch)),
+    }
+  }
+  get active() {
+    return this.touches.size > 0 || this.settling
+  }
+  tick(dt: number, reduced: boolean) {
     const fast = this.touches.size || (this.follow && !this.aerial)
-    const amount = this.limited || !this.distance ? 1 : 1 - Math.exp(-dt * (fast ? 15 : 9))
+    const snap = reduced || !this.distance
+    const amount = snap ? 1 : 1 - Math.exp(-dt * (fast ? 15 : 9))
     this.current.lerp(this.look, amount)
     const delta = this.yaw + this.angleOffset - this.bearing
-    this.bearing +=
-      Math.atan2(Math.sin(delta), Math.cos(delta)) *
-      (this.limited || !this.distance ? 1 : 1 - Math.exp(-dt * (this.touches.size ? 20 : 7)))
+    const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+    const rotation = turn * (1 - Math.exp(-dt * (this.touches.size ? 20 : 7)))
+    const rate = this.touches.size ? 14 : 5.4
+    this.bearing += snap ? turn : clamp(rotation, -rate * dt, rate * dt)
     this.distance += (this.target / this.zoom - this.distance) * amount
     const angle = (this.aerial ? 1.408 : this.follow ? this.chasePitch : 0.5) + this.tilt
     this.pitch += (angle - this.pitch) * amount
+    this.settling =
+      !snap &&
+      (this.current.distanceToSquared(this.look) > 1e-6 ||
+        Math.abs(turn) > 0.0005 ||
+        Math.abs(this.distance - this.target / this.zoom) > 0.001 ||
+        Math.abs(angle - this.pitch) > 0.0005)
     // Mantém precisão de profundidade no panorama sem recortar a câmera próxima.
     const near = Math.max(0.48, Math.floor(this.distance * 0.06))
     if (near !== this.camera.near) {

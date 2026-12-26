@@ -2,6 +2,7 @@ import * as T from 'three'
 import { stops, ground } from './layout'
 export const center = (i: number) => pos(stops[i][0], ground(i) + 0.16, stops[i][1])
 export type Parent = T.Object3D
+export type PosePart = (tile: number, pose: T.Matrix4) => void
 export type Point = [number, number, number]
 export const tau = Math.PI * 2
 export const up = new T.Vector3(0, 1, 0)
@@ -181,7 +182,7 @@ export function kit() {
     return m
   }
   // Uma chamada de desenho por geometria compartilhada, mesmo em bairros com centenas de peças.
-  function batch(g: T.Group, shadows = true, street = false, radius = 0) {
+  function batch(g: T.Group, shadows = true, street = false, radius = 0, poses?: PosePart[]) {
     g.updateWorldMatrix(true, true)
     const inverse = g.matrixWorld.clone().invert()
     const sets = new Map<T.BufferGeometry, T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>[]>()
@@ -222,6 +223,27 @@ export function kit() {
         // Compacta o lote de instâncias antes do envio à GPU. Cada fachada ou morador entra por inteiro.
         const source = Float32Array.from(pack.instanceMatrix.array)
         const indices = (palette.indices = Uint32Array.from(items, (_, i) => i))
+        if (poses && items.some((m) => m.parent?.userData.joint)) {
+          const joints = items.map((m) => (m.parent?.userData.joint ? true : false))
+          const base = new T.Matrix4()
+          const changed: number[] = []
+          // A compactação pode trocar os índices entre dois quadros. Restaura
+          // a pose de cada peça pela matriz de origem, sem acumular rotação.
+          poses.push((tile, pose) => {
+            const reset = changed.length > 0
+            for (const slot of changed) pack.setMatrixAt(slot, base.fromArray(source, indices[slot] * 16))
+            changed.length = 0
+            if (tile >= 0)
+              for (let slot = 0; slot < pack.count; slot++) {
+                const i = indices[slot]
+                if (joints[i] && tiles[i] === tile) {
+                  pack.setMatrixAt(slot, base.fromArray(source, i * 16).premultiply(pose))
+                  changed.push(slot)
+                }
+              }
+            if (reset || changed.length) pack.instanceMatrix.needsUpdate = true
+          })
+        }
         districts.push((camera, focus, aerial) => {
           if (aerial && street && pack.count === indices.length) return
           const center = street ? camera : focus
@@ -279,6 +301,8 @@ export function kit() {
   return {
     cull,
     clearDistance,
+    clock: { value: 0 },
+    warmth: { value: 0.18 },
     muted,
     highlight,
     geometry,

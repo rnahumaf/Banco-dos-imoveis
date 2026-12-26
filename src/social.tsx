@@ -157,6 +157,15 @@ export function RoomList({
                       '/' +
                       r.rounds}
                 </p>
+                {!!r.pendingProposals && (
+                  <p>
+                    <b>
+                      {r.pendingProposals === 1
+                        ? '1 proposta recebida'
+                        : r.pendingProposals + ' propostas recebidas'}
+                    </b>
+                  </p>
+                )}
               </div>
               {r.status === 'playing' && r.current.id === home.user.id && <span className="dot" />}
               <ChevronRight />

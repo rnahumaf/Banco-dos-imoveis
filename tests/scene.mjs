@@ -71,16 +71,26 @@ try {
   await button('Passar').waitFor()
   await tap('Comprar')
   const reveal = p.locator('.deed-reveal')
+  await reveal.getByText('Concerto na floresta').waitFor()
+  await p.locator('.cinema button:enabled').waitFor()
+  await p.touchscreen.tap(80, 360)
+  await audible()
   await reveal.getByRole('img', { name: '1 estrela' }).waitFor()
   assert.match(await reveal.innerText(), /R\$ 83/)
-  await reveal.getByText('Concerto na floresta').waitFor()
+  await reveal.getByText('Casa cheia').waitFor()
+  // Supera o intervalo de decisão do robô. O relógio da animação já parou.
+  const savedTurn = () => p.evaluate(() => localStorage.getItem('bdi:treino:v3'))
+  const atTheater = await savedTurn()
+  await p.waitForTimeout(2200)
+  assert.equal(await savedTurn(), atTheater)
+  assert.ok(await reveal.getByText('Casa cheia').isVisible())
   assert.deepEqual(
     await p.evaluate(() =>
       JSON.parse(localStorage.getItem('bdi:treino:v3')).players.map((player) => player.pos),
     ),
     [2, 2, 2],
   )
-  await audible()
+  await tap('OK')
   // Pula apenas os turnos dos dois robôs para a próxima visita, preservando as compras e melhorias.
   for (let level = 2; level <= 4; level++) {
     await p.evaluate(() => {
@@ -111,8 +121,17 @@ try {
       .waitFor()
     await panel.locator('.upgrade-preview').filter({ hasText: expected }).waitFor()
     await panel.getByRole('button', { name: /Melhorar/ }).tap()
+    if (level === 3) {
+      const skip = button('Pular animação')
+      const bounds = await skip.boundingBox()
+      assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 390 && bounds.height >= 44)
+      await skip.tap()
+    }
+    await reveal.getByText('Concerto na floresta').waitFor()
+    await tap('OK')
     await reveal.getByRole('img', { name: level + ' estrelas' }).waitFor()
     assert.ok((await reveal.innerText()).includes(expected))
+    await tap('OK')
   }
   await tap('Raio-X')
   await tap('Mais realces')
@@ -156,6 +175,24 @@ try {
   await button('Conversar com Lia').waitFor()
   const touch = await p.context().newCDPSession(p)
   const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints })
+  // O toque no corpo do visitante deve conduzi-lo sem chamar o direcional,
+  // girar a câmera ou abrir uma ficha ao soltar. A sala grava uma vez por chegada.
+  const actor = { x: 176, y: 421, id: 3 }
+  const version = JSON.parse(await savedTurn()).version
+  for (const [sign, index, place] of [
+    [1, 2, 'Festival de balões'],
+    [-1, 1, 'Teatro Amazonas'],
+  ]) {
+    await send('touchStart', actor)
+    await send('touchMove', { ...actor, x: actor.x + sign * 116, y: actor.y + sign * 29 })
+    await p.locator('.street-label').filter({ hasText: place }).waitFor()
+    assert.equal(await p.locator('[data-stick]').isVisible(), false)
+    await send('touchEnd')
+    const saved = JSON.parse(await savedTurn())
+    assert.equal(saved.walk.index, index)
+    assert.equal(saved.version, version + (sign === 1 ? 1 : 2))
+    assert.equal(await p.locator('.inspect').count(), 0)
+  }
   const start = { x: 92, y: 492, id: 1 }
   const view = { x: 325, y: 462, id: 2 }
   await send('touchStart', start)
@@ -173,13 +210,21 @@ try {
   await p.keyboard.press('v')
   await p.locator('.chase').waitFor()
   await tap('Casas liberadas')
+  const beforeInspection = await savedTurn()
   await p.getByRole('button', { name: /4 · Festival de balões/ }).tap()
+  await button('Caminhar até lá').waitFor()
+  assert.equal(await savedTurn(), beforeInspection)
+  await tap('Caminhar até lá')
   await button('Conversar com Bento').waitFor()
   await p.keyboard.press('f')
+  await p.locator('.speech-card').getByRole('heading', { name: 'Fitas da festa' }).waitFor()
+  await p.locator('.cinema button:enabled').waitFor()
+  await p.keyboard.press('Enter')
   await p.getByRole('dialog', { name: /Bento/ }).waitFor()
   await tap('Fechar')
   await tap('Casas liberadas')
   await p.getByRole('button', { name: /3 · Teatro Amazonas/ }).tap()
+  await tap('Caminhar até lá')
   await button('Conversar com Lia').waitFor()
   await tap('Menu da partida')
   await tap('Painel da partida')
@@ -190,7 +235,7 @@ try {
   await quiet()
   assert.deepEqual(errors, [])
   console.log(
-    'OK · compra, melhorias, placa 3D por toque, Raio-X, quatro ilhas, passos, áudio, toque simultâneo, câmera única e conversa.',
+    'OK · compra, melhorias, placa 3D por toque, Raio-X, quatro ilhas, passos, áudio, arrasto, toque simultâneo, câmera única e conversa.',
   )
 } finally {
   await browser.close()

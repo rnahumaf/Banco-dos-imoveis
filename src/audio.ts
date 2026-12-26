@@ -1,6 +1,6 @@
 import { bar, themes, type Note } from './music'
-import type { Action, Room } from '../shared/game'
-import { changeInProperty } from './ownership'
+import { samples } from './samples'
+import type { Setting } from '../shared/venues'
 
 export type Mix = { muted: boolean; music: number; effects: number }
 export function readMix(): Mix {
@@ -16,6 +16,7 @@ export function readMix(): Mix {
 }
 let mix = readMix()
 let island: number | null = null
+let interior: Setting | null = null
 let transition: number | undefined
 const listeners = new Set<() => void>()
 export const scene = () => island
@@ -27,15 +28,17 @@ export function onScene(callback: () => void) {
   }
 }
 
-// Os instrumentos compartilham as ondas e o ruído. O áudio é gerado no aparelho, sem arquivos remotos.
+// A trilha de cada ilha continua disponível mesmo antes de carregar os clipes do jogo.
 function studio() {
   const ctx = new AudioContext()
   const master = ctx.createGain(),
     music = ctx.createGain(),
+    bed = ctx.createGain(),
     effects = ctx.createGain()
   master.gain.value = 0.82
+  music.gain.value = effects.gain.value = 0
   master.connect(ctx.destination)
-  music.connect(master)
+  music.connect(bed).connect(master)
   effects.connect(master)
   // Reflexões curtas e diferentes em cada canal dão espaço aos instrumentos, sem eco na interface.
   const room = ctx.createConvolver(),
@@ -49,9 +52,10 @@ function studio() {
   room.buffer = impulse
   returnLevel.gain.value = 0.19
   room.connect(returnLevel).connect(music)
+  const bank = samples(ctx, music, room, sync)
   const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
-  const samples = buffer.getChannelData(0)
-  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+  const noiseData = buffer.getChannelData(0)
+  for (let i = 0; i < noiseData.length; i++) noiseData[i] = Math.random() * 2 - 1
   const wave = (...harmonics: number[]) =>
     ctx.createPeriodicWave(new Float32Array(harmonics.length + 1), Float32Array.of(0, ...harmonics))
   const waves = {
@@ -162,8 +166,10 @@ function studio() {
     const now = ctx.currentTime
     const quiet = mix.muted || document.hidden
     effects.gain.setTargetAtTime(quiet ? 0 : mix.effects / 100, now, 0.01)
-    music.gain.setTargetAtTime(quiet || island === null ? 0 : mix.music / 100, now, quiet ? 0.01 : 0.035)
-    const area = quiet || mix.music === 0 ? null : island
+    music.gain.setTargetAtTime(quiet ? 0 : mix.music / 100, now, quiet ? 0.01 : 0.035)
+    const selected = quiet || mix.music === 0 ? null : island
+    const inside = bank.background(selected, interior, !quiet && mix.effects > 0)
+    const area = inside ? null : selected
     if (current?.theme === area) return
     if (current) {
       clearInterval(timer)
@@ -177,7 +183,7 @@ function studio() {
       bus.connect(music)
       bus.connect(room)
       bus.gain.setValueAtTime(0, now)
-      bus.gain.linearRampToValueAtTime(1, now + 0.46)
+      bus.gain.linearRampToValueAtTime(0.74, now + 0.46)
       current = { bus, theme: area, measure: 0, next: now }
       schedule()
       timer = window.setInterval(schedule, 160)
@@ -192,13 +198,52 @@ function studio() {
     side.connect(effects)
     // Impacto do salto, sola e atrito. A tábua acrescenta uma ressonância oca.
     const force = (right ? 1 : 0.88) * (0.88 + Math.random() * 0.19)
+    if (bank.play(wood ? 'wood' : 'paving', side, 0.23 * force, 0, f)) return
     tone(side, t, (wood ? 189 : 118) * f, 0.139, 0.134 * force, undefined, (wood ? 123 : 60) * f)
     noise(side, t, (wood ? 976 : 602) * f, 0.109, 0.25 * force, 0.008)
     noise(side, t + 0.027, (wood ? 2200 : 2890) * f, 0.107, 0.064 * force, 0.016)
     if (wood) tone(side, t + 0.006, 314 * f, 0.163, 0.075, 'guitar')
   }
+  function action(setting: Setting) {
+    const source = {
+      theater: 'switch',
+      coffee: 'pour',
+      agency: 'keys',
+      station: 'wood',
+      market: 'paving',
+      atelier: 'switch',
+      harbor: 'wood',
+      gallery: 'paper',
+      plaza: 'switch',
+    } as const
+    if (!bank.play(source[setting], effects, 0.2)) cue('click')
+  }
   function cue(type: Effect) {
     const t = ctx.currentTime
+    if (type !== 'click') {
+      // Abaixa a trilha durante o gesto para que o som da ação continue nítido.
+      bed.gain.cancelScheduledValues(t)
+      bed.gain.setTargetAtTime(0.58, t, 0.02)
+      bed.gain.setTargetAtTime(1, t + (type === 'concert' ? 1.7 : 0.38), 0.22)
+    }
+    if (type === 'click' && bank.play('switch', effects, 0.14)) return
+    if (type === 'roll' && bank.play('dice', effects, 0.39)) return
+    if (type === 'keys' && bank.play('keys', effects, 0.22)) return
+    if (type === 'bonus' && bank.play('coins', effects, 0.31)) return
+    if (type === 'rent' && bank.play('paper', effects, 0.23)) {
+      bank.play('coins', effects, 0.26, 0.14, 0.88)
+      return
+    }
+    if ((type === 'purchase' || type === 'deal') && bank.play('paper', effects, 0.2)) {
+      bank.play('coins', effects, 0.26, 0.13)
+      bank.play('keys', effects, 0.2, 0.4)
+      return
+    }
+    if (type === 'deal') type = 'purchase'
+    if ((type === 'repair' || type === 'upgrade') && bank.play('hammer', effects, 0.3)) {
+      if (type === 'upgrade') bank.play('keys', effects, 0.18, 0.4, 1.1)
+      return
+    }
     if (type === 'concert' || type === 'view') {
       const theater = type === 'concert'
       const melody = theater ? [64, 67, 72, 71, 69, 67, 64, 67, 74, 72] : [67, 74, 78, 81]
@@ -260,7 +305,7 @@ function studio() {
     tone(effects, ctx.currentTime, hz, 0.39, 0.165, 'guitar')
     tone(effects, ctx.currentTime, hz * 2, 0.27, 0.062, 'keys')
   }
-  return { ctx, sync, cue, step, melody }
+  return { ctx, sync, cue, step, melody, action, finale: bank.finale, dispose: bank.dispose }
 }
 
 type Effect =
@@ -272,6 +317,7 @@ type Effect =
   | 'bonus'
   | 'loss'
   | 'purchase'
+  | 'deal'
   | 'upgrade'
   | 'repair'
   | 'rent'
@@ -302,10 +348,17 @@ export function listenToAudio() {
     document.removeEventListener('click', unlock, true)
     document.removeEventListener('keydown', unlock, true)
     document.removeEventListener('visibilitychange', visible)
+    interior = null
     soundtrack(null)
+    player?.dispose()
     void player?.ctx.close()
     player = undefined
   }
+}
+export function interiorMusic(setting: Setting | null) {
+  if (setting === interior) return
+  interior = setting
+  player?.sync()
 }
 export function soundtrack(area: number | null) {
   if (island === area) return
@@ -334,30 +387,10 @@ export function playNote(n: number) {
 export function footstep(wood: boolean, right: boolean) {
   if (audible()) player!.step(wood, right)
 }
-export function chime(type: Effect = 'click') {
-  if (audible()) player!.cue(type)
+export function playAction(setting: Setting) {
+  if (audible()) player!.action(setting)
 }
-export function actionSound(before: Room, after: Room, action?: Action) {
-  if (after.status === 'finished') return chime('win')
-  if (after.report && before.report?.turn !== after.report.turn)
-    return chime(after.report.fire || after.report.detail.includes('perdeu tempo') ? 'loss' : 'bonus')
-  const changed = changeInProperty(before, after)
-  if (changed) {
-    if (changed.special && changed.tile === 2) return chime('concert')
-    if (changed.special && changed.tile === 23) return chime('view')
-    const old = before.lots[changed.tile],
-      lot = after.lots[changed.tile]
-    return chime(
-      !old || lot.owner !== old.owner
-        ? 'purchase'
-        : lot.level > old.level
-          ? 'upgrade'
-          : (old.damage ?? 0) > (lot.damage ?? 0)
-            ? 'repair'
-            : 'keys',
-    )
-  }
-  if (after.last?.n !== before.last?.n) return chime('roll')
-  if (action?.type === 'pay' || (!action && before.stage === 'rent')) return chime('rent')
-  chime()
+export function chime(type: Effect = 'click') {
+  if (type === 'win' && !document.hidden && !mix.muted && mix.music && player?.finale()) return
+  if (audible()) player!.cue(type)
 }

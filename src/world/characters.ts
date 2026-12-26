@@ -1,5 +1,22 @@
 import { colors } from '../../shared/game'
 import { group, white, rose, sun, deep, tau, type Kit, type Parent } from './model'
+import { MathUtils, type Group } from 'three'
+
+export type Gesture = 'wave' | 'celebrate' | 'loss' | 'throw' | 'nod'
+type Pose = {
+  dt: number
+  time: number
+  reduced: boolean
+  yaw: number
+  walking?: boolean
+  stride?: number
+  held?: boolean
+  gesture?: Gesture
+  progress?: number
+}
+
+// Curva de um gesto completo. Tanto a preparação quanto o retorno têm velocidade zero nas pontas.
+const pulse = (t: number) => Math.sin(MathUtils.clamp(t, 0, 1) * Math.PI) ** 2
 
 const fur = ['#c67c41', '#237fe6', '#ffb628', '#71c552', '#975e48', '#ff8da9']
 const pale = ['#ffd093', '#ffdd72', '#ffedc2', '#dcf483', '#ffd497', '#ffe6da']
@@ -77,12 +94,13 @@ export function character(k: Kit, parent: Parent, color: number) {
     bulb(head, ink, 0, -0.158, boto ? 0.608 : turtle ? 0.49 : 0.525, 0.091, 0.038, 0.019)
     bulb(head, belly, 0, -0.134, boto ? 0.611 : turtle ? 0.494 : 0.532, 0.11, 0.038, 0.018)
   }
-  const limbs = []
+  const limbs: { arm: Group; foot: Group; side: number }[] = []
+  const eyes = group(head, 0, 0.048, 0)
   for (const side of [-1, 1]) {
     const x = side * (bird ? 0.245 : 0.216)
     const z = monkey ? 0.441 : 0.397
-    bulb(head, ink, x, 0.048, z, 0.052, 0.078, 0.042)
-    bulb(head, '#ffffff', x - 0.015, 0.078, z + 0.033, 0.019, 0.026, 0.011)
+    bulb(eyes, ink, x, 0, z, 0.052, 0.078, 0.042)
+    bulb(eyes, '#ffffff', x - 0.015, 0.03, z + 0.033, 0.019, 0.026, 0.011)
     if (!bird) bulb(head, '#f68170', side * 0.31, -0.072, 0.334, 0.062, 0.034, 0.024)
     const foot = group(outer, side * 0.165, 0.282, 0),
       arm = group(body, side * 0.324, 0.617, 0)
@@ -111,12 +129,74 @@ export function character(k: Kit, parent: Parent, color: number) {
     bulb(body, '#173f93', 0, 0.418, -0.541, 0.032)
     k.disc(body, '#fdda6c', 0, 0.68, -0.372, 0.067, 0.516).rotation.z = Math.PI / 2
   }
-  // Os membros ficam separados para a passada. O restante do modelo acompanha a cabeça.
+  // Olhos e membros conservam os próprios pivôs após agrupar as malhas.
+  head.remove(eyes)
   k.batch(head, false)
+  head.add(k.batch(eyes, false))
   const torso = group(body)
   for (const obj of [...body.children]) if (obj !== torso && obj.type === 'Mesh') torso.add(obj)
   k.batch(torso, false)
-  return { outer, body, head, limbs }
+  let heading: number | undefined
+  let pace = 0,
+    contact = 0,
+    step = 0
+  function pose({ dt, time, reduced, yaw, stride, walking, held, gesture, progress = 0 }: Pose) {
+    if (heading === undefined || reduced) heading = yaw
+    const turn = Math.atan2(Math.sin(yaw - heading), Math.cos(yaw - heading))
+    heading += MathUtils.clamp(turn * (1 - Math.exp(-dt * 13)), -10 * dt, 10 * dt)
+    outer.rotation.set(0, heading, 0)
+    const previous = pace
+    pace = reduced ? 0 : MathUtils.damp(pace, walking ? 1 : 0, walking ? 14 : 19, dt)
+    contact = reduced ? 0 : MathUtils.damp(contact, held ? 1 : 0, 15, dt)
+    if (walking && stride !== undefined) step = stride
+    const phase = time * 2.693 + color
+    const breath = reduced ? 0 : Math.sin(phase) * (1 - pace)
+    const gait = Math.sin(step) * pace
+    const support = Math.cos(step) * pace
+    const brake = reduced ? 0 : Math.max(0, previous - pace) / Math.max(0.01, dt) / 19
+    const t = reduced ? 0 : progress
+    const lift = gesture === 'celebrate' ? pulse((t - 0.14) / 0.86) : 0
+    const windup = gesture === 'throw' || gesture === 'celebrate' ? pulse(t / 0.28) : 0
+    const cast = gesture === 'throw' ? pulse((t - 0.18) / 0.48) : 0
+    const wave = gesture === 'wave' ? pulse(t) : 0
+    const bow = gesture === 'loss' ? pulse(t) : 0
+    const nod = gesture === 'nod' || gesture === 'wave' ? pulse(t) * Math.sin(t * Math.PI * 3) : 0
+    const turnLean = MathUtils.clamp(turn, -0.8, 0.8)
+    // Os pés permanecem no piso. Só o quadril transfere o peso para o pé de apoio.
+    body.position.x = 0.032 * support
+    body.position.y =
+      0.115 +
+      0.048 * Math.abs(support) +
+      0.012 * breath +
+      0.065 * lift -
+      0.07 * windup -
+      0.04 * bow -
+      0.057 * brake -
+      0.032 * contact * (1 - pace)
+    body.rotation.set(
+      0.083 * pace + 0.13 * brake + 0.13 * bow + 0.17 * windup - 0.085 * cast,
+      -0.055 * gait,
+      0.047 * gait + 0.019 * breath - 0.13 * turnLean * pace,
+    )
+    head.rotation.set(
+      0.15 * nod + 0.19 * bow - 0.12 * lift - 0.05 * contact,
+      turnLean * 0.37 - 0.045 * gait + (reduced ? 0 : 0.095 * Math.sin(phase * 0.74) * (1 - pace)),
+      -0.09 * wave + 0.065 * bow,
+    )
+    head.position.y = 1.04 + 0.018 * pace + breath * 0.021
+    eyes.scale.y = reduced ? 1 : 1 - 0.96 * pulse(((time + color * 0.72) % 4.17) / 0.16)
+    for (const { foot, arm, side } of limbs) {
+      const swing = side * gait
+      const raise = Math.max(0, -side * support)
+      foot.rotation.x = raise * 0.38
+      foot.position.y = 0.282 + raise * 0.143
+      foot.position.z = -swing * 0.259
+      arm.rotation.x = -swing * 1.05 + side * breath * 0.11 + 0.47 * windup - 1.36 * cast
+      const hello = side === 1 ? wave * (1.91 + 0.27 * Math.sin(6 * Math.PI * t)) : 0
+      arm.rotation.z = side * (0.099 + 2.18 * lift + hello + 0.15 * contact)
+    }
+  }
+  return { outer, body, head, limbs, pose }
 }
 
 export function balloon(k: Kit, parent: Parent, x: number, y: number, z: number, scale = 1) {

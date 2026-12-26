@@ -1,0 +1,58 @@
+Banco dos Imóveis
+Arte e construção dos cenários 3D
+
+Origem
+As construções dos 24 imóveis, o pavilhão da partida, o casario das quatro
+ilhas e os nove tipos de interior foram modelados no próprio projeto, com
+geometrias do Three.js e malhas geradas por código. As ilustrações locais
+brasil.webp e baia.webp orientaram as cores, a vegetação e a composição.
+
+Os modelos de personagens, os monumentos da paisagem e as ilhas partem do
+trabalho anterior do Banco dos Imóveis. As salas reutilizam os moradores da
+calçada. Os desenhos do piso e dos selos são produzidos no navegador.
+
+A licença MIT do projeto cobre o código de construção do cenário. O arquivo
+licencas.txt reúne os avisos das dependências. As referências abaixo serviram
+para estudo. Nenhum arquivo GLB, mapa PBR, textura, trecho de código ou
+ilustração desses acervos externos foi incorporado às novas construções.
+
+Referências arquitetônicas
+Mercado Ver-o-Peso, estrutura metálica e torres. Iphan.
+https://sicg.iphan.gov.br/sicg/bem/visualizar/780
+Teatro Amazonas, fachada, cúpula e sala de espetáculos. Prefeitura de Manaus.
+https://www.manaus.am.gov.br/turismo/o-que-ver-e-fazer-em-manaus/
+Casa dos Contos, residência colonial. Prefeitura de Ouro Preto.
+https://www.ouropreto.mg.gov.br/turismo/rota-item/18
+Ponte JK, sequência de arcos. Conselho de Arquitetura e Urbanismo do Brasil.
+https://caubr.gov.br/ponte-jk-em-brasilia-aparece-em-lista-das-27-mais-bonitas-do-mundo/
+Bolsa de Café, torre, relógio e claraboia. Prefeitura de Santos.
+https://www.santos.sp.gov.br/?q=node%2F52508
+Estação da Luz, cobertura e estrutura da gare. Beatriz Mugayar Kühl, CAU/BR.
+https://caubr.gov.br/a-arquitetura-da-estacao-da-luz-artigo-de-beatriz-mugayar-kuhl/
+
+Referências de modelagem e materiais
+Kit Cidade Low Poly e Kit Props Brasil, CC0. Escala de árvores, fachadas e
+mobiliário urbano brasileiro com poucos triângulos.
+https://github.com/kayquer/kit-cidade-lowpoly
+https://kkyqr.itch.io/low-poly-brazil-props-kit
+Kenney City Kit e Kay Lousberg City Builder Bits, CC0. Construção modular.
+https://poly.pizza/bundle/City-Kit-0CkvGrBJ0u
+https://poly.pizza/bundle/City-Builder-Bits-1wLdnIddSx
+Poly Haven, CC0. Relevo das telhas de Stephan Seeliger e juntas do
+calçamento de Charlotte Baglioni.
+https://polyhaven.com/license
+https://polyhaven.com/a/roof_tiles
+https://polyhaven.com/a/cobblestone_pavement
+
+Referências técnicas
+Three Low Poly, ISC. Modelagem paramétrica de formas reutilizáveis.
+https://github.com/jasonsturges/three-low-poly
+THREEx.ProceduralCity, MIT. Agrupamento de edifícios.
+https://github.com/jeromeetienne/threex.proceduralcity
+Three.js, MIT. Instâncias, união de geometrias, materiais, sombras e consumo
+de memória de texturas.
+https://threejs.org/docs/pages/InstancedMesh.html
+https://threejs.org/manual/pages/optimize-lots-of-objects.html
+https://threejs.org/manual/pages/materials.html
+https://threejs.org/manual/pages/shadows.html
+https://threejs.org/manual/pages/textures.html

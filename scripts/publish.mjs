@@ -8,6 +8,18 @@ const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8'
 const rev = git('rev-parse', 'HEAD')
 const marker = resolve(root, git('rev-parse', '--git-path', 'bdi-published'))
 const hook = process.argv.includes('--hook')
+const productionBranch = 'master'
+if (hook && git('branch', '--show-current') !== productionBranch) {
+  console.log('A publicação automática só roda na branch ' + productionBranch + '.')
+  process.exit(0)
+}
+// A árvore local pode estar mais adiantada que o commit que será publicado.
+const { version } = JSON.parse(git('show', rev + ':package.json'))
+const major = Number(String(version).split('.')[0])
+if (!Number.isInteger(major) || major < 10) {
+  console.error('Publicação bloqueada. O commit ' + rev.slice(0, 9) + ' precisa ser da V10 ou posterior.')
+  process.exit(1)
+}
 if (hook && existsSync(marker) && readFileSync(marker, 'utf8').trim() === rev) {
   console.log('O Pages já recebeu esta versão.')
   process.exit(0)
@@ -42,7 +54,7 @@ try {
     '--project-name',
     'bancodosimoveis',
     '--branch',
-    'master',
+    productionBranch,
     '--commit-hash',
     rev,
     '--commit-dirty=false',

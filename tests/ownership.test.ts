@@ -13,6 +13,7 @@ import {
   islandNames,
 } from '../shared/game'
 import { changeInProperty, deed } from '../src/ownership'
+import { script } from '../src/story'
 import { themes, bar } from '../src/music'
 import { highlights } from '../src/xray'
 
@@ -61,8 +62,16 @@ test('A compra dá a primeira estrela, as duas melhorias aumentam a cobrança e 
   act(g, 'b', { type: 'roll' }, 22, () => 0)
   act(g, 'b', { type: 'route', way: 0 }, 23)
   const cash = g.players[0].cash
+  const tenantCash = g.players[1].cash
+  const legacy = structuredClone(g)
+  delete legacy.market
+  act(legacy, 'b', { type: 'pay' }, 24)
+  assert.equal(legacy.players[0].cash, cash + 165)
   act(g, 'b', { type: 'pay' }, 24)
-  assert.equal(g.players[0].cash, cash + 165)
+  assert.equal(g.players[1].cash, tenantCash - 165)
+  const income = g.market!.last.find((item) => item.owner === 'a')!.income
+  assert.ok(income > 0)
+  assert.equal(g.players[0].cash, cash + 165 + income)
 })
 test('As placas acompanham par, festival, danos, hipoteca e devolução do terreno', () => {
   const g = start()
@@ -89,6 +98,46 @@ test('As placas acompanham par, festival, danos, hipoteca e devolução do terre
   assert.equal(sign()?.amount, 0)
   act(g, 'a', { type: 'kick', target: 'b' }, 1)
   assert.equal(sign(), undefined)
+})
+test('A troca é uma única cena para as partes, sem disparar a atração ou interromper outro jogador', () => {
+  const g = create('SALA', { id: 'a', name: 'Ana' }, { name: 'Centro', hours: 24, rounds: 8 })
+  join(g, { id: 'b', name: 'Bia' })
+  join(g, { id: 'c', name: 'Caio' })
+  act(g, 'a', { type: 'start' }, 0)
+  g.lots[1] = { owner: 'a', level: 0 }
+  g.lots[2] = { owner: 'b', level: 0 }
+  act(g, 'a', {
+    type: 'propose',
+    to: 'b',
+    give: { cash: 40, tiles: [1] },
+    want: { cash: 0, tiles: [2] },
+  }, 1)
+  const before = structuredClone(view(g, 'a', 1))
+  act(g, 'b', { type: 'respond', proposal: before.proposals![0].id, decision: 'accept' }, 2)
+  const after = view(g, 'a', 2)
+  for (const id of ['a', 'b']) {
+    const shots = script(before, after, id)
+    assert.equal(shots.length, 1)
+    assert.equal(shots[0].kind, 'deed')
+    assert.equal(shots[0].card?.title, 'Negócio fechado')
+    assert.equal(shots[0].tile, id === 'a' ? 2 : 1)
+    assert.match(shots[0].card!.text, /Ver-o-Peso.*R\$ 40.*Teatro Amazonas/)
+    assert.equal(shots[0].special, undefined)
+  }
+  assert.deepEqual(script(before, after, 'c'), [])
+  assert.deepEqual(script(after, after, 'a'), [])
+})
+test('Remover o credor encerra a cobrança sem anunciar um pagamento inexistente', () => {
+  const g = start()
+  g.lots[2] = { owner: 'b', level: 0 }
+  act(g, 'a', { type: 'roll' }, 1, () => 0)
+  act(g, 'a', { type: 'route', way: 0 }, 2)
+  const before = structuredClone(view(g, 'a', 1))
+  assert.equal(before.stage, 'rent')
+  act(g, 'a', { type: 'kick', target: 'b' }, 3)
+  const after = view(g, 'a', 2)
+  assert.equal(after.players[0].cash, before.players[0].cash)
+  assert.deepEqual(script(before, after, 'a'), [])
 })
 test('Os 24 imóveis respeitam a mesma escala no aluguel e o limite de estrelas na colheita', () => {
   const g = start()

@@ -365,27 +365,6 @@
   min-height: 54px;
   padding: 8px 3px;
 }
-.result > svg {
-  width: 56px;
-  height: 56px;
-  margin: auto;
-  color: var(--green);
-}
-.result.fire > svg {
-  color: #d23912;
-  fill: #ffd243;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .result.fire > svg {
-    animation: flicker 0.62s ease-in-out alternate 5;
-  }
-}
-@keyframes flicker {
-  to {
-    transform: scaleY(1.14) rotate(8deg);
-    fill: #ff993d;
-  }
-}
 @container (max-width:350px) {
   .street-view .street-head {
     left: 8px;

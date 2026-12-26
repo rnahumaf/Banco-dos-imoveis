@@ -1,5 +1,6 @@
-import { expire, ranking, type Game, type Person, type Player } from '../shared/game'
-import type { Account, Home, Invite, Summary } from '../shared/api'
+import { act, expire, ranking, type Game, type Person, type Player } from '../shared/game'
+import { proposalsFor } from '../shared/proposals'
+import type { Account, ActionRequest, Home, Invite, Summary } from '../shared/api'
 
 export class Failure extends Error {
   constructor(
@@ -13,24 +14,89 @@ export function requireThat(ok: unknown, status: number, message: string): asser
   if (!ok) throw new Failure(status, message)
 }
 export type Row = { state: string; version: number; updated: number }
-export type Entry = { game: Game; version: number }
+type Receipt = { id: string; version: number; digest: string }
+type Receipts = Record<string, Receipt>
+export type Entry = { game: Game; version: number; updated: number; receipts: Receipts }
 export const changed = 'A sala mudou. Confira a jogada mais recente.'
 
-export async function save(db: D1Database, entry: Entry, now: number) {
-  const { game, version } = entry
+async function write(db: D1Database, entry: Entry, now: number) {
+  const { game, version, receipts } = entry
+  for (const id of Object.keys(receipts))
+    if (!game.players.some((p) => p.id === id)) delete receipts[id]
+  const updated = Math.max(entry.updated, now)
   const res = await db
     .prepare('UPDATE rooms SET state=?, updated=?, version=version+1 WHERE code=? AND version=?')
-    .bind(JSON.stringify(game), now, game.code, version)
+    .bind(JSON.stringify({ ...game, receipts }), updated, game.code, version)
     .run()
-  requireThat(res.meta.changes > 0, 409, changed)
+  if (!res.meta.changes) return false
+  entry.updated = updated
   entry.version++
+  return true
 }
-export async function read(db: D1Database, code: string, now: number): Promise<Entry> {
-  const row = await db.prepare('SELECT state,version FROM rooms WHERE code=?').bind(code).first<Row>()
+export async function save(db: D1Database, entry: Entry, now: number) {
+  requireThat(await write(db, entry, now), 409, changed)
+}
+async function load(db: D1Database, code: string) {
+  const row = await db.prepare('SELECT state,version,updated FROM rooms WHERE code=?').bind(code).first<Row>()
   requireThat(row, 404, 'Sala não encontrada. Confira o código.')
-  const entry = { game: JSON.parse(row.state) as Game, version: row.version }
+  return row
+}
+function unpack({ state, version, updated }: Row): Entry {
+  // Os recibos ficam fora de Game, inclusive nas salas antigas que ainda não têm esse campo.
+  const { receipts = {}, ...game } = JSON.parse(state) as Game & { receipts?: Receipts }
+  return { game, version, updated, receipts }
+}
+export async function resume(db: D1Database, row: Row, now: number, retry = true) {
+  let entry = unpack(row)
+  if (!expire(entry.game, now) || (await write(db, entry, now))) return entry
+  // O relógio e as consultas podem resolver o mesmo prazo. Descarte a simulação que perdeu a gravação.
+  requireThat(retry, 409, changed)
+  entry = unpack(await load(db, entry.game.code))
   if (expire(entry.game, now)) await save(db, entry, now)
   return entry
+}
+export async function read(db: D1Database, code: string, now: number) {
+  return resume(db, await load(db, code), now)
+}
+
+export async function submit(db: D1Database, entry: Entry, id: string, request: ActionRequest, now: number) {
+  const { version, action, requestId } = request
+  requireThat(Number.isSafeInteger(version) && version > 0, 400, 'Informe a versão da sala.')
+  requireThat(
+    action && typeof action === 'object' && !Array.isArray(action) && typeof action.type === 'string',
+    400,
+    'Escolha uma ação.',
+  )
+  if (requestId === undefined) {
+    requireThat(entry.version === version, 409, changed)
+    act(entry.game, id, action, now)
+    await save(db, entry, now)
+    return entry
+  }
+  requireThat(
+    typeof requestId === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(requestId),
+    400,
+    'Identificador da ação inválido.',
+  )
+  const bytes = new TextEncoder().encode(JSON.stringify(action))
+  const hash = await crypto.subtle.digest('SHA-256', bytes)
+  const digest = Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('')
+  function repeated(current: Entry) {
+    const last = current.receipts[id]
+    if (last?.id !== requestId) return false
+    requireThat(last.version === version && last.digest === digest, 409, changed)
+    return true
+  }
+  if (repeated(entry)) return entry
+  requireThat(entry.version === version, 409, changed)
+  act(entry.game, id, action, now)
+  // Só o último recibo por participante é necessário. Versões anteriores já não podem gravar.
+  entry.receipts[id] = { id: requestId, version, digest }
+  if (await write(db, entry, now)) return entry
+  const current = await read(db, entry.game.code, now)
+  requireThat(current.game.players.some((p) => p.id === id), 403, 'Você não participa desta sala.')
+  requireThat(repeated(current), 409, changed)
+  return current
 }
 const person = ({ id, name }: Player): Person => ({ id, name })
 export async function home(db: D1Database, user: Account, now: number): Promise<Home> {
@@ -54,8 +120,8 @@ export async function home(db: D1Database, user: Account, now: number): Promise<
   const saved = new Set(friends.results.map((f) => (f as { other: string }).other))
   const rooms: Summary[] = []
   for (const row of rows.results as unknown as Row[]) {
-    const g: Game = JSON.parse(row.state)
-    if (expire(g, now)) await save(db, { game: g, version: row.version }, now)
+    const { game: g, updated } = await resume(db, row, now)
+    if (!g.players.some((p) => p.id === user.id)) continue
     const { code, name, admin, hours, rounds, round, status, deadline } = g
     rooms.push({
       code,
@@ -66,10 +132,11 @@ export async function home(db: D1Database, user: Account, now: number): Promise<
       round,
       status,
       deadline,
-      updated: row.updated,
+      updated,
       players: g.players.map(person),
       current: person(g.players[g.turn]),
       winner: status === 'finished' ? person(ranking(g)[0]) : null,
+      pendingProposals: proposalsFor(g, user.id).filter((p) => p.to === user.id).length,
     })
     if (status !== 'lobby')
       for (const p of g.players) {
@@ -81,6 +148,7 @@ export async function home(db: D1Database, user: Account, now: number): Promise<
         })
       }
   }
+  rooms.sort((a, b) => b.updated - a.updated)
   return { user, rooms, contacts: [...contacts.values()], invites: invites.results as unknown as Invite[] }
 }
 export async function sharedGame(db: D1Database, user: string, other: string) {

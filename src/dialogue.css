@@ -1,0 +1,247 @@
+/* A câmera e a conversa ficam na mesma superfície, inclusive durante a mudança de turno. */
+.screening .street-view,
+.screening .map-stage .marker,
+.screening .road-choice {
+  visibility: hidden;
+}
+.screening .table {
+  pointer-events: none;
+}
+dialog.cinema {
+  --side: clamp(14px, 4vw, 38px);
+  --foot: max(15px, min(3.1dvh, 32px));
+  background: linear-gradient(#071d32a8, transparent 16%, transparent 60%, #061c2dbb);
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: calc(var(--inset-top) + var(--side)) calc(env(safe-area-inset-right, 0px) + var(--side))
+    calc(var(--inset-bottom) + var(--foot)) calc(env(safe-area-inset-left, 0px) + var(--side));
+  color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+dialog.cinema[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+dialog.cinema::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.cinema header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding-inline: 4px;
+  width: 100%;
+  font-size: clamp(15px, 3.8vw, 19px);
+  color: #fffef4;
+  font-weight: 950;
+  text-shadow: 0 1px 5px #081c2c90;
+}
+.cinema header span + span {
+  font-size: 14px;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+}
+.speech-card {
+  background: #fffef4;
+  position: relative;
+  padding: clamp(16px, 5vw, 25px);
+  max-height: calc(100% - 70px);
+  border-radius: 21px;
+  box-shadow:
+    0 4px #09282850,
+    0 9px 26px #0e2d3838;
+  width: min(100%, 610px);
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  cursor: pointer;
+  animation: come-in 0.28s ease-out both;
+}
+@keyframes come-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+.scene-speaker,
+.scene-skip span,
+.scene-text strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 950;
+}
+.scene-speaker {
+  position: absolute;
+  left: 20px;
+  bottom: calc(100% - 12px);
+  max-width: calc(100% - 36px);
+  background: #0c6256;
+  color: white;
+  font-size: 14px;
+  border-radius: 30px;
+  padding: 6px 13px;
+  box-shadow: 0 2px 6px #152e2a20;
+}
+.scene-speaker svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.scene-text {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 5px 0 0;
+}
+.scene-text h2 {
+  font: 400 clamp(21px, 6.1vw, 27px)/1.1 var(--display);
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+.scene-text p {
+  font:
+    740 clamp(15px, 4.3vw, 18px)/1.33 Nunito,
+    system-ui,
+    sans-serif;
+  margin: 0;
+}
+.scene-text strong {
+  font-size: 14px;
+  flex-wrap: wrap;
+  color: #10594d;
+  margin-top: 9px;
+}
+.speech-card footer,
+.scene-skip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.speech-card footer span {
+  color: #416260;
+  font-weight: 820;
+  font-size: 14px;
+}
+.speech-card footer button {
+  width: clamp(80px, 21vw, 110px);
+  min-height: 45px;
+  padding: 6px 16px;
+  border-radius: 15px;
+  font-size: 17px;
+  font-weight: 950;
+  background: #086050;
+  color: #fffef4;
+  box-shadow: 0 3px #043d34;
+}
+.scene-skip {
+  width: 100%;
+  color: white;
+  text-shadow: 0 1px 5px #081c2c90;
+  justify-content: flex-end;
+}
+.scene-skip span {
+  margin-right: auto;
+  font-size: 14px;
+}
+@media (max-width: 359px) {
+  .scene-skip span svg {
+    display: none;
+  }
+}
+.cinema .scene-skip button {
+  border-radius: 30px;
+  padding: 7px 14px;
+  background: #102f37eb;
+  white-space: nowrap;
+  flex: none;
+  color: #fffef4;
+  font-size: 14px;
+  min-height: 44px;
+  box-shadow: none;
+}
+.cinema button:focus-visible {
+  outline: 3px solid #ffca33;
+  outline-offset: 3px;
+}
+@media (min-aspect-ratio: 6/5) and (max-height: 620px) {
+  dialog.cinema {
+    --side: 14px;
+    --foot: 10px;
+  }
+  .speech-card {
+    width: min(96%, 680px);
+    padding: 13px 18px;
+    gap: 3px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .scene-text {
+    padding-right: 8px;
+    max-height: 100%;
+  }
+  .scene-text p {
+    font-size: 14px;
+  }
+  .scene-text h2 {
+    font-size: 20px;
+    margin-bottom: 4px;
+  }
+  .scene-text strong {
+    font-size: 13px;
+    margin-top: 4px;
+  }
+  .speech-card footer {
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 5px;
+    width: 105px;
+  }
+  .speech-card footer span {
+    font-size: 11px;
+    text-align: center;
+  }
+  .speech-card footer button {
+    min-height: 44px;
+    width: 78px;
+  }
+  .scene-speaker {
+    font-size: 12px;
+    padding-block: 4px;
+    bottom: calc(100% - 8px);
+  }
+}
+@media (max-width: 360px), (max-height: 640px) and (orientation: portrait) {
+  .speech-card {
+    gap: 10px;
+    padding: 14px 16px;
+    max-height: 50dvh;
+  }
+  .scene-speaker,
+  .speech-card footer span {
+    font-size: 12px;
+  }
+  .scene-text p {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .speech-card {
+    animation: none;
+  }
+}

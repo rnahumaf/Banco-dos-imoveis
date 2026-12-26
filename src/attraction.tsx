@@ -21,7 +21,8 @@ import {
   Pickaxe,
 } from 'lucide-react'
 import { activePerks, attraction } from '../shared/attractions'
-import { money, rent, board, shortcutFare, type Player, type Room } from '../shared/game'
+import { money, rent, board, shortcutFare, travelBudget, type Player, type Room } from '../shared/game'
+import { demandIndex } from '../shared/market'
 import { stretch, type Way } from '../shared/routes'
 
 const icons = {
@@ -50,17 +51,7 @@ const icons = {
   coffee: Coffee,
   express: Ticket,
 }
-export function Attraction({
-  tile,
-  level,
-  result,
-  complete,
-}: {
-  tile: number
-  level: number
-  result?: string
-  complete?: boolean
-}) {
+export function Attraction({ tile, level, complete }: { tile: number; level: number; complete?: boolean }) {
   const { kind, title, description } = attraction(tile, level)
   const Icon = icons[kind]
   return (
@@ -70,11 +61,7 @@ export function Attraction({
         {title}
       </strong>
       <p>
-        {result ?? (
-          <>
-            <b>{complete ? 'Na 3ª estrela' : level ? 'Ao melhorar' : 'Na compra'}</b> · {description}
-          </>
-        )}
+        <b>{complete ? 'Na 3ª estrela' : level ? 'Ao melhorar' : 'Na compra'}</b> · {description}
       </p>
     </div>
   )
@@ -100,9 +87,15 @@ export function routeInfo(g: Room, way: Way) {
   const { tiles, distance } = stretch(p.pos, way)
   const sale = tiles.filter((i) => board[i].price && !g.lots[i]).length
   const risk = tiles.filter((i) => g.lots[i] && g.lots[i].owner !== p.id && rent(g, i) > 0).length
-  const price = way ? (p.perks?.passes ? 'Passe grátis' : money(shortcutFare)) : 'Grátis'
+  const pass = (p.perks?.passes ?? 0) > travelBudget(g).passes
+  const price = way ? (pass ? 'Passe grátis' : money(shortcutFare)) : 'Grátis'
   const length = distance + ' passos até a praça'
   const offers = sale + ' à venda'
   const rentals = risk ? risk + ' ' + (risk === 1 ? 'cobra' : 'cobram') + ' aluguel' : 'Sem aluguel'
-  return { price, length, offers, rentals, description: [price, length, offers, rentals].join('. ') }
+  const demand = g.market ? tiles.filter((i) => board[i].price).map((i) => demandIndex(g, i)) : []
+  const min = Math.min(...demand)
+  const max = Math.max(...demand)
+  const market = demand.length ? 'Demanda ' + (min === max ? min + '%' : min + '% a ' + max + '%') : ''
+  const description = [price, length, offers, rentals, market].filter(Boolean).join('. ')
+  return { price, length, offers, rentals, market, description }
 }

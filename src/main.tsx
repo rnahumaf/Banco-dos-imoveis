@@ -4,9 +4,10 @@ import { Info, Mail, X } from 'lucide-react'
 import { type Action, type Options, type Player, type Room } from '../shared/game'
 import { codePattern, cleanCode, link, type Home } from '../shared/api'
 import { credential } from '../shared/password'
-import { api, ApiError, playDemo, practice, training } from './client'
-import { actionSound, chime, listenToAudio } from './audio'
-import { changeInProperty } from './ownership'
+import { api, ApiError, listenPractice, playDemo, practice, training } from './client'
+import { chime, listenToAudio } from './audio'
+import { usePlayback } from './usePlayback'
+import { Challenge } from './challenge'
 import {
   Auth,
   Create,
@@ -21,10 +22,12 @@ import {
   type Panel,
 } from './common'
 import { InvitePanel, Lobby, Profile, RoomList } from './social'
-import type { Cue } from './world/engine'
 import { Match } from './match'
+import { Proposals } from './proposals'
+import { Recap, useReturn } from './recap'
 import { keepViewport, topOfApp } from './viewport'
 import './styles.css'
+import './guide.css'
 
 const titles: Record<Panel, string> = {
   help: 'Como jogar',
@@ -42,6 +45,8 @@ const titles: Record<Panel, string> = {
   close: 'Encerrar sala?',
   kick: 'Remover jogador?',
   assets: 'Meus imóveis',
+  proposals: 'Propostas',
+  recap: 'Desde sua última vez',
   verify: 'Confirmar e-mail',
 }
 const initialCode = cleanCode(location.pathname.match(/^\/sala\/([^/]+)/)?.[1] ?? '')
@@ -60,24 +65,32 @@ function App() {
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
+  const [proposalTile, setProposalTile] = useState<number>()
   const [pending, setPending] = useState(initialCode)
   const [intention, setIntention] = useState<'create' | null>(null)
   const [remove, setRemove] = useState<Player | null>(null)
   const [notice, setNotice] = useState('')
-  const [cue, setCue] = useState<Cue>(null)
   const [offline, setOffline] = useState(false)
   const [invitees, setInvitees] = useState<string[]>([])
   const serial = useRef(0)
   const timer = useRef<number | undefined>(undefined)
   const demo = room?.code === training
   const id = demo ? training : (home?.user.id ?? '')
+  const liveRace = room?.stage === 'challenge' && room.race && !room.race.closed ? room.race : null
+  const { unread, onRead } = useReturn(room, id, panel, show)
+  const { cue, showing, advance, greet } = usePlayback(room, id, !!panel || !!liveRace)
+  const presenting = showing?.code === room?.code && showing?.status !== 'lobby' ? showing : null
+  useEffect(() => {
+    if (!cue && presenting?.status === 'finished') chime('win')
+  }, [presenting?.status, !!cue])
   function notify(message: string) {
     setNotice(message)
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setNotice(''), 5500)
   }
-  function show(p: Panel | null) {
+  function show(p: Panel | null, tile?: number) {
     setNotice('')
+    setProposalTile(p === 'proposals' ? tile : undefined)
     if (p === 'create' && !home) {
       setIntention('create')
       setPanel('signup')
@@ -91,6 +104,8 @@ function App() {
   }
   function exit(toList = true) {
     serial.current++
+    setBusy(false)
+    setOffline(false)
     setRoom(null)
     show(null)
     route('/')
@@ -104,6 +119,18 @@ function App() {
     setPanel(null)
     setNotice('')
   }
+  function updatePractice(next: Room) {
+    setRoom((current) => (current?.code === training && next.version > current.version ? next : current))
+  }
+  useEffect(() => {
+    if (!demo) return
+    return listenPractice(updatePractice)
+  }, [demo])
+  async function startPractice(fresh = false) {
+    const n = serial.current
+    const next = await practice(fresh, fresh ? room?.version : undefined)
+    if (n === serial.current) enter(next)
+  }
   async function run(job: () => Promise<void>) {
     if (busy) return false
     setBusy(true)
@@ -111,6 +138,7 @@ function App() {
     const n = ++serial.current
     try {
       await job()
+      if (n !== serial.current) return false
       setOffline(false)
       return true
     } catch (e) {
@@ -123,18 +151,25 @@ function App() {
         }
         setPanel('login')
       }
-      if (e instanceof ApiError && e.status === 409 && room && !demo) {
-        const refreshed = await api<Room>('room', { code: room.code }).catch(() => null)
-        if (refreshed) setRoom(refreshed)
+      if (e instanceof ApiError && e.status === 409 && room) {
+        const refreshed = await (demo ? practice() : api<Room>('room', { code: room.code })).catch(() => null)
+        if (n !== serial.current) return false
+        if (refreshed) {
+          if (demo) updatePractice(refreshed)
+          else setRoom(refreshed)
+          if (refreshed.status !== room.status) show(null)
+        }
       }
       notify(e instanceof Error ? e.message : 'Tente novamente.')
       return false
     } finally {
-      setBusy(false)
+      if (n === serial.current) setBusy(false)
     }
   }
   async function refresh() {
+    const n = serial.current
     const data = await api<Home | null>('me')
+    if (n !== serial.current) return null
     setHome(data)
     return data
   }
@@ -145,20 +180,25 @@ function App() {
       show('login')
       return
     }
+    const n = serial.current
     const result = await api<Room>('join', { code }).catch((e) => {
-      if (!room && pending) {
+      if (n === serial.current && !room && pending) {
         setPending('')
         route('/')
       }
       throw e
     })
+    if (n !== serial.current) return
     enter(result)
     await refresh()
   }
   useEffect(() => {
     void run(async () => {
-      if (location.pathname === '/treino') enter(practice())
+      const n = serial.current
+      if (location.pathname === '/treino') await startPractice()
+      if (n !== serial.current) return
       const user = await refresh()
+      if (n !== serial.current) return
       if (proof) setPanel(proof[1] as Panel)
       else if (initialCode) {
         if (codePattern.test(initialCode)) await openRoom(initialCode, user)
@@ -192,10 +232,8 @@ function App() {
         if (!active || n !== serial.current) return
         if (next && room && next.version > room.version) {
           setRoom(next)
-          if (next.status !== room.status) show(null)
-          if (next.status === 'finished' || changeInProperty(room, next) || next.last?.n !== room.last?.n)
-            actionSound(room, next)
-          else if (next.players[next.turn].id === id && room.players[room.turn].id !== id) chime()
+          if (next.status !== room.status || (next.stage === 'challenge' && !next.race?.closed)) show(null)
+          if (!cue && next.players[next.turn].id === id && room.players[room.turn].id !== id) chime()
         }
         if (account !== undefined) setHome(account)
         setOffline(false)
@@ -222,27 +260,40 @@ function App() {
       document.removeEventListener('visibilitychange', poll)
       window.removeEventListener('focus', poll)
     }
-  }, [ready, busy, home?.user.id, room?.code, room?.version, panel])
+  }, [ready, busy, home?.user.id, room?.code, room?.version, panel, !!cue])
   useEffect(() => {
     if (
       !room ||
       !demo ||
       cue ||
+      busy ||
       room.status !== 'playing' ||
       room.players[room.turn].id === training ||
       panel
     )
       return
-    const handle = setTimeout(
-      () => {
-        const next = playDemo()
-        setRoom(next)
-        actionSound(room, next)
-      },
-      room.stage === 'route' ? 900 : 1020,
-    )
-    return () => clearTimeout(handle)
-  }, [room, demo, panel, cue])
+    let handle: number | undefined
+    const play = async () => {
+      const n = serial.current
+      try {
+        const next = await playDemo(undefined, room.version)
+        if (n === serial.current) updatePractice(next)
+      } catch (e) {
+        if (n === serial.current)
+          notify(e instanceof Error ? e.message : 'Não foi possível atualizar o treino.')
+      }
+    }
+    const schedule = () => {
+      clearTimeout(handle)
+      if (!document.hidden) handle = window.setTimeout(play, room.stage === 'route' ? 1550 : 1810)
+    }
+    schedule()
+    document.addEventListener('visibilitychange', schedule)
+    return () => {
+      clearTimeout(handle)
+      document.removeEventListener('visibilitychange', schedule)
+    }
+  }, [room, demo, panel, cue, busy])
   async function auth(form: FormData) {
     const email = String(form.get('email')).trim().toLowerCase()
     if (panel === 'forgot') {
@@ -270,12 +321,15 @@ function App() {
     } else if (!demo) setPanel('rooms')
   }
   async function createRoom(options: Options) {
+    const n = serial.current
     const g = await api<Room>('create', options)
+    if (n !== serial.current) return
     enter(g)
     const targets = invitees
     setInvitees([])
     let sent = 0
     for (const target of targets) {
+      if (n !== serial.current) return
       if (
         await api('invite', { code: g.code, target })
           .then(() => true)
@@ -283,6 +337,7 @@ function App() {
       )
         sent++
     }
+    if (n !== serial.current) return
     if (targets.length)
       notify(
         sent === targets.length
@@ -292,21 +347,32 @@ function App() {
     await refresh()
   }
   function rematch(ids: string[]) {
-    if (demo && panel !== 'profile') return enter(practice(true))
+    if (demo && panel !== 'profile') return void run(() => startPractice(true))
     setInvitees(ids)
     show('create')
   }
-  function move(action: Action) {
-    if (!room) return
+  async function move(action: Action) {
+    if (!room || (cue && !['solve', 'raceEnd', 'rules', 'kick', 'propose', 'respond'].includes(action.type)))
+      return false
     if (action.type === 'roll') action = { ...action, free: true }
-    void run(async () => {
+    return run(async () => {
+      const n = serial.current
       const next = demo
-        ? playDemo(action)
+        ? await playDemo(action, room.version)
         : await api<Room>('act', { code: room.code, version: room.version, action })
-      setRoom(next)
-      setPanel(null)
-      actionSound(room, next, action)
+      if (n !== serial.current) return
+      if (demo) updatePractice(next)
+      else setRoom(next)
+      setPanel((current) => (current === panel || next.status !== room.status ? null : current))
+      if (action.type === 'rules' || action.type === 'route' || action.type === 'start') chime()
       if (action.type === 'rules') notify('Regras salvas para esta partida.')
+      if (action.type === 'propose') notify('Proposta enviada. A troca depende do aceite de quem recebeu.')
+      if (action.type === 'respond')
+        notify(
+          { accept: 'Troca concluída.', decline: 'Proposta recusada.', cancel: 'Proposta cancelada.' }[
+            action.decision
+          ],
+        )
       if (!demo && (room.status !== next.status || action.type === 'kick')) await refresh()
     })
   }
@@ -328,6 +394,9 @@ function App() {
     })
   const open = (code: string) => void run(() => openRoom(code))
   let content: ReactNode
+  if (room && panel === 'proposals')
+    content = <Proposals g={room} id={id} move={move} busy={busy} tile={proposalTile} onRead={onRead} />
+  if (room && panel === 'recap') content = <Recap g={room} id={id} show={show} />
   if (panel === 'help') content = <Guide close={() => show(null)} />
   if (panel && ['signup', 'login', 'forgot', 'reset'].includes(panel))
     content = (
@@ -474,6 +543,18 @@ function App() {
       </button>
     </div>
   )
+  // A leitura do treino aguarda a trava entre abas. Um link direto também
+  // aguarda a sessão. Mantenha a abertura do mapa durante as duas leituras.
+  if (!ready && !room && !panel && (initialCode || location.pathname === '/treino'))
+    return (
+      <div className="app playing">
+        <div className="match">
+          <div className="opening" role="status">
+            Preparando as ilhas…
+          </div>
+        </div>
+      </div>
+    )
   return (
     <div className={'app ' + (room ? 'playing' : 'cover')}>
       <Header name={home?.user.name} show={show} inGame={!!room} exit={() => exit(!!room)} />
@@ -483,7 +564,7 @@ function App() {
           rooms={home?.rooms.filter((r) => r.status !== 'finished').length ?? 0}
           invites={home?.invites.length ?? 0}
           show={show}
-          start={() => enter(practice())}
+          start={() => void run(() => startPractice())}
         />
       ) : room.status === 'lobby' ? (
         <Lobby g={room} id={id} show={show} start={() => move({ type: 'start' })} kick={kick} busy={busy} />
@@ -491,8 +572,11 @@ function App() {
         <Match
           key={room.code}
           cue={cue}
-          onCue={setCue}
-          g={room}
+          advance={advance}
+          greet={greet}
+          interrupted={!!liveRace}
+          unread={unread}
+          g={presenting ?? room}
           id={id}
           show={show}
           move={move}
@@ -503,8 +587,15 @@ function App() {
           rematch={() => rematch(room.players.filter((p) => p.id !== id).map((p) => p.id))}
         />
       )}
+      {room && liveRace && <Challenge key={liveRace.id} race={liveRace} {...{ id, g: room, busy, move }} />}
       {panel && content ? (
-        <Modal key={panel} title={titles[panel]} wide={panel === 'help'} close={() => show(null)}>
+        <Modal
+          key={panel}
+          title={titles[panel]}
+          wide={panel === 'help'}
+          guide={panel === 'recap' || panel === 'proposals'}
+          close={() => show(null)}
+        >
           {content}
           {message}
         </Modal>

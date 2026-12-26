@@ -1,6 +1,6 @@
-import { codePattern } from '../../shared/api'
-import { HOUR, RuleError, create, view, join, act, type Action, type Options } from '../../shared/game'
-import { home, read, save, requireThat, sharedGame, Failure, changed } from '../../server/db'
+import { codePattern, type ActionRequest } from '../../shared/api'
+import { HOUR, RuleError, create, view, join, type Options } from '../../shared/game'
+import { home, read, save, submit, requireThat, sharedGame, Failure, changed } from '../../server/db'
 import { authenticate, identify, logout, limit, confirm, requestProof, emailOf } from '../../server/auth'
 import { type Env, send } from '../../server/mail'
 
@@ -101,10 +101,8 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
     } else {
       requireThat(member, 403, 'Você não participa desta sala.')
       if (endpoint === 'act') {
-        requireThat(entry.version === Number(data.version), 409, changed)
-        requireThat(data.action && typeof data.action === 'object', 400, 'Escolha uma ação.')
-        act(g, user.id, data.action as unknown as Action, now)
-        await save(db, entry, now)
+        const next = await submit(db, entry, user.id, data as unknown as ActionRequest, now)
+        return response(view(next.game, user.id, next.version))
       } else if (endpoint === 'close') {
         requireThat(
           g.admin === user.id && g.status === 'lobby',
