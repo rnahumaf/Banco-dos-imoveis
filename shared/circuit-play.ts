@@ -1,14 +1,14 @@
 import { check, log, type Game, type Player } from './game'
-import { circuitTiles, lapBonus, type CircuitMove } from './circuit'
+import { routeOf, lapBonus, type CircuitMove } from './circuit'
 import {
   clockHour, coffeeStop, events, inCenter, isForest, nextMove, powers, previewTurn, riverRide, statusOf, targets, trailing,
   type Advance, type CityPlayer,
 } from './circuit-events'
 
-function travel(p: Player, steps: number) {
+function travel(p: Player, steps: number, size: number) {
   const end = p.pos + steps
-  p.pos = end % circuitTiles.length
-  const laps = Math.floor(end / circuitTiles.length)
+  p.pos = end % size
+  const laps = Math.floor(end / size)
   p.laps = (p.laps ?? 0) + laps
   p.cash += laps * lapBonus
   return laps * lapBonus
@@ -18,6 +18,7 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
   const { steps, power, target, shift } = action
   const circuit = g.circuit!
   const city = circuit.city!
+  const route = routeOf(g)
   const p = g.players[g.turn]
   const previous = statusOf(g, p.id)
   check(power === undefined || previous.hand.includes(power), 'Essa ação não está guardada.')
@@ -51,7 +52,7 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
         'O Trânsito acabou sem desconto porque não havia prêmio.')
   }
   if (trip.fee) notes.push('O saldo já inclui a taxa de ' + trip.fee + ' moedas da Djalma Batista.')
-  if (swap) notes.push('O Curupira trocou o efeito de ' + tile.short + ' pelo de ' + circuitTiles[trip.source].short + '.')
+  if (swap) notes.push('O Curupira trocou o efeito de ' + tile.short + ' pelo de ' + route.tiles[trip.source].short + '.')
   city.players[p.id] = state
   const last: CircuitMove = {
     n, from, to, steps, id: p.id, name: p.name, automatic, result, laps: p.laps ?? 0, bonus: 0,
@@ -61,7 +62,7 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
   function accompany(q: Player, distance: number, reward = 0) {
     if (q === p || (!distance && !reward)) return
     const start = q.pos
-    const bonus = travel(q, distance)
+    const bonus = travel(q, distance, route.length)
     q.cash += reward
     last.effects ??= []
     const earlier = last.effects.find((e) => e.id === q.id)
@@ -99,17 +100,17 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
       delete city.active
       break
     case 'beast':
-      for (const q of g.players) if (isForest(q.pos)) accompany(q, 2)
+      for (const q of g.players) if (isForest(route.ids[q.pos])) accompany(q, 2)
       break
     case 'ship':
-      for (const q of g.players) if (q.pos === 17) accompany(q, 1)
+      for (const q of g.players) if (route.ids[q.pos] === 17) accompany(q, 1)
       break
     case 'festival':
-      for (const q of g.players) if (inCenter(q.pos)) accompany(q, 0, 3)
+      for (const q of g.players) if (inCenter(route.ids[q.pos])) accompany(q, 0, 3)
       break
     case 'dolphin': {
       const back = trailing(g, p, to)
-      accompany(back, riverRide(back.pos))
+      accompany(back, riverRide(back.pos, route))
       break
     }
     case 'submerged':
@@ -120,7 +121,7 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
       city.active = { event, owner: p.id, round: g.round + 1, until: endRound + count }
       break
     case 'flock':
-      city.active = { event, owner: p.id, until, at: [8, 10, 11][draw % 3] }
+      city.active = { event, owner: p.id, until, at: route.ids.indexOf([8, 10, 11][draw % 3]) }
       break
     case 'song':
     case 'low':
@@ -134,10 +135,10 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
       break
   }
   if (city.active && city.active.until <= n) delete city.active
-  last.bonus = travel(p, distance + (result.extra ?? 0))
+  last.bonus = travel(p, distance + (result.extra ?? 0), route.length)
   if (event === 'matinta') {
-    state.coffee = coffeeStop(p.pos)
-    notes.push('Na próxima vez, parar em ' + circuitTiles[state.coffee].name + ' dá 2 moedas e uma carona de 3 casas.')
+    state.coffee = coffeeStop(p.pos, route)
+    notes.push('Na próxima vez, parar em ' + route.tiles[state.coffee].name + ' dá 2 moedas e uma carona de 3 casas.')
   }
   last.laps = p.laps!
   p.cash += result.coins

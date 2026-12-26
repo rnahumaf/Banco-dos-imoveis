@@ -3,7 +3,7 @@ import {
   Handshake, Hammer, Leaf, LightbulbOff, Microscope, MoonStar, Music, PawPrint, Sailboat, Shield,
   Ship, Sparkles, Store, Sun, Sunrise, Sunset, TrafficCone, Waves, type LucideIcon,
 } from 'lucide-react'
-import { circuitTiles, lapBonus, type CircuitMove } from '../../shared/circuit'
+import { routeOf, lapBonus, type CircuitMove } from '../../shared/circuit'
 import {
   activeText, clockHour, events, powers, statusOf, targets, type EventKey, type Power,
 } from '../../shared/circuit-events'
@@ -67,13 +67,14 @@ export function Mark({ trip }: { trip: Trip }) {
 }
 
 export function condition(room: Room) {
+  const { tiles } = routeOf(room)
   const state = statusOf(room, room.players[room.turn].id)
   if (state.jam) return state.jam + ' mandou Trânsito. Seu prêmio cai em até 2 moedas só nesta jogada.'
   switch (state.omen) {
-    case 'matinta': return 'Pare ' + place(state.coffee!) + ' para ganhar 2 moedas e avançar mais 3 casas.'
+    case 'matinta': return 'Pare ' + place(state.coffee!, routeOf(room)) + ' para ganhar 2 moedas e avançar mais 3 casas.'
     case 'urutau': return 'O urutau impede perdas nesta jogada.'
     case 'owl': return 'Se houver dois resultados, a coruja revela qual vai sair.'
-    case 'curupira': return 'O Curupira trocou os efeitos de ' + circuitTiles[(room.players[room.turn].pos + 1) % circuitTiles.length].short + ' e ' + circuitTiles[(room.players[room.turn].pos + 5) % circuitTiles.length].short + '.'
+    case 'curupira': return 'O Curupira trocou os efeitos de ' + tiles[(room.players[room.turn].pos + 1) % tiles.length].short + ' e ' + tiles[(room.players[room.turn].pos + 5) % tiles.length].short + '.'
     case 'rush': return room.circuit?.city?.die !== undefined ? 'Na Djalma Batista, tirar 4, 5 ou 6 custa 2 moedas.' : 'Na Djalma Batista, andar 4 ou 5 casas custa 2 moedas.'
   }
   return activeText(room)

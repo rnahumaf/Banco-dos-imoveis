@@ -13,7 +13,9 @@
 
 Cada volta vale **8 moedas**, mesmo se você passar direto pelo Teatro. Quem fecha a terceira volta recebe o bônus e o resultado da casa antes da contagem final. A partida acaba ali, sem completar a rodada.
 
-Toque em qualquer uma das 24 casas para ver os prêmios, custos e eventos daquele horário. Consultar uma casa não move seu peão nem gasta a vez. Para ver de perto, afaste dois dedos ou use **Aproximar**. Arraste o mapa e toque em **Ver tudo** para voltar.
+Toque em qualquer uma das **36 casas**, inclusive na vez de um amigo. O cartão mostra os prêmios, os custos e os eventos daquele horário. Se a casa der uma carta, você também vê o que ela faz, mesmo sem ter a carta na mão. Depois de jogar o dado, confira se dá para chegar ali com o Remo. Consultar a casa mantém o dado e não gasta a vez.
+
+No celular em pé, toque na seta para baixo para recolher o cartão e ver o percurso inteiro. Toque em **Ver detalhes** para abrir o cartão de novo. Para ver de perto, afaste dois dedos ou use **Aproximar**. Arraste o mapa e toque em **Ver tudo** para voltar.
 
 ## O dia em Manaus
 
@@ -40,10 +42,10 @@ Para ganhar uma carta, pare em uma destas casas com espaço na mão.
 
 | Carta | Onde ganhar |
 | --- | --- |
-| Remo | Mercado Adolpho Lisboa, Feira de artesanato, Parque do Mindu, Pomar de cupuaçu, Porto da Ceasa ou Passeio de canoa |
-| Trânsito | Lanchonete ou Feira da Banana |
-| Escudo | Quiosque de sucos ou Horta comunitária |
-| Lancha | Torre de observação ou Banca de lembranças |
+| Remo | Mercado Adolpho Lisboa, Café regional, Feira de artesanato, Parque do Mindu, Pomar de cupuaçu, Laboratório do INPA, Porto da Ceasa ou Passeio de canoa |
+| Trânsito | Sorveteria, Lanchonete ou Feira da Banana |
+| Escudo | Quiosque de sucos, Viveiro de araras ou Horta comunitária |
+| Lancha | Torre de observação, Cais das lanchas ou Banca de lembranças |
 
 Se usar o **Remo**, você não recebe outro na mesma jogada. Com as outras cartas, é possível gastar uma e ganhar outra igual na chegada. No **Aeroporto** e na **Arena**, você pode enviar Trânsito mesmo sem ter a carta. Isso conta como a ação extra do turno e preserva as cartas que você guardou.
 
@@ -65,7 +67,9 @@ Cada link contém o código de acesso de uma sala privada. Compartilhe-o apenas 
 
 ## Partidas anteriores
 
-As salas e os treinos de circuito das versões 13 e 14 mantêm a escolha de 1 a 5 casas. Para usar o dado e o Remo da versão 15, crie uma sala ou inicie um novo treino. Os treinos do circuito, do [Legado de Manaus](https://bancodosimoveis.pages.dev/treino/legado) e do [tabuleiro clássico](https://bancodosimoveis.pages.dev/treino/classico) têm salvamentos separados. A tela inicial oferece a retomada dos treinos antigos já salvos no navegador.
+As partidas salvas com 24 casas continuam no mesmo circuito. As versões 13 e 14 mantêm a escolha de 1 a 5 casas. A versão 15 mantém o dado e o Remo. Para jogar com 36 casas, crie uma sala ou comece um treino novo. Para substituir o treino salvo, abra **Opções da partida** e escolha **Reiniciar treino**.
+
+Os treinos do circuito, do [Legado de Manaus](https://bancodosimoveis.pages.dev/treino/legado) e do [tabuleiro clássico](https://bancodosimoveis.pages.dev/treino/classico) têm salvamentos separados. A tela inicial oferece a retomada dos treinos antigos já salvos no navegador.
 
 <details>
 <summary>Guia do Legado de Manaus da V12</summary>
@@ -258,7 +262,7 @@ Os comandos a seguir verificam a compatibilidade com as partidas anteriores.
 
 ## Simulação de estratégias
 
-Use `npx tsx scripts/simulate-dice.ts 1000 10000` para simular 15.000 partidas de 2 a 6 pessoas. O perfil rápido dá mais peso à distância. O perfil de ganho prioriza moedas. O terceiro perfil usa só o dado. Os perfis alternam os assentos com os mesmos sorteios. Na amostra, quem fechou a terceira volta venceu ou empatou em 7.824 partidas.
+Use `npx tsx scripts/simulate-dice.ts 1000 10000` para simular 15.000 partidas de 2 a 6 pessoas. O perfil rápido dá mais peso à distância. O perfil de ganho prioriza moedas. O terceiro perfil usa só o dado. Os perfis alternam os assentos com os mesmos sorteios. Na amostra com 36 casas, quem fechou a terceira volta venceu ou empatou em 7.815 partidas.
 
 Na versão 14, use `npm run simulate:circuit` para comparar quem anda sempre cinco casas, quem escolhe entre quatro e cinco e quem compara os ganhos das cinco opções. Outros perfis buscam o melhor resultado garantido, arriscam pelo maior prêmio ou mudam de estratégia conforme o placar. Os perfis só conhecem as possibilidades públicas de cada casa. As partidas alternam os assentos e dividem a vitória em caso de empate.
 

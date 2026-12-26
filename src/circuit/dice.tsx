@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, Dice1, Dice2, Dice3, Dice4, Dice5, Dice6, Dices, TrafficCone } from 'lucide-react'
-import { circuitLaps, circuitTiles, lapBonus, type CircuitMove } from '../../shared/circuit'
+import { ArrowLeft, ArrowRight, Dices, TrafficCone } from 'lucide-react'
+import { circuitLaps, routeOf, lapBonus, type CircuitMove } from '../../shared/circuit'
 import {
   paddleStop, paddleTargets, powers, previewTurn, statusOf, targets, type Power,
 } from '../../shared/circuit-events'
@@ -8,17 +8,18 @@ import type { Action, Player, Room } from '../../shared/game'
 import { chime } from '../audio'
 import type { Destination } from './board'
 import { condition, PowerBar } from './city'
+import { faces, Fold, Reopen } from './compact'
 import { cardEffect, cardUse, handChange, nextBalance, place, signed, stepsText, type Trip } from './explain'
 import { Odds, SpaceCard } from './space-card'
 import { Result } from './turn'
 
-const faces = [Dice1, Dice2, Dice3, Dice4, Dice5, Dice6]
 type Selection = { power?: Power; target?: string; shift?: -2 | 2 }
 type Picker = { kind: Power; player?: Player }
 
 function PaddleChoices({ room, player, arm }: {
   room: Room; player: Player; arm: (choice: Selection) => void
 }) {
+  const { tiles } = routeOf(room)
   const self = player === room.players[room.turn]
   const face = room.circuit!.city!.die!
   return <>
@@ -32,11 +33,11 @@ function PaddleChoices({ room, player, arm }: {
         const values = trip?.tile.outcomes.map(o => signed(nextBalance(room, trip, o).cash - player.cash))
         const total = values ? [...new Set(values)].join(' ou ') +
           (new Set(values).size === 1 && ['+1', '−1'].includes(values[0]) ? ' moeda' : ' moedas') :
-          stop >= circuitTiles.length ? '+' + lapBonus + ' pela volta' : 'Sem prêmio nem custo'
+          stop >= tiles.length ? '+' + lapBonus + ' pela volta' : 'Sem prêmio nem custo'
         return <button key={shift} data-shift={shift} disabled={stop < 0}
           onClick={() => arm({ power: 'paddle', target: player.id, shift })}>
           <span><Icon />{shift < 0 ? 'Recuar 2' : 'Avançar 2'}</span>
-          <span>{stop < 0 ? 'Não pode desfazer a volta' : circuitTiles[stop % circuitTiles.length].short}</span>
+          <span>{stop < 0 ? 'Não pode desfazer a volta' : tiles[stop % tiles.length].short}</span>
           {stop >= 0 && <span>{total}</span>}
         </button>
       })}
@@ -63,7 +64,7 @@ function PickPlayer({ room, picker, free, open, arm }: {
           row ? 'Gaste o Remo sem perder a jogada.' :
           'Você anda ' + stepsText(face) + (free ? ' e envia Trânsito.' : ' e gasta a carta ao confirmar.')}</p>
         <p>{cardEffect(kind)}</p>
-        <p className="space-detail">{cardUse(kind, free)}</p>
+        <p className="space-detail">{cardUse(kind, room, free)}</p>
         {choosing && !list.length && <p>Todos os outros peões já estão no trânsito ou têm Escudo.</p>}
       </>}
     </div>
@@ -80,6 +81,7 @@ function PickPlayer({ room, picker, free, open, arm }: {
 }
 
 function decision(room: Room, trip: Trip, choice: Selection, who?: Player) {
+  const { tiles } = routeOf(room)
   const { power, shift } = choice
   if (!power) return ''
   const use = handChange(trip, power)
@@ -87,14 +89,14 @@ function decision(room: Room, trip: Trip, choice: Selection, who?: Player) {
   if (power === 'jam') return who!.name + ' ganha até 2 moedas a menos na próxima jogada. ' + use
   if (power === 'paddle' && who && shift) {
     if (who === room.players[room.turn]) {
-      const original = circuitTiles[(who.pos + face) % circuitTiles.length].short
+      const original = tiles[(who.pos + face) % tiles.length].short
       return 'Você troca ' + original + ' por ' + trip.tile.short + '. ' + use
     }
     const stop = paddleStop(room, who, shift)
     const end = (who.laps ?? 0) + 1 >= circuitLaps
-    const reward = stop >= circuitTiles.length ? ' Ganha ' + lapBonus + ' moedas pela volta.' + (end ? ' A partida termina.' : '') :
+    const reward = stop >= tiles.length ? ' Ganha ' + lapBonus + ' moedas pela volta.' + (end ? ' A partida termina.' : '') :
       ' A casa não paga nem cobra.'
-    return who.name + (shift > 0 ? ' avança' : ' recua') + ' 2 casas e para ' + place(stop % circuitTiles.length) +
+    return who.name + (shift > 0 ? ' avança' : ' recua') + ' 2 casas e para ' + place(stop % tiles.length, routeOf(room)) +
       '.' + reward + ' ' + use
   }
   const effect = power === 'shield' ? 'Você evita perdas agora e bloqueia Trânsito e Remo até sua próxima vez.' :
@@ -109,6 +111,7 @@ export function DiceTurn({ room, id, disabled, moving, confirm, focus, rolled, i
 }) {
   const [choice, setChoice] = useState<Selection>({})
   const [picker, open] = useState<Picker>()
+  const [folded, fold] = useState(false)
   // Cada versão da sala monta um painel novo. Retomar um dado salvo não é outro lançamento.
   const [tumble] = useState(rolled)
   const current = room.players[room.turn]
@@ -124,7 +127,7 @@ export function DiceTurn({ room, id, disabled, moving, confirm, focus, rolled, i
   const steps = trip?.steps
   useLayoutEffect(() => {
     focus(to === undefined || steps === undefined ? undefined :
-      { to, steps, other: moved === undefined ? undefined : moved % circuitTiles.length })
+      { to, steps, other: moved === undefined ? undefined : moved % routeOf(room).length })
     return () => focus(undefined)
   }, [to, steps, moved, focus])
   useEffect(() => { if (tumble) chime('roll') }, [tumble])
@@ -140,13 +143,16 @@ export function DiceTurn({ room, id, disabled, moving, confirm, focus, rolled, i
     else arm({ power: key })
   }
   const free = !!trip && (shift && who === current ? previewTurn(room, face).freeJam : trip.freeJam) && targets(room).length > 0
+  const ready = mine && !face && !picker
   const action = trip && decision(room, trip, choice, who)
   const hint = free ? 'Trânsito grátis não gasta carta. Só cabe uma ação extra por turno.' :
     hand.length > 1 ? 'Você pode gastar uma carta por turno ou guardar as duas. Usar uma carta não custa moedas.' :
     'Você pode gastar a carta sem pagar moedas ou guardá-la para depois.'
   return <>
     <section className="play-card die-panel" aria-live="polite" data-die={face} inert={inspected !== undefined}
+      data-ready={ready || undefined} data-folded={folded || undefined}
       onKeyDown={(e) => { if (e.key === 'Escape') picker ? open(undefined) : arm({}) }}>
+      {folded && <Reopen title={trip?.tile.short ?? 'Vez de ' + current.name} face={face || undefined} open={() => fold(false)} />}
       {picker ? <PickPlayer {...{ room, picker, open, arm }} free={picker.kind === 'jam' && free} /> : <>
         <div className="die-info" key={power ?? 'plain'}>
           <div className="die-title">
@@ -156,19 +162,21 @@ export function DiceTurn({ room, id, disabled, moving, confirm, focus, rolled, i
               <h2>{trip ? <><span>{trip.tile.name}</span><span>{trip.tile.short}</span></> :
                 mine ? 'Sua vez' : 'Vez de ' + current.name}</h2>
             </div>
+            {!ready && <Fold close={() => fold(true)} />}
           </div>
-          {!trip && last && <Result last={last} me={id} />}
+          {!trip && last && <Result room={room} last={last} me={id} />}
           {!trip && !last && <p>Toque em qualquer casa para ver o que acontece ali. O dado decide quantas casas você anda.</p>}
           {note && <small>{note}</small>}
           {mine && action && <small>{action}</small>}
           {trip && <Odds {...{ room, id, trip, power }} />}
           {mine && (power === 'shield' || power === 'boat') && trip?.grant !== power &&
-            <p className="space-detail">{cardUse(power)}</p>}
+            <p className="space-detail">{cardUse(power, room)}</p>}
           {mine && !action && (hand.length > 0 || free) && <p className="space-detail">
             {face ? hint : 'Toque numa carta para conhecê-la. Depois do dado, você pode usar uma e ainda andar.'}
           </p>}
         </div>
         {mine && <>
+          {ready && note && <small className="ready-note">{note}</small>}
           {(hand.length > 0 || free) && <div className="die-actions">
             {hand.length > 0 && <PowerBar room={room} id={id} disabled={disabled} selected={power} use={select} free={free} />}
             {free && !hand.includes('jam') && <button className="city-target" disabled={disabled}

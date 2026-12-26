@@ -137,51 +137,57 @@ const winner = [...state.players].sort((a, b) => b.cash - a.cash || b.laps - a.l
 assert.equal(result.winner.id, winner.id)
 assert.deepEqual(result.winners, [result.winner])
 
-// Na sala nova, o lançamento e a chegada são confirmações diferentes dentro do mesmo turno.
-const diceRoom = await ana.post('create', { ...options, world: 'circuit', dice: true })
-const code = diceRoom.code
-const pair = await bia.post('join', { code })
-let current = await ana.post('act', request(pair, start))
-const throwDie = { type: 'rollDie' }
-await ana.post('act', request(current, advance(1)), 400)
-await bia.post('act', request(current, throwDie), 400)
-await ana.post('act', request(current, { ...throwDie, value: 6 }), 400)
-while (current.status === 'playing') {
-  const actor = [ana, bia][current.turn]
-  const command = request(current, throwDie)
-  const rolled = await actor.post('act', command)
-  const steps = rolled.circuit.city.die
-  assert.ok(Number.isInteger(steps) && steps >= 1 && steps <= 6)
-  assert.deepEqual(rolled.players, current.players)
-  assert.equal(rolled.deadline, current.deadline)
-  assert.equal(rolled.version, current.version + 1)
-  assert.equal(rolled.turn, current.turn)
-  assert.ok(!('draws' in rolled))
-  const n = current.circuit.last?.n ?? 0
-  let action = advance(steps)
-  if (n === 0) {
-    assert.deepEqual(await actor.post('join', { code }), rolled)
-    assert.deepEqual(await actor.post('act', command), rolled)
-    await actor.post('act', request(rolled, throwDie), 400)
-    await actor.post('act', request(rolled, advance(steps % 6 + 1)), 400)
-    action = { ...action, power: 'paddle', shift: 2, target: bia.id }
+async function playWithDie(circuitSize) {
+  // Na sala nova, o lançamento e a chegada são confirmações diferentes dentro do mesmo turno.
+  const diceRoom = await ana.post('create', { ...options, world: 'circuit', dice: true, circuitSize })
+  assert.equal(diceRoom.circuit.size, circuitSize)
+  const size = circuitSize ?? 24
+  const code = diceRoom.code
+  const pair = await bia.post('join', { code })
+  let current = await ana.post('act', request(pair, start))
+  const throwDie = { type: 'rollDie' }
+  await ana.post('act', request(current, advance(1)), 400)
+  await bia.post('act', request(current, throwDie), 400)
+  await ana.post('act', request(current, { ...throwDie, value: 6 }), 400)
+  while (current.status === 'playing') {
+    const actor = [ana, bia][current.turn]
+    const command = request(current, throwDie)
+    const rolled = await actor.post('act', command)
+    const steps = rolled.circuit.city.die
+    assert.ok(Number.isInteger(steps) && steps >= 1 && steps <= 6)
+    assert.deepEqual(rolled.players, current.players)
+    assert.equal(rolled.deadline, current.deadline)
+    assert.equal(rolled.version, current.version + 1)
+    assert.equal(rolled.turn, current.turn)
+    assert.ok(!('draws' in rolled))
+    const n = current.circuit.last?.n ?? 0
+    let action = advance(steps)
+    if (n === 0) {
+      assert.deepEqual(await actor.post('join', { code }), rolled)
+      assert.deepEqual(await actor.post('act', command), rolled)
+      await actor.post('act', request(rolled, throwDie), 400)
+      await actor.post('act', request(rolled, advance(steps % 6 + 1)), 400)
+      action = { ...action, power: 'paddle', shift: 2, target: bia.id }
+    }
+    if (n === 1) action = { ...action, power: 'paddle', shift: -2, target: bia.id }
+    const confirm = request(rolled, action)
+    current = await actor.post('act', confirm)
+    assert.equal(current.version, rolled.version + 1)
+    assert.equal(current.circuit.city.die, 0)
+    assert.equal(current.circuit.last.n, n + 1)
+    assert.equal(current.circuit.last.steps, steps)
+    assert.equal(current.circuit.last.to, (rolled.players[rolled.turn].pos + steps - (n === 1 ? 2 : 0)) % size)
+    if (!n) {
+      assert.equal(current.players[1].pos, 2)
+      assert.equal(current.players[1].cash, 20)
+      assert.deepEqual(await actor.post('act', confirm), current)
+    }
+    assert.ok(n < size * 3 * 2 + 1)
   }
-  if (n === 1) action = { ...action, power: 'paddle', shift: -2, target: bia.id }
-  const confirm = request(rolled, action)
-  current = await actor.post('act', confirm)
-  assert.equal(current.version, rolled.version + 1)
-  assert.equal(current.circuit.city.die, 0)
-  assert.equal(current.circuit.last.n, n + 1)
-  assert.equal(current.circuit.last.steps, steps)
-  assert.equal(current.circuit.last.to, (rolled.players[rolled.turn].pos + steps - (n === 1 ? 2 : 0)) % 24)
-  if (!n) {
-    assert.equal(current.players[1].pos, 2)
-    assert.equal(current.players[1].cash, 20)
-    assert.deepEqual(await actor.post('act', confirm), current)
-  }
-  assert.ok(n < 145)
+  assert.equal(current.deadline, null)
+  assert.deepEqual(await bia.post('join', { code }), current)
+  assert.ok(current.players.some(p => p.laps === 3))
 }
-assert.equal(current.deadline, null)
-assert.deepEqual(await bia.post('join', { code }), current)
-assert.ok(current.players.some(p => p.laps === 3))
+await playWithDie()
+await playWithDie(36)
 console.log('OK · Circuitos com e sem dado, convite, isolamento, retomada, sorteio e gravação única no D1 local.')

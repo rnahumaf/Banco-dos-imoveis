@@ -1,4 +1,4 @@
-import { circuitLaps, circuitTiles, lapBonus, type Outcome } from '../../shared/circuit'
+import { circuitLaps, landmarks, routeOf, lapBonus, type Outcome } from '../../shared/circuit'
 import {
   coffeeStop, events, offeredPower, powerStops, powers, prizeChange, statusOf, targets,
   type EventKey, type Power, type previewTurn,
@@ -13,6 +13,9 @@ export const reasons = [
   'Descoberta de uma orquídea', 'Aluguel dos binóculos', 'Venda da colheita', 'Foto dos botos',
   'Venda de cheiro-verde', 'Passagem de barco', 'Passeio de barco', 'Corrida de canoas',
   'Almoço no rio', 'Venda de bananas', 'Dança na festa', 'Venda de um cartão-postal',
+  'Visita guiada à Matriz', 'Leitura de histórias', 'Aluguel de guarda-sóis', 'Compra de uma tapioca',
+  'Venda de sorvete', 'Aluguel de bicicleta', 'Cuidado com as araras', 'Análise da água do rio',
+  'Proteção dos ninhos', 'Venda de açaí', 'Venda de fotos', 'Transporte de passageiros',
 ]
 
 export const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n)
@@ -20,18 +23,23 @@ export const coins = (n: number) => n + (Math.abs(n) === 1 ? ' moeda' : ' moedas
 export const stepsText = (n: number) => n + (n === 1 ? ' casa' : ' casas')
 const list = new Intl.ListFormat('pt-BR', { type: 'disjunction' })
 
-export function place(at: number, short = false) {
-  const feminine = [2, 4, 6, 8, 10, 13, 16, 21, 23].includes(at)
-  return (feminine || short && at === 19 ? 'na ' : 'no ') + (short ? circuitTiles[at].short : circuitTiles[at].name)
+function location(id: number, short = false) {
+  const feminine = [2, 4, 6, 8, 10, 13, 16, 21, 23, 24, 25, 26, 28, 29].includes(id)
+  return (feminine || short && id === 19 ? 'na ' : 'no ') + (short ? landmarks[id].short : landmarks[id].name)
 }
 
-export function refill(power: Power) {
-  return 'Ganhe outra ao parar ' + list.format(powerStops[power].map(at => place(at, power === 'paddle' && at !== 4))) + '.'
+export function place(at: number, route = routeOf({})) {
+  return location(route.ids[at])
 }
 
-export function cardUse(power: Power, free = false) {
+export function refill(power: Power, extended = false) {
+  const stops = powerStops[power].filter(id => extended || id < 24)
+  return 'Ganhe outra ao parar ' + list.format(stops.map(id => location(id, power === 'paddle' && id !== 4))) + '.'
+}
+
+export function cardUse(power: Power, room: Room, free = false) {
   if (free) return 'Você não gasta carta. Se enviar Trânsito, não pode usar outra ação neste turno.'
-  return 'A carta ' + powers[power].name + ' não volta sozinha. ' + refill(power)
+  return 'A carta ' + powers[power].name + ' não volta sozinha. ' + refill(power, room.circuit?.size === 36)
 }
 
 export function cardEffect(power: Power, dice = true) {
@@ -70,15 +78,16 @@ export function trafficRule(room: Room) {
 
 export function nextBalance(room: Room, trip: Trip, o: Outcome) {
   const actor = room.players[room.turn]
-  const lap = trip.bonus || (trip.to + (o.extra ?? 0) >= circuitTiles.length ? lapBonus : 0)
+  const size = routeOf(room).length
+  const lap = trip.bonus || (trip.to + (o.extra ?? 0) >= size ? lapBonus : 0)
   const end = !!lap && (actor.laps ?? 0) + 1 >= circuitLaps
-  return { lap, end, cash: actor.cash + o.coins + lap, stop: (trip.to + (o.extra ?? 0)) % circuitTiles.length }
+  return { lap, end, cash: actor.cash + o.coins + lap, stop: (trip.to + (o.extra ?? 0)) % size }
 }
 
 export function modifiers(room: Room, trip: Trip, power?: Power) {
   const state = statusOf(room, room.players[room.turn].id)
   const info: string[] = []
-  if (trip.swap) info.push('O Curupira trocou o efeito desta casa pelo de ' + circuitTiles[trip.source].name + '.')
+  if (trip.swap) info.push('O Curupira trocou o efeito desta casa pelo de ' + routeOf(room).tiles[trip.source].name + '.')
   if (state.omen === 'owl' && trip.title === 'Previsão') info.push('A coruja já revelou o resultado. Não haverá outro sorteio.')
   const protectedNow = power === 'shield' || state.omen === 'urutau'
   if (state.omen === 'urutau') info.push('O urutau impede perdas nesta jogada.')
@@ -136,15 +145,15 @@ const rules: Record<EventKey, string> = {
   forecast: 'A coruja já revelou o valor desta parada.',
 }
 
-export function eventRule(key: EventKey, source: number, outcome?: Outcome, trip?: Trip, boat = false) {
-  if (key === 'echo' || key === 'swap') return prizeChange(key, source) || rules[key]
+export function eventRule(key: EventKey, source: number, outcome?: Outcome, trip?: Trip, boat = false, route = routeOf({})) {
+  if (key === 'echo' || key === 'swap') return prizeChange(key, route.ids[source]) || rules[key]
   const ride = (outcome?.extra ?? 0) - (boat ? 2 : 0)
   if (trip && key === 'ghost') return 'A visagem faz seu peão andar mais ' + stepsText(ride) + '.'
   if (trip && key === 'tropical' && !ride) return 'Já há outro peão na praia. Você fica aqui.'
   if (trip && key === 'pink' && !ride) return 'Ninguém à frente nesta volta. Seu peão fica aqui.'
   if (key === 'matinta') {
-    const stop = coffeeStop(((trip?.to ?? source) + (outcome?.extra ?? 0)) % circuitTiles.length)
-    return 'Na próxima jogada, pare ' + place(stop) + ' para ganhar 2 moedas e avançar mais 3 casas.'
+    const stop = coffeeStop(((trip?.to ?? source) + (outcome?.extra ?? 0)) % route.length, route)
+    return 'Na próxima jogada, pare ' + place(stop, route) + ' para ganhar 2 moedas e avançar mais 3 casas.'
   }
   return rules[key]
 }

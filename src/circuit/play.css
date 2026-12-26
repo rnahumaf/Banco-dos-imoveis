@@ -56,7 +56,7 @@
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
-.die-panel > :is(.die-actions, .gold, .die-picks, .die-back), .space-card button, .story-card > :is(button, small, h2) {
+.die-panel > :is(.die-actions, .gold, .die-picks, .die-back), .space-card > .mint, .story-card > :is(button, small, h2) {
   flex: none;
 }
 .play-card > * + *, :is(.die-info, .picker-info, .space-info) > * + *, .story-card p + p {
@@ -67,7 +67,7 @@
   pointer-events: none;
 }
 .space-card:focus { outline: none }
-.space-card button {
+.space-card > .mint {
   margin-top: 13px;
   min-height: 46px;
   color: #07584f;
@@ -78,6 +78,22 @@
   color: #375761;
   font-size: 14px;
 }
+.space-reward {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f1ebff;
+  font-size: 15px;
+}
+.space-reward strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  color: #5d3197;
+  font-weight: 950;
+}
+.space-reward svg { width: 19px; height: 19px; flex: none }
+.space-reward p { line-height: 1.24 }
 .die-reason { display: block; margin-top: 2px }
 .die-panel .die-back { align-self: stretch }
 .die-panel .die-picks .die-back { color: #07584f; background: #d4f2e9 }

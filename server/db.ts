@@ -1,5 +1,5 @@
 import { act, expire, ranking, type Game, type Person, type Player } from '../shared/game'
-import { circuitLaps, circuitTiles, circuitWinners } from '../shared/circuit'
+import { circuitLaps, routeOf, circuitWinners } from '../shared/circuit'
 import { proposalsFor } from '../shared/proposals'
 import type { Account, ActionRequest, Home, Invite, Summary } from '../shared/api'
 
@@ -40,7 +40,7 @@ async function write(db: D1Database, entry: Entry, now: number) {
   if (game.circuit && game.status === 'playing') {
     const slots = game.circuit.city?.die === undefined ? 1 : 2
     const used = (game.circuit.last?.n ?? 0) * slots
-    const reserve = circuitTiles.length * circuitLaps * game.players.length * slots
+    const reserve = routeOf(game).length * circuitLaps * game.players.length * slots
     // Recuos podem prolongar a partida. Reserve inclusive todos os prazos automáticos restantes.
     const needed = slots === 2 ? used + reserve : used + 1
     if ((entry.draws?.length ?? 0) < needed) {

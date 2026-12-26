@@ -103,7 +103,7 @@ export function practice(fresh = false, expectedVersion?: number, avatar?: numbe
     const game = create(
       training,
       { id: training, name: 'Você' },
-      { name: 'Partida de treino', rounds: world ? 0 : 8, hours: 168, avatar, world, dice: world === 'circuit' },
+      { name: 'Partida de treino', rounds: world ? 0 : 8, hours: 168, avatar, world, ...(world === 'circuit' && { dice: true, circuitSize: 36 }) },
     )
     // Se o jogador escolher o animal de um dos colegas, esse colega assume a capivara.
     join(game, { id: 'bot1', name: 'Bia' }, avatar === 1 ? 0 : undefined)

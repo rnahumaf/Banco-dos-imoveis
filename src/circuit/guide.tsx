@@ -2,7 +2,7 @@ import { automaticSteps, circuitLaps, lapBonus, startingCoins } from '../../shar
 import { powers, type Power } from '../../shared/circuit-events'
 import { cardEffect, refill } from './explain'
 
-export function CircuitGuide({ close, city, dice }: { close: () => void; city: boolean; dice: boolean }) {
+export function CircuitGuide({ close, city, dice, extended }: { close: () => void; city: boolean; dice: boolean; extended: boolean }) {
   const cards: Power[] = dice ? ['paddle', 'jam', 'shield', 'boat'] : ['jam', 'shield', 'boat']
   return (
     <div className="stack">
@@ -12,7 +12,7 @@ export function CircuitGuide({ close, city, dice }: { close: () => void; city: b
       <p>Se o saldo empatar, vence quem andou mais. Se a distância também for igual, é empate.</p>
       <h3>Na sua vez</h3>
       {dice ? <>
-        <p>Toque em qualquer casa para consultar seus prêmios e custos. Isso não move o peão nem gasta a vez.</p>
+        <p>Toque em qualquer casa, mesmo na vez de outra pessoa. Você vê o prêmio, o custo e o que a carta faz, sem gastar sua vez.</p>
         <p>Jogue o dado uma vez. Se sair 3, você anda 3 casas. Antes de confirmar, pode usar uma carta além de andar.
           Toque na mesma carta de novo para desistir.</p>
       </> : <p>Toque em uma das cinco casas amarelas. Confira os prêmios e os custos. Você pode mudar de ideia até confirmar.</p>}
@@ -26,7 +26,7 @@ export function CircuitGuide({ close, city, dice }: { close: () => void; city: b
           <h3>{powers[key].name}</h3>
           <p>{cardEffect(key, dice)} {key === 'paddle' && 'Se mover outro peão, ele não ativa a casa, mas pode completar uma volta e ganhar ' + lapBonus + ' moedas. '}
             {key === 'jam' && 'O Trânsito não aumenta custos nem reduz o bônus de volta. No Aeroporto e na Arena, você pode enviá-lo sem gastar carta. Isso conta como sua ação extra. '}
-            {refill(key)} {key === 'paddle' && 'Se chegar usando o Remo, não recebe outro nessa mesma jogada.'}</p>
+            {refill(key, extended)} {key === 'paddle' && 'Se chegar usando o Remo, não recebe outro nessa mesma jogada.'}</p>
         </div>)}
         <h3>Dia e noite</h3>
         <p>Depois que todos jogam, o relógio avança 6 horas. Os prêmios podem mudar. Durante a Cidade submersa,

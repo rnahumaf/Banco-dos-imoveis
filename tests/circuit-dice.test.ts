@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { act, create, expire, HOUR, join, RuleError, type Game } from '../shared/game'
-import { circuitTiles, circuitWinners, lapBonus } from '../shared/circuit'
+import { circuitTiles, circuitWinners, lapBonus, routeOf } from '../shared/circuit'
 import { copiedPrize, inspectSpace, paddleTargets, previewTurn, statusOf, type Advance } from '../shared/circuit-events'
 
 const a = 'a', b = 'b'
-function play(pos = 0, other = 0, round = 1) {
-  const g = create('DADOS', { id: a, name: 'Ana' }, { world: 'circuit', name: 'Manaus', hours: 1, rounds: 0, dice: true })
+function play(pos = 0, other = 0, round = 1, circuitSize?: 36) {
+  const g = create('DADOS', { id: a, name: 'Ana' }, { world: 'circuit', name: 'Manaus', hours: 1, rounds: 0, dice: true, circuitSize })
   join(g, { id: b, name: 'Bia' })
   act(g, a, { type: 'start' }, 0)
   g.players[0].pos = pos
@@ -46,6 +46,66 @@ test('Consultar as 24 casas respeita o horário e não lança o dado, escolhe a�
       assert.deepEqual(g, pending)
     }
   }
+})
+
+test('Nas 36 casas, a consulta bate com a oferta e a chegada nos quatro horários', () => {
+  const route = routeOf(play(0, 0, 1, 36))
+  assert.equal(route.length, 36)
+  assert.equal(new Set(route.tiles.map(t => t.name)).size, 36)
+  assert.deepEqual([0, 12, 18, 30].map(i => route.tiles[i].short), ['Teatro', 'Ponta Negra', 'Jardim', 'Encontro'])
+  for (let round = 1; round <= 4; round++) {
+    for (let at = 0; at < route.length; at++) {
+      const g = play((at + 33) % 36, 0, round, 36)
+      g.circuit!.city!.players[a].hand = []
+      const before = structuredClone(g)
+      const shown = inspectSpace(g, at)
+      assert.deepEqual(g, before)
+      assert.equal(shown.tile.name, route.tiles[at].name)
+      roll(g, 3)
+      const trip = previewTurn(g, 3)
+      assert.deepEqual(inspectSpace(g, at), shown)
+      assert.equal(trip.grant, shown.grant)
+      assert.equal(trip.freeJam, shown.freeJam)
+      assert.deepEqual(shown.tile.outcomes.map(o => [o.event, o.coins]), trip.tile.outcomes.map(o => [o.event, o.coins]))
+      let draws = 0
+      act(g, a, { type: 'advance', steps: 3 }, 10, () => { draws++; return 0 })
+      const last = g.circuit!.last!
+      assert.equal(draws, Number(trip.tile.outcomes.length > 1))
+      assert.equal(last.to, at)
+      assert.deepEqual(last.result, trip.tile.outcomes[0])
+      assert.equal(last.granted, shown.grant)
+      assert.equal(g.players[0].pos, (at + (last.result.extra ?? 0)) % 36)
+      assert.equal(g.players[0].cash, 20 + last.result.coins + last.bonus)
+    }
+  }
+})
+
+test('O Remo troca a praia pela Lanchonete e abre espaço para Trânsito no circuito vertical', () => {
+  const g = play(9, 0, 1, 36)
+  g.circuit!.city!.players[a].hand.push('shield')
+  roll(g, 3)
+  assert.equal(previewTurn(g, 3).tile.short, 'Ponta Negra')
+  assert.equal(inspectSpace(g, 14).grant, 'jam')
+  const trip = previewTurn(g, 3, 'paddle', a, 2)
+  assert.equal(trip.grant, 'jam')
+  act(g, a, { type: 'advance', steps: 3, power: 'paddle', target: a, shift: 2 }, 10)
+  assert.equal(g.players[0].pos, 14)
+  assert.equal(g.players[0].cash, 18)
+  assert.deepEqual(statusOf(g, a).hand, ['shield', 'jam'])
+})
+
+test('Só cruzar a casa 36 dá o bônus, inclusive ao mover outro peão com Remo', () => {
+  const g = play(23, 35, 1, 36)
+  g.players[1].laps = 2
+  roll(g, 1)
+  act(g, a, { type: 'advance', steps: 1, power: 'paddle', target: b, shift: 2 }, 10)
+  assert.equal(g.players[0].pos, 24)
+  assert.equal(g.players[0].laps, 0)
+  assert.equal(g.players[1].pos, 1)
+  assert.equal(g.players[1].laps, 3)
+  assert.equal(g.players[1].cash, 20 + lapBonus)
+  assert.equal(g.status, 'finished')
+  assert.deepEqual(circuitWinners(g), [g.players[1]])
 })
 
 test('O cartão identifica a origem de cada prêmio da cidade submersa e da troca na feira', () => {

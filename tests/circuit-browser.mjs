@@ -17,7 +17,7 @@ const resume = async (page, state) => {
 }
 async function legacy(page) {
   const state = await practice(page)
-  state.circuit.city = { players: {} }
+  state.circuit = { city: { players: {} } }
   await resume(page, state)
   return state
 }
@@ -63,7 +63,11 @@ async function register(page, name) {
 }
 
 async function layout(page) {
-  await page.evaluate(async () => { await document.fonts.ready })
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    // No WebKit a mudança de orientação chega ao React depois do recálculo do CSS.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  })
   const issues = await page.evaluate(() => {
     let overflow = 0, clipped = 0, hidden = 0, small = 0
     for (const node of document.querySelectorAll('html, #root, .circuit-game')) {
@@ -206,7 +210,7 @@ async function closeGame(browser) {
     await button(page, 'Iniciar treino').tap()
     await turn(page, 0)
     const state = await practice(page)
-    state.circuit.city = { players: {} }
+    state.circuit = { city: { players: {} } }
     for (let i = 3; i < 6; i++) {
       const name = 'Participante de teste ' + i
       state.players.push({ ...state.players[1], id: 'bot' + i, name, color: i })
@@ -250,7 +254,7 @@ async function closeGame(browser) {
     assert.equal(next.version, end.version + 1)
     assert.equal(next.players[0].cash, 20)
     assert.equal(next.players[0].laps, 0)
-    assert.deepEqual(next.circuit, { city: { die: 0, players: {
+    assert.deepEqual(next.circuit, { size: 36, city: { die: 0, players: {
       treino: { hand: ['paddle'] }, bot1: { hand: ['paddle'] }, bot2: { hand: ['paddle'] },
     } } })
   } finally {
@@ -275,7 +279,7 @@ async function online(browser, dice = false) {
     const form = ana.getByRole('dialog', { name: 'Criar sala' })
     await form.getByLabel('Nome da sala').fill('Passeio')
     const created = await response(ana, 'create', () => button(form, 'Criar sala privada').click())
-    assert.deepEqual(created.circuit, { city: { players: {}, ...(dice && { die: 0 }) } })
+    assert.deepEqual(created.circuit, { ...(dice && { size: 36 }), city: { players: {}, ...(dice && { die: 0 }) } })
     const url = base + '/sala/' + created.code
     await bia.goto(url)
     await button(bia, 'Não tem conta? Cadastre-se').tap()
@@ -285,9 +289,18 @@ async function online(browser, dice = false) {
     await board(bia, started)
     if (dice) {
       assert.equal(await button(bia, 'Jogar dado').count(), 0)
+      await bia.locator('[data-space="14"]').tap()
+      const snack = bia.locator('[data-inspection="14"] [data-card="jam"]')
+      assert.match(await snack.innerText(), /prêmio cai em até 2 moedas/)
       const roll = await response(ana, 'act', () => button(ana, 'Jogar dado').click())
       const face = roll.circuit.city.die
       assert.ok(face >= 1 && face <= 6)
+      await bia.locator('[data-die="' + face + '"]').waitFor({ state: 'attached' })
+      assert.ok(await snack.isVisible())
+      await bia.locator('[data-space="19"]').tap()
+      assert.match(await bia.locator('[data-inspection="19"] [data-card="boat"]').innerText(), /avance mais 2 casas/)
+      await button(bia, 'Voltar à jogada').tap()
+      assert.ok(await bia.getByRole('img', { name: 'Dado ' + face }).isVisible())
       assert.equal(roll.turn, started.turn)
       assert.equal(roll.deadline, started.deadline)
       assert.deepEqual(roll.players, started.players)
@@ -375,7 +388,7 @@ async function nightActions(browser) {
     await button(page, 'Iniciar treino').tap()
     await turn(page, 0)
     const state = await practice(page)
-    state.circuit.city = { players: {} }
+    state.circuit = { city: { players: {} } }
     state.round = 4
     state.circuit.city.players.treino = { hand: ['shield', 'jam'] }
     await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key, state })
@@ -440,6 +453,7 @@ async function diceTraining(browser, options) {
 
     // Situação fictícia com canto noturno garantido e dois alvos além do próprio jogador.
     state.round = 4
+    state.players[0].pos = 6 // Três casas até o Igarapé.
     state.players[1].pos = 7
     state.circuit.city.die = 3
     state.circuit.city.players.treino.hand.push('jam')
@@ -452,13 +466,13 @@ async function diceTraining(browser, options) {
       await press(page.locator('[data-shift="' + amount + '"]'), touch)
     }
     await shift(0, -2)
-    assert.equal(await page.locator('[data-board-step]').getAttribute('data-space'), '1')
+    assert.equal(await page.locator('[data-board-step]').getAttribute('data-space'), '7')
     await press(paddle, touch)
     await shift(2, 2)
     await press(paddle, touch)
     await shift(1, -2)
     assert.deepEqual(await practice(page), state)
-    assert.equal(await page.locator('[data-board-step]').getAttribute('data-space'), '3')
+    assert.equal(await page.locator('[data-board-step]').getAttribute('data-space'), '9')
     await layout(page)
     await page.evaluate(measureMotion)
     await press(page.locator('[data-confirm]'), touch)
@@ -467,7 +481,7 @@ async function diceTraining(browser, options) {
     const end = await practice(page)
     assert.equal(end.players[1].pos, 5)
     assert.equal(end.players[1].cash, 20)
-    assert.equal(end.players[0].pos, 3)
+    assert.equal(end.players[0].pos, 9)
     assert.deepEqual(end.circuit.city.players.treino.hand, ['jam'])
     assert.equal(end.circuit.last.shift, -2)
     assert.equal(await page.locator('.story-scene').getAttribute('data-scene'), 'bird')
@@ -484,6 +498,7 @@ async function diceTraining(browser, options) {
     if (touch) for (const [width, height] of [[320, 568], [568, 320], [375, 667], [768, 1024], [390, 844]]) {
       await page.setViewportSize({ width, height })
       await layout(page)
+      assert.equal(await button(page, 'Recolher cartão').isVisible(), height > width)
       assert.ok(await next.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight))
       assert.ok(await page.locator('.circuit-board').evaluate(el => el.clientWidth === el.parentElement.clientWidth &&
         el.clientHeight === el.parentElement.clientHeight))
@@ -497,6 +512,103 @@ async function diceTraining(browser, options) {
     assert.equal(await page.locator('.story-card').count(), 0)
     await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).circuit.city.die > 0, key)
     return { loadMs, ...stats }
+  } finally {
+    await context.close()
+  }
+}
+
+async function verticalTraining(browser, options) {
+  const context = await browser.newContext({ ...options, reducedMotion: 'reduce' })
+  const touch = options.hasTouch
+  try {
+    const page = await open(context)
+    const tap = selector => press(page.locator(selector), touch)
+    const inspect = async at => {
+      await tap('[data-space="' + at + '"]')
+      const card = page.locator('[data-inspection="' + at + '"]')
+      await card.waitFor()
+      return card
+    }
+    await page.goto(base + '/treino')
+    await press(button(page, 'Iniciar treino'), touch)
+    await turn(page, 0)
+    const state = await practice(page)
+    assert.equal(state.circuit.size, 36)
+    assert.equal(await page.locator('[data-space][role="button"]').count(), 36)
+    assert.ok(await button(page, 'Jogar dado').isEnabled())
+    if (touch) {
+      for (const [width, height] of [[320, 568], [375, 667], [412, 915], [390, 844]]) {
+        await page.setViewportSize({ width, height })
+        await page.waitForFunction(() => {
+          const svg = document.querySelector('.circuit-board > svg')
+          return svg.clientWidth === innerWidth && svg.clientHeight === innerHeight && svg.viewBox.baseVal.height === innerHeight
+        })
+        await layout(page)
+        const fits = await page.locator('.circuit-board image').evaluate(image => {
+          // O desenho original mede 600 × 600. Somente as margens ultrapassam esse quadrado.
+          const matrix = image.getScreenCTM()
+          const start = new DOMPoint(0, 0).matrixTransform(matrix)
+          const end = new DOMPoint(600, 600).matrixTransform(matrix)
+          const tile = i => document.querySelector('[data-space="' + i + '"] > rect').getBoundingClientRect()
+          return Math.abs(start.x + end.x - innerWidth) < 1 && Math.abs(start.y + end.y - innerHeight) < 1 &&
+            Math.abs(matrix.a - matrix.d) < .001 && start.x >= tile(6).right && end.x <= tile(24).left &&
+            start.y >= tile(15).bottom && end.y <= tile(33).top
+        })
+        assert.ok(fits)
+        const visible = await page.locator('[data-space]').evaluateAll(nodes => nodes.filter(el => {
+          const box = el.getBoundingClientRect()
+          return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+        }).length)
+        assert.equal(visible, 36)
+      }
+    }
+    const offers = {
+      paddle: [1, 5, 10, 15, 20, 22, 29, 31], jam: [6, 13, 14, 16, 33],
+      shield: [11, 21, 28], boat: [19, 26, 35],
+    }
+    const effect = { paddle: /recue 2 casas/, jam: /prêmio cai em até 2 moedas/, shield: /não perde moedas/, boat: /avance mais 2 casas/ }
+    for (let i = 0; i < 36; i++) {
+      const card = await inspect(i)
+      assert.match(await card.innerText(), /moeda/)
+      const gift = Object.keys(offers).find(k => offers[k].includes(i))
+      const reward = card.locator('[data-card]')
+      if (gift) {
+        assert.equal(await reward.getAttribute('data-card'), gift)
+        assert.match(await reward.innerText(), effect[gift])
+      } else assert.equal(await reward.count(), 0)
+      if (touch) await button(card, 'Recolher cartão').tap()
+    }
+    if (touch) await tap('.space-card .card-reopen')
+    await press(button(page, 'Voltar à jogada'), touch)
+    assert.deepEqual(await practice(page), state)
+
+    state.players[0].pos = 9
+    state.circuit.city.die = 3
+    await resume(page, state)
+    const card = await inspect(14)
+    assert.match(await card.innerText(), /Com o Remo, avance 2 casas[\s\S]*20 para 18[\s\S]*Você ganha a carta Trânsito/)
+    await press(button(page, 'Voltar à jogada'), touch)
+    await tap('button[data-power="paddle"]')
+    await tap('[data-target="0"]')
+    await tap('[data-shift="2"]')
+    if (touch) {
+      await button(page, 'Recolher cartão').tap()
+      assert.match(await page.locator('.die-panel .card-reopen').innerText(), /Dado 3/)
+      await tap('.die-panel .card-reopen')
+    }
+    await layout(page)
+    assert.deepEqual(await practice(page), state)
+    await tap('[data-confirm]')
+    await button(page, 'Continuar').waitFor()
+    const result = await practice(page)
+    assert.equal(result.players[0].pos, 14)
+    assert.equal(result.players[0].cash, 18)
+    assert.deepEqual(result.circuit.city.players.treino.hand, ['jam'])
+    const story = await inspect(13)
+    assert.match(await story.innerText(), /Trânsito grátis/)
+    await press(button(page, 'Voltar à história'), touch)
+    assert.ok(await button(page, 'Continuar').isVisible())
+    assert.deepEqual(await practice(page), result)
   } finally {
     await context.close()
   }
@@ -520,6 +632,8 @@ async function inspectCards(browser, options) {
     await press(button(page, 'Iniciar treino'), touch)
     await turn(page, 0)
     const state = await practice(page)
+    delete state.circuit.size // Treino salvo na versão com dado e 24 casas.
+    await resume(page, state)
     assert.equal(await page.locator('[data-space][role="button"]').count(), 24)
     await tap('button[data-power="paddle"]')
     const info = page.locator('.picker-info')
@@ -601,7 +715,7 @@ async function airport(browser) {
     await button(page, 'Iniciar treino').tap()
     await turn(page, 0)
     const state = await practice(page)
-    state.players[0].pos = 1
+    state.players[0].pos = 7 // Seis casas até o Aeroporto.
     state.circuit.city.die = 6
     state.circuit.city.players.treino.hand = ['boat', 'shield']
     for (let i = 3; i < 6; i++) state.players.push({
@@ -635,6 +749,8 @@ async function run() {
   const metrics = {}
   const chrome = await chromium.launch({ channel: 'chrome', chromiumSandbox: true })
   try {
+    await verticalTraining(chrome, desktop)
+    await verticalTraining(chrome, mobile)
     await inspectCards(chrome, desktop)
     await inspectCards(chrome, mobile)
     metrics.dice = await diceTraining(chrome, desktop)
@@ -651,6 +767,7 @@ async function run() {
   }
   const safari = await webkit.launch()
   try {
+    await verticalTraining(safari, phone)
     await inspectCards(safari, phone)
     metrics.diceWebkit = await diceTraining(safari, phone)
     await airport(safari)

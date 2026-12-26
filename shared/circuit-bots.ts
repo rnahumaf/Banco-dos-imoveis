@@ -1,4 +1,4 @@
-import { bestCircuitStep, circuitRanking, circuitSteps, circuitTiles, lapBonus } from './circuit'
+import { bestCircuitStep, circuitRanking, circuitSteps, routeOf, lapBonus } from './circuit'
 import { paddleTargets, previewTurn, statusOf, targets, type Advance, type Table } from './circuit-events'
 
 export type Plan = 'rápido' | 'ganho' | 'seguro' | 'risco' | 'reativo' | number
@@ -25,7 +25,7 @@ function afterRoll(g: Table, steps: number, fast: boolean): Advance {
     const { power, target, shift } = action
     const trip = previewTurn(g, steps, power, target, shift)
     const scores = trip.tile.outcomes.map((o) => o.coins + trip.bonus +
-      (trip.to + (o.extra ?? 0) >= circuitTiles.length ? lapBonus : 0) +
+      (trip.to + (o.extra ?? 0) >= routeOf(g).length ? lapBonus : 0) +
       (fast ? .75 : .15) * (trip.steps + (o.extra ?? 0)))
     return scores.reduce((a, b) => a + b, 0) / scores.length + (target && target !== p.id ? .9 : 0) -
       (power ? .65 : 0)
@@ -55,7 +55,7 @@ export function planCircuit(g: Table, plan: Plan): Advance {
       : !trip.canJam && opponent && state.hand.includes('jam') ? 'jam' : undefined
     const { tile, to, bonus, canJam } = power ? previewTurn(g, steps, power) : trip
     const values = tile.outcomes.map((o) => o.coins + bonus +
-      (to + (o.extra ?? 0) >= circuitTiles.length ? lapBonus : 0))
+      (to + (o.extra ?? 0) >= routeOf(g).length ? lapBonus : 0))
     const value = plan === 'seguro' ? Math.min(...values) : plan === 'risco' ? Math.max(...values)
       : values.reduce((a, b) => a + b, 0) / values.length
     if (value >= best) {

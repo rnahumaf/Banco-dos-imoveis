@@ -35,7 +35,7 @@ export type CircuitMove = {
   notice?: string
 }
 // Ausente nas salas da V13, que continuam com as casas e os sorteios originais.
-export type Circuit = { last?: CircuitMove; city?: City }
+export type Circuit = { last?: CircuitMove; city?: City; size?: 36 }
 
 function stop(name: string, short: string, action: string, coins: number, text: string): CircuitTile {
   return { name, short, action, kind: coins > 0 ? 'gain' : 'cost', outcomes: [{ text, coins }] }
@@ -91,20 +91,54 @@ export const circuitTiles: CircuitTile[] = [
   stop('Banca de lembranças', 'Lembranças', 'Venda um cartão', 1, 'Você vendeu um cartão-postal.'),
 ]
 
+// Os números dos lugares são estáveis. A posição do peão é a ordem no percurso da sala.
+export const landmarks = [...circuitTiles,
+  stop('Igreja da Matriz', 'Matriz', 'Guie uma visita', 2, 'Você guiou uma visita à Matriz.'),
+  stop('Biblioteca Pública', 'Biblioteca', 'Conte uma história', 3, 'Você contou uma história sobre o rio.'),
+  luck('Praia da Lua', 'Praia da Lua', 'Alugue guarda-sóis',
+    ['Sol', 6, 'O sol apareceu e você alugou todos os guarda-sóis.'],
+    ['chuva', -2, 'Choveu e você pagou o transporte dos guarda-sóis.']),
+  stop('Café regional', 'Café', 'Compre uma tapioca', -1, 'Você comprou uma tapioca com queijo.'),
+  stop('Sorveteria', 'Sorveteria', 'Venda sorvete de açaí', 2, 'Você vendeu sorvete de açaí.'),
+  stop('Ciclovia da orla', 'Ciclovia', 'Alugue uma bicicleta', -2, 'Você alugou uma bicicleta para passear na orla.'),
+  stop('Viveiro de araras', 'Viveiro', 'Cuide das araras', 2, 'Você alimentou as araras.'),
+  stop('Laboratório do INPA', 'Laboratório', 'Examine a água do rio', 3, 'Você examinou uma amostra de água do rio.'),
+  luck('Lago das tartarugas', 'Lago', 'Ajude as tartarugas',
+    ['Ninhos', 7, 'Você encontrou os ninhos e ganhou um prêmio.'],
+    ['cerca', -2, 'Você pagou o conserto da cerca dos ninhos.']),
+  stop('Açaizal', 'Açaizal', 'Colha açaí', 2, 'Você vendeu uma cesta de açaí.'),
+  stop('Mirante do pôr do sol', 'Mirante', 'Venda fotografias', 3, 'Você vendeu fotos do pôr do sol.'),
+  luck('Cais das lanchas', 'Cais', 'Leve passageiros',
+    ['Lotação', 8, 'Todos os lugares da lancha foram vendidos.'],
+    ['motor', -3, 'O motor parou e você pagou o reparo.']),
+]
+function route(ids: number[]) {
+  return { ids, tiles: ids.map(id => landmarks[id]), length: ids.length }
+}
+const original = route(circuitTiles.map((_, id) => id))
+const vertical = route([
+  0, 1, 24, 25, 26, 27, 28, 29, 2, 3, 4, 5,
+  6, 7, 8, 9, 10, 11,
+  12, 13, 14, 30, 31, 32, 33, 34, 35, 15, 16, 17,
+  18, 19, 20, 21, 22, 23,
+])
+export const routeOf = (g: { circuit?: Circuit }) => g.circuit?.size === 36 ? vertical : original
+export type CircuitRoute = ReturnType<typeof routeOf>
+
 type Traveler = Pick<Player, 'pos' | 'laps'>
-export const circuitProgress = (p: Traveler) => (p.laps ?? 0) * circuitTiles.length + p.pos
+export const circuitProgress = (p: Traveler, size = circuitTiles.length) => (p.laps ?? 0) * size + p.pos
 export function previewCircuit(p: Traveler & Pick<Player, 'cash'>, steps: number) {
   check(circuitSteps.includes(steps), 'Escolha de 1 a 5 casas.')
   return previewDistance(p, steps)
 }
-export function previewDistance(p: Traveler & Pick<Player, 'cash'>, steps: number) {
+export function previewDistance(p: Traveler & Pick<Player, 'cash'>, steps: number, tiles = circuitTiles) {
   const next = p.pos + steps
-  const to = next % circuitTiles.length
-  const crossed = next >= circuitTiles.length
+  const to = next % tiles.length
+  const crossed = next >= tiles.length
   const bonus = crossed ? lapBonus : 0
   const laps = (p.laps ?? 0) + Number(crossed)
   const available = p.cash + bonus
-  let tile = circuitTiles[to]
+  let tile = tiles[to]
   // O aviso e a chegada usam o mesmo custo, inclusive quando faltam moedas.
   if (tile.outcomes.some((o) => o.coins < -available)) {
     const outcomes = tile.outcomes.map((o) => o.coins < -available
@@ -134,7 +168,7 @@ export function bestCircuitStep(player: Player, fast: boolean) {
 }
 
 function compare(a: Player, b: Player) {
-  return b.cash - a.cash || circuitProgress(b) - circuitProgress(a)
+  return b.cash - a.cash || (b.laps ?? 0) - (a.laps ?? 0) || b.pos - a.pos
 }
 export const circuitTie = (a: Player, b: Player) => compare(a, b) === 0
 export const circuitRanking = (g: Pick<Game, 'players'>) => [...g.players].sort(compare)

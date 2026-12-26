@@ -182,7 +182,7 @@ export type Room = Omit<Game, 'blocked' | 'rules' | 'proposalSeq' | 'proposalSen
   proposalSent?: boolean
   lastTurn?: TurnSummary
 }
-export type Options = { name: string; hours: number; rounds: number; avatar?: number; world?: 'manaus' | 'circuit'; dice?: boolean }
+export type Options = { name: string; hours: number; rounds: number; avatar?: number; world?: 'manaus' | 'circuit'; dice?: boolean; circuitSize?: 36 }
 export class RuleError extends Error {}
 export function check(test: unknown, message: string): asserts test {
   if (!test) throw new RuleError(message)
@@ -230,7 +230,10 @@ export function create(code: string, admin: Person, options: Options): Game {
     blocked: [],
     lots: {},
     ...(options.world === 'circuit'
-      ? { circuit: { city: { players: {}, ...(options.dice === true && { die: 0 }) } } }
+      ? { circuit: {
+          city: { players: {}, ...(options.dice === true && { die: 0 }) },
+          ...(options.dice === true && options.circuitSize === 36 && { size: 36 }),
+        } }
       : options.world === 'manaus'
         ? { manaus: newManaus() }
         : { market: createMarket() }),

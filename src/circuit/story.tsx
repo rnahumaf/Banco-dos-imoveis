@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MoonStar, Sun } from 'lucide-react'
-import { circuitTiles, type CircuitMove } from '../../shared/circuit'
+import { routeOf, type CircuitMove } from '../../shared/circuit'
 import { clockHour, events, night, powers, prizeChange, type EventKey, type Power } from '../../shared/circuit-events'
 import type { Room } from '../../shared/game'
 import { chime } from '../audio'
 import { Scene, type Landscape } from './scene'
 import { powerIcon, signed } from './city'
+import { Fold, Reopen } from './compact'
 import { cardEffect, coins, place, reasons, stepsText } from './explain'
 
 const tales: Record<EventKey, [Landscape, string]> = {
@@ -96,21 +97,22 @@ function outcome(last: CircuitMove, room: Room) {
 }
 
 function storyText(room: Room, last: CircuitMove, id: string) {
+  const route = routeOf(room)
   const { result, to, name, granted } = last
   const { active, die } = room.circuit!.city!
   const key = result.event
   if (!key) {
-    if (last.id !== id) return last.result.label ?? reasons[to]
+    if (last.id !== id) return last.result.label ?? reasons[route.ids[to]]
     const gain = granted && !last.power && !last.target ? ' ' + cardEffect(granted, die !== undefined) : ''
     return (last.power === 'shield' && result.coins === 0 ? 'O Escudo evitou o custo desta parada.' : result.text) + gain
   }
-  if (key === 'echo') return result.text.startsWith('Até amanhecer') ? result.text : prizeChange('echo', to) || tales.echo[1]
+  if (key === 'echo') return result.text.startsWith('Até amanhecer') ? result.text : prizeChange('echo', route.ids[to]) || tales.echo[1]
   if (key === 'rush' && die !== undefined)
     return 'A fila de carros dobrou a esquina. Na próxima jogada, tirar 4, 5 ou 6 no dado custa 2 moedas.'
   if (key === 'curupira') {
     const pos = room.players.find(p => p.id === last.id)!.pos
-    const first = circuitTiles[(pos + 1) % circuitTiles.length].short
-    const fifth = circuitTiles[(pos + 5) % circuitTiles.length].short
+    const first = route.tiles[(pos + 1) % route.length].short
+    const fifth = route.tiles[(pos + 5) % route.length].short
     return tales.curupira[1] + ' Parar em ' + first + ' dá o efeito de ' + fifth + ' e parar em ' + fifth + ' dá o de ' + first + '.'
   }
   const turn = (last.id === id ? 'você' : name) + ' jogar de novo'
@@ -123,7 +125,7 @@ function storyText(room: Room, last: CircuitMove, id: string) {
   if ((key === 'submerged' || key === 'snake') && active?.event !== key)
     return 'A noite terminou. A partir das 6h, as casas voltam a ter os prêmios e os custos de dia.'
   if (key === 'flock' && active?.at !== undefined)
-    return 'As araras pousaram ' + place(active.at) + '. A primeira pessoa que parar lá antes de ' + turn +
+    return 'As araras pousaram ' + place(active.at, route) + '. A primeira pessoa que parar lá antes de ' + turn +
       ' ganha 2 moedas e uma carona até o próximo canto.'
   if (key === 'tropical') return (result.extra ?? 0) > (last.power === 'boat' ? 2 : 0) ?
     'Um vulto passou pela janela. Como estava só na praia, ' + name + ' correu mais 2 casas.' :
@@ -148,6 +150,7 @@ export function Story({ room, id, dismiss }: { room: Room; id: string; dismiss: 
   const Hour = night(round) ? MoonStar : Sun
   const Icon = action && powerIcon[action]
   const dialog = useRef<HTMLElement>(null)
+  const [folded, fold] = useState(false)
   useLayoutEffect(() => { dialog.current?.focus({ preventScroll: true }) }, [])
   const title = event ? event === 'ship' ? 'O navio encantado' : events[event] :
     powers[action].name + (power || target ? ' em ação' : ' para guardar')
@@ -159,8 +162,9 @@ export function Story({ room, id, dismiss }: { room: Room; id: string; dismiss: 
   return <>
     <Scene scene={scene} event={event} />
     <section role="dialog" tabIndex={-1} ref={dialog} aria-labelledby="story-title" aria-describedby="story-body"
-      className="play-card story-card" data-effect={event ?? action} data-result={last.n}>
-      <small><Hour />{last.id !== id && last.name + ' · '}{circuitTiles[to].name} · {clockHour(round)}h</small>
+      className="play-card story-card" data-folded={folded || undefined} data-effect={event ?? action} data-result={last.n}>
+      {folded && <Reopen title={title} open={() => fold(false)} />}
+      <small><Hour />{last.id !== id && last.name + ' · '}{routeOf(room).tiles[to].name} · {clockHour(round)}h<Fold close={() => fold(true)} /></small>
       <h2 id="story-title">{title}</h2>
       <div id="story-body">
         {body && <p>{body}</p>}
@@ -168,11 +172,11 @@ export function Story({ room, id, dismiss }: { room: Room; id: string; dismiss: 
           {Icon && <Icon />}{last.notice}
         </p>}
         {!!result.extra && <p className="space-detail">{last.name} {power === 'boat' ?
-          'terminou a jogada ' : 'avançou mais ' + stepsText(result.extra) + ' e parou '}{place(actor.pos)}.</p>}
+          'terminou a jogada ' : 'avançou mais ' + stepsText(result.extra) + ' e parou '}{place(actor.pos, routeOf(room))}.</p>}
         {last.effects?.map(effect => {
           const q = room.players.find(p => p.id === effect.id)!
           if (!effect.steps && !effect.coins) return <p className="space-detail" key={q.id}>{q.name} voltou à casa de onde saiu.</p>
-          return <p className="space-detail" key={q.id}>{q.name} {effect.steps ? 'parou ' + place(q.pos) : ''}
+          return <p className="space-detail" key={q.id}>{q.name} {effect.steps ? 'parou ' + place(q.pos, routeOf(room)) : ''}
             {!!effect.coins && (effect.steps ? ' e ganhou ' : 'ganhou ') + coins(effect.coins)}.</p>
         })}
         <p className="story-coins"><i className="circuit-coin" />{outcome(last, room)}</p>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Flag, TrafficCone, Trophy } from 'lucide-react'
 import {
   circuitSteps,
-  circuitTiles,
+  circuitTiles, routeOf,
   circuitWinners,
   lapBonus,
   type CircuitMove,
@@ -34,14 +34,15 @@ function Chances({ tile, details = false }: { tile: CircuitTile; details?: boole
   )
 }
 
-export function Result({ last, me }: { last: CircuitMove; me: string }) {
-  const tile = circuitTiles[last.to]
+export function Result({ room, last, me }: { room: Room; last: CircuitMove; me: string }) {
+  const route = routeOf(room)
+  const tile = route.tiles[last.to]
   return (
     <div className="circuit-result" data-result={last.n}>
       <div>
         <b>{last.id === me ? 'Você' : last.name} · {tile.short}</b>
         <div>{last.automatic ? 'Jogada automática · ' : ''}
-          {detailOf(last) || (last.id === me ? last.result.text : last.result.label ?? reasons[last.to])}</div>
+          {detailOf(last) || (last.id === me ? last.result.text : last.result.label ?? reasons[route.ids[last.to]])}</div>
       </div>
       <div className="circuit-change">
         <Amount value={last.result.coins + last.bonus} />
@@ -137,7 +138,7 @@ export function Turn({ room, id, current, selected, moving, choose, confirm, dis
             </button>
           </>
         ) : last ? (
-          <Result last={last} me={id} />
+          <Result room={room} last={last} me={id} />
         ) : (
           <div className="circuit-intro">
             <b>{mine ? 'Toque em uma casa amarela.' : 'Aguarde a sua vez.'}</b>
@@ -162,7 +163,7 @@ export function Finish({ room, id, rematch }: Pick<Props, 'room' | 'id'> & { rem
       <Trophy />
       <h2 title={names}>{draw ? 'Empate entre ' + tied : id === winners[0].id ? 'Você venceu!' : names + ' venceu!'}</h2>
       <b>{winners[0].cash} {Math.abs(winners[0].cash) === 1 ? 'moeda' : 'moedas'}{tiedCoins && ' · Desempate pela distância'}</b>
-      {room.circuit?.last && <Result last={room.circuit.last} me={id} />}
+      {room.circuit?.last && <Result room={room} last={room.circuit.last} me={id} />}
       <button className="gold" onClick={rematch}>
         {room.code === training ? 'Jogar de novo' : 'Convidar para outra partida'}
       </button>

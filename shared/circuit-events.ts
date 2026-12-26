@@ -1,4 +1,4 @@
-import { circuitProgress, circuitSteps, circuitTiles, lapBonus, previewCircuit, previewDistance, type Circuit, type Outcome } from './circuit'
+import { circuitProgress, circuitSteps, circuitTiles, routeOf, lapBonus, previewCircuit, previewDistance, type Circuit, type Outcome } from './circuit'
 import { check, type Game, type Player } from './game'
 
 export const powers = {
@@ -46,8 +46,8 @@ export type Table = Pick<Game, 'players' | 'round' | 'turn'> & { circuit?: Circu
 const hours = [6, 12, 18, 0] as const
 export const clockHour = (round: number) => hours[(round - 1) % hours.length]
 export const night = (round: number) => [18, 0].includes(clockHour(round))
-export const isForest = (pos: number) => pos >= 9 && pos <= 14 && pos !== 10
-export const inCenter = (pos: number) => pos >= 21 || pos <= 2
+export const isForest = (pos: number) => (pos >= 9 && pos <= 14 && pos !== 10) || (pos >= 30 && pos <= 33)
+export const inCenter = (pos: number) => (pos >= 21 && pos <= 25) || pos <= 2
 export const overWater = (pos: number) => [3, 15, 17, 18, 19, 20].includes(pos)
 export const statusOf = (g: Table, id: string): CityPlayer => g.circuit?.city?.players[id] ?? { hand: [] }
 export const nextMove = (g: Table) => (g.circuit?.last?.n ?? 0) + 1
@@ -63,7 +63,7 @@ export function activeText(g: Table) {
     case 'snake': return 'Até amanhecer, quem parar na Ponte segue até o Igarapé.'
     case 'submerged': return 'Até amanhecer, o Porto dá 2 moedas e o Encontro das Águas dá 3.'
     case 'song': return 'O uirapuru canta. Os binóculos da Torre saem de graça.'
-    case 'flock': return 'Pare em ' + circuitTiles[active.at!].name + ' para ganhar 2 moedas e uma carona.'
+    case 'flock': return 'Pare em ' + routeOf(g).tiles[active.at!].name + ' para ganhar 2 moedas e uma carona.'
     case 'warning': return g.round === active.round ? 'Quem parar no Porto avança mais 4 casas.' : 'Na próxima rodada, o resgate no Porto leva você mais 4 casas.'
     case 'low': return 'A praia apareceu. O restaurante agora dá 4 moedas.'
     case 'spawn': return 'No Igarapé, no Mirante dos botos, no Encontro das Águas ou na Canoa, ganhe 2 moedas e avance mais 2 casas.'
@@ -72,12 +72,12 @@ export function activeText(g: Table) {
 }
 
 export const powerStops: Record<Power, number[]> = {
-  paddle: [1, 4, 9, 14, 17, 19], shield: [5, 16], jam: [8, 21], boat: [13, 23],
+  paddle: [1, 4, 9, 14, 17, 19, 27, 31], shield: [5, 16, 30], jam: [8, 21, 28], boat: [13, 23, 35],
 }
 const gifts = new Map((Object.keys(powerStops) as Power[]).flatMap(key => powerStops[key].map(at => [at, key] as const)))
 export function offeredPower(g: Table, pos: number): Power | undefined {
   if (!g.circuit?.city) return
-  const gift = gifts.get(pos)
+  const gift = gifts.get(routeOf(g).ids[pos])
   return gift === 'paddle' && g.circuit.city.die === undefined ? undefined : gift
 }
 function actionBalance(g: Table, pos: number, using?: Power) {
@@ -91,7 +91,7 @@ function actionBalance(g: Table, pos: number, using?: Power) {
   return { freeJam, spent, grant, hand }
 }
 
-const freeTraffic = (g: Table, pos: number) => !!g.circuit?.city && (pos === 10 || pos === 7)
+const freeTraffic = (g: Table, pos: number) => !!g.circuit?.city && [10, 7].includes(routeOf(g).ids[pos])
 
 export function targets(g: Table) {
   return g.players.filter((q, i) => i !== g.turn && !statusOf(g, q.id).jam && !statusOf(g, q.id).shield)
@@ -117,13 +117,14 @@ function single(key: EventKey, text: string, coins = 0, extra = 0) {
 
 // As escolhas extras vêm depois da parada. Nunca se resolve uma segunda casa.
 export function trailing(g: Table, actor: Player, to: number) {
-  const delta = (to + circuitTiles.length - actor.pos) % circuitTiles.length
-  const distance = delta === circuitTiles.length - 1 && g.circuit?.city?.die === 1 ? -1 : delta
-  const progress = (q: Player) => circuitProgress(q) + (q === actor ? distance : 0)
+  const size = routeOf(g).length
+  const delta = (to + size - actor.pos) % size
+  const distance = delta === size - 1 && g.circuit?.city?.die === 1 ? -1 : delta
+  const progress = (q: Player) => circuitProgress(q, size) + (q === actor ? distance : 0)
   return g.players.reduce((a, b) => progress(a) <= progress(b) ? a : b)
 }
-export function riverRide(pos: number) {
-  return circuitSteps.find((s) => overWater((pos + s) % circuitTiles.length)) ?? 0
+export function riverRide(pos: number, route = routeOf({})) {
+  return circuitSteps.find((s) => overWater(route.ids[(pos + s) % route.length])) ?? 0
 }
 
 export function copiedPrize(event: 'echo' | 'swap', pos: number) {
@@ -143,8 +144,10 @@ export function prizeChange(event: 'echo' | 'swap', pos: number) {
   return 'Até amanhecer, esta casa ' + change + ' moedas, como ' + from + '.'
 }
 
-function affected(g: Table, pos: number, active: Active): Offer | undefined {
-  const base = circuitTiles[pos]
+function affected(g: Table, at: number, active: Active): Offer | undefined {
+  const route = routeOf(g)
+  const pos = route.ids[at]
+  const base = route.tiles[at]
   switch (active.event) {
     case 'blackout':
       if (base.kind === 'luck') return single('dark', 'Sem prêmio nem prejuízo.')
@@ -172,8 +175,8 @@ function affected(g: Table, pos: number, active: Active): Offer | undefined {
       if (isForest(pos) && base.kind === 'cost') return single('calm', 'O Uirapuru protege você do custo.')
       break
     case 'flock':
-      if (pos === active.at) {
-        const hop = circuitSteps.find((n) => (pos + n) % 6 === 0) ?? 2
+      if (at === active.at) {
+        const hop = route.ids.indexOf(12) - at
         return single('taxi', 'As araras levam você mais ' + hop + (hop === 1 ? ' casa.' : ' casas.'), 2, hop)
       }
       break
@@ -203,8 +206,9 @@ function cityOffer(g: Table, pos: number, steps?: number): Offer | undefined {
     const change = affected(g, pos, active)
     if (change) return change
   }
-  const base = circuitTiles[pos].outcomes[0]
-  switch (pos) {
+  const route = routeOf(g)
+  const base = route.tiles[pos].outcomes[0]
+  switch (route.ids[pos]) {
     case 0:
       if (dark) return offer('Visagem', event('ghost', steps === undefined
         ? 'A visagem repete o número de passos do dado.'
@@ -245,7 +249,7 @@ function cityOffer(g: Table, pos: number, steps?: number): Offer | undefined {
       if (hour !== 12 && hour !== 0) break
       const next = g.players.filter((q) => q !== p && q.laps === p.laps && q.pos > pos).map((q) => q.pos - pos)
       const last = trailing(g, p, pos)
-      const ride = riverRide(last === p ? pos : last.pos)
+      const ride = riverRide(last === p ? pos : last.pos, route)
       return offer('Boto', event('pink', 'Alcance quem está à frente na mesma volta.', 2, next.length ? Math.min(...next) : 0),
         event('dolphin', 'Quem está atrás ganha carona até a água, se estiver a até 5 casas.', 3, last === p ? ride : 0))
     }
@@ -263,7 +267,7 @@ function cityOffer(g: Table, pos: number, steps?: number): Offer | undefined {
       break
     case 22:
       if (!active && dark) return offer('Apagão', event('blackout', 'Casas de sorte ficam sem prêmio nem perda.', 3), base)
-      if (!dark) return offer('Festival', event('festival', 'Todos no Centro ganham 3 moedas.', 3), circuitTiles[pos].outcomes[1])
+      if (!dark) return offer('Festival', event('festival', 'Todos no Centro ganham 3 moedas.', 3), route.tiles[pos].outcomes[1])
       break
   }
 }
@@ -274,15 +278,15 @@ function chant() {
     event('matinta', 'Na próxima vez, sirva café para ganhar carona.', 2), owl())
 }
 
-export function coffeeStop(pos: number) {
-  return circuitSteps.map((s) => (pos + s) % circuitTiles.length)
-    .find((at) => [1, 5, 8, 11, 14, 16, 20, 21].includes(at))!
+export function coffeeStop(pos: number, route = routeOf({})) {
+  return circuitSteps.map((s) => (pos + s) % route.length)
+    .find((at) => [1, 5, 8, 11, 14, 16, 20, 21, 27, 32].includes(route.ids[at]))!
 }
 
 // Uma consulta não simula uma jogada. Sem um destino, não há previsão da coruja,
 // gasto de ação, ajuste por saldo ou bônus de volta. O destino real usa previewTurn.
 export function inspectSpace(g: Table, pos: number) {
-  const base = circuitTiles[pos]
+  const base = routeOf(g).tiles[pos]
   check(Number.isInteger(pos) && base, 'Casa desconhecida.')
   const offer = g.circuit?.city && cityOffer(g, pos)
   return {
@@ -294,6 +298,7 @@ export function inspectSpace(g: Table, pos: number) {
 export function previewTurn(g: Table, steps: number, power?: Power, target?: string, shift?: -2 | 2) {
   const p = g.players[g.turn]
   const city = g.circuit?.city
+  const { tiles, length } = routeOf(g)
   const dice = city?.die !== undefined
   if (dice) check(city.die && city.die === steps, 'Jogue o dado e use o número sorteado.')
   let distance = steps
@@ -305,25 +310,25 @@ export function previewTurn(g: Table, steps: number, power?: Power, target?: str
     if (q === p) distance += shift
     else {
       // A prévia de caronas coletivas já considera o peão deslocado, sem alterar a sala.
-      const moved = { ...q, pos: stop % circuitTiles.length, laps: (q.laps ?? 0) + Math.floor(stop / circuitTiles.length) }
+      const moved = { ...q, pos: stop % length, laps: (q.laps ?? 0) + Math.floor(stop / length) }
       g = { ...g, players: g.players.map((player) => player === q ? moved : player) }
     }
   } else check(shift === undefined, 'Escolha o Remo para mover um peão.')
-  const move = dice ? previewDistance(p, distance) : previewCircuit(p, steps)
+  const move = dice ? previewDistance(p, distance, tiles) : previewCircuit(p, steps)
   const { to, bonus } = move
   const state = statusOf(g, p.id)
   const swap = state.omen === 'curupira' && (distance === 1 || distance === 5)
-  const source = swap ? (p.pos + 6 - distance) % circuitTiles.length : to
-  const base = circuitTiles[source]
+  const source = swap ? (p.pos + 6 - distance) % length : to
+  const base = tiles[source]
   const offer = city && cityOffer(g, source, swap ? 6 - distance : steps)
   let title = swap ? base.short : offer?.title
   let outcomes = offer?.outcomes ?? base.outcomes
   if (state.omen === 'owl' && state.prediction !== undefined && outcomes.length === 2) {
     const possible = circuitSteps.filter((s) => {
-      const pos = (p.pos + s) % circuitTiles.length
-      return (cityOffer(g, pos, s)?.outcomes ?? circuitTiles[pos].outcomes).length === 2
+      const pos = (p.pos + s) % length
+      return (cityOffer(g, pos, s)?.outcomes ?? tiles[pos].outcomes).length === 2
     })
-    const first = possible.find((s) => circuitTiles[(p.pos + s) % circuitTiles.length].kind === 'luck') ?? possible[0]
+    const first = possible.find((s) => tiles[(p.pos + s) % length].kind === 'luck') ?? possible[0]
     if (dice || steps === first) {
       title = 'Previsão'
       const known = outcomes[state.prediction]
@@ -339,7 +344,7 @@ export function previewTurn(g: Table, steps: number, power?: Power, target?: str
   const discounts = outcomes.map(o => state.jam && !protectedNow ? Math.max(0, Math.min(2, o.coins)) : 0)
   const tile = city ? { ...move.tile, action: base.action, outcomes: outcomes.map((o, i) => {
     const ride = (o.extra ?? 0) + extra
-    const crossing = !bonus && to + ride >= circuitTiles.length
+    const crossing = !bonus && to + ride >= length
     const change = o.coins - discounts[i] - fee
     const coins = Math.max(protectedNow ? 0 : -p.cash - (crossing ? lapBonus : bonus), change)
     if (coins > change && !protectedNow) limited = true
