@@ -166,6 +166,14 @@ dialog,
     linear-gradient(180deg, #e5fff72e, transparent 40%),
     url(/baia.webp) center / 100% 100% no-repeat #bdf2f0;
 }
+.opening {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 25px var(--display);
+  color: #114450;
+}
 .playing:before {
   background:
     linear-gradient(#d0f4ef22, #ccf5f29c),

@@ -5,6 +5,7 @@ import { handleProposal, proposalsFor, pruneProposals, type Proposal, type Propo
 import { changeDoor, chooseWork, performWork, quoteWork } from './venues'
 import type { CityAction, Manaus } from './manaus/model'
 import { legacyRank } from './manaus/projects'
+import { automaticSteps, circuitRanking, moveCircuit, startingCoins, type Circuit } from './circuit'
 import {
   actManaus,
   appraisalManaus,
@@ -118,6 +119,7 @@ export type Player = Person & {
   avatar?: number
   cash: number
   pos: number
+  laps?: number
   out: boolean
   debt?: number
   stamps?: number[]
@@ -143,6 +145,7 @@ export type Game = {
   lots: Record<number, Lot>
   market?: Market
   manaus?: Manaus
+  circuit?: Circuit
   proposals?: Proposal[]
   proposalSeq?: number
   proposalSends?: Record<string, number>
@@ -151,7 +154,7 @@ export type Game = {
   walk?: Walk
   race?: Race
   report?: Report
-  stage: 'explore' | 'challenge' | 'roll' | 'buy' | 'route' | 'manage' | 'rent'
+  stage: 'explore' | 'challenge' | 'roll' | 'buy' | 'route' | 'manage' | 'rent' | 'advance'
   improved: boolean
   deadline: number | null
   last: Trip | null
@@ -160,6 +163,7 @@ export type Game = {
   logSeq?: number
 }
 export type Action =
+  | { type: 'advance'; steps: number }
   | CityAction
   | StreetAction
   | ProposalAction
@@ -176,7 +180,7 @@ export type Room = Omit<Game, 'blocked' | 'rules' | 'proposalSeq' | 'proposalSen
   proposalSent?: boolean
   lastTurn?: TurnSummary
 }
-export type Options = { name: string; hours: number; rounds: number; avatar?: number; world?: 'manaus' }
+export type Options = { name: string; hours: number; rounds: number; avatar?: number; world?: 'manaus' | 'circuit' }
 export class RuleError extends Error {}
 export function check(test: unknown, message: string): asserts test {
   if (!test) throw new RuleError(message)
@@ -204,9 +208,9 @@ export function view(game: Game, id: string, version: number): Room {
   }
 }
 export function create(code: string, admin: Person, options: Options): Game {
-  check(options.world === undefined || options.world === 'manaus', 'Mapa desconhecido.')
+  check(options.world === undefined || options.world === 'manaus' || options.world === 'circuit', 'Mapa desconhecido.')
   check(periods.includes(options.hours), 'Confira o prazo por turno.')
-  if (options.world !== 'manaus') check(lengths.includes(options.rounds), 'Confira o número de rodadas.')
+  if (!options.world) check(lengths.includes(options.rounds), 'Confira o número de rodadas.')
   check(
     typeof options.name === 'string' && options.name.trim() && options.name.length <= 40,
     'Use de 1 a 40 caracteres no nome da sala.',
@@ -216,16 +220,20 @@ export function create(code: string, admin: Person, options: Options): Game {
     name: options.name.trim(),
     admin: admin.id,
     hours: options.hours,
-    rounds: options.world === 'manaus' ? 0 : options.rounds,
+    rounds: options.world ? 0 : options.rounds,
     round: 1,
     status: 'lobby',
     players: [],
     rules: {},
     blocked: [],
     lots: {},
-    ...(options.world === 'manaus' ? { manaus: newManaus() } : { market: createMarket() }),
+    ...(options.world === 'circuit'
+      ? { circuit: {} }
+      : options.world === 'manaus'
+        ? { manaus: newManaus() }
+        : { market: createMarket() }),
     turn: 0,
-    stage: options.world === 'manaus' ? 'explore' : 'roll',
+    stage: options.world === 'circuit' ? 'advance' : options.world === 'manaus' ? 'explore' : 'roll',
     improved: false,
     deadline: null,
     last: null,
@@ -244,13 +252,15 @@ export function join(g: Game, user: Person, avatar?: number) {
   check(g.status === 'lobby', 'Esta partida já começou.')
   check(g.players.length < 6, 'A sala já tem seis jogadores.')
   const color = colors.findIndex((_, i) => !g.players.some((p) => p.color === i))
-  const player: Player = { id: user.id, name: user.name, cash: g.manaus ? 620 : 1800, pos: 0, out: false, color }
+  const cash = g.circuit ? startingCoins : g.manaus ? 620 : 1800
+  const player: Player = { id: user.id, name: user.name, cash, pos: 0, out: false, color }
+  if (g.circuit) player.laps = 0
   if (avatar !== undefined) player.avatar = checkedAvatar(avatar)
   g.players.push(player)
   g.rules[user.id] = { ...defaults }
   log(g, user.name + ' entrou na sala.')
 }
-type Assets = Pick<Game, 'lots' | 'players' | 'market' | 'manaus'>
+type Assets = Pick<Game, 'lots' | 'players' | 'market' | 'manaus' | 'circuit'>
 export function holdings(g: Assets, id: string) {
   return Object.keys(g.lots)
     .map(Number)
@@ -261,6 +271,7 @@ export function worth(g: Assets, p: Player) {
   return p.cash - (p.debt ?? 0) + holdings(g, p.id).reduce((sum, i) => sum + value(g, i), 0)
 }
 export function ranking(g: Assets) {
+  if (g.circuit) return circuitRanking(g)
   if (g.manaus) return [...g.players].sort((a, b) => legacyRank(g, b.id) - legacyRank(g, a.id))
   return [...g.players].sort(
     (a, b) => Number(a.out) - Number(b.out) || worth(g, b) - worth(g, a) || b.cash - a.cash,
@@ -1110,6 +1121,12 @@ function applyAction(g: Game, id: string, action: Action, now: number, pick: (n:
     member.avatar = checkedAvatar(action.avatar)
     return
   }
+  if (g.circuit && action.type !== 'start' && action.type !== 'kick') {
+    check(action.type === 'advance' && Object.keys(action).length === 2, 'Escolha apenas quantas casas avançar.')
+    check(g.status === 'playing' && g.players[g.turn].id === id, 'Aguarde a sua vez.')
+    check(g.deadline !== null && now < g.deadline, 'O prazo deste turno terminou.')
+    return moveCircuit(g, action.steps, now, pick)
+  }
   if (action.type === 'propose' || action.type === 'respond') return handleProposal(g, id, action, now)
   if (action.type === 'rules') {
     const r = action.rules
@@ -1128,6 +1145,7 @@ function applyAction(g: Game, id: string, action: Action, now: number, pick: (n:
   }
   if (action.type === 'kick') {
     check(g.admin === id && id !== action.target, 'Só quem criou a sala pode remover outros jogadores.')
+    check(!g.circuit || g.status === 'lobby', 'Só é possível remover alguém antes da partida.')
     const i = g.players.findIndex((p) => p.id === action.target)
     check(i >= 0, 'Jogador ausente.')
     const creditor = g.stage === 'rent' && g.lots[g.players[g.turn].pos]?.owner === action.target
@@ -1153,7 +1171,8 @@ function applyAction(g: Game, id: string, action: Action, now: number, pick: (n:
     check(g.players.length >= 2, 'Convide pelo menos mais uma pessoa.')
     g.status = 'playing'
     g.deadline = now + g.hours * HOUR
-    log(g, 'Partida iniciada. Cada jogador recebeu ' + money(g.players[0].cash) + '.')
+    const balance = g.circuit ? startingCoins + ' moedas' : money(g.players[0].cash)
+    log(g, 'Partida iniciada. Cada jogador recebeu ' + balance + '.')
     if (g.manaus) startManaus(g)
     return
   }
@@ -1264,6 +1283,11 @@ export function expire(g: Game, now: number, pick = random) {
   }
   while (g.status === 'playing' && g.deadline !== null && g.deadline <= now) {
     const deadline = g.deadline
+    if (g.circuit) {
+      moveCircuit(g, automaticSteps, deadline, pick, true)
+      turns++
+      continue
+    }
     const p = g.players[g.turn],
       rule = g.rules[p.id]
     if (g.stage === 'challenge' && g.race && !g.race.closed) break

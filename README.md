@@ -1,8 +1,41 @@
-# Banco dos Imóveis · Legado de Manaus
+# Banco dos Imóveis · Manaus
 
-[Jogue no navegador](https://bancodosimoveis.pages.dev). O [treino em 3D](https://bancodosimoveis.pages.dev/treino) funciona sem conta e fica salvo no navegador. Nas salas online, cada participante usa uma conta com e-mail e senha.
+[Jogue com amigos](https://bancodosimoveis.pages.dev) ou [treine sem conta](https://bancodosimoveis.pages.dev/treino) com Bia e Caio.
 
-## Como vencer
+**Quem tiver mais moedas quando alguém completar três voltas vence.** Em caso de empate, ganha quem mais avançou no percurso inteiro. Se a distância também for igual, a vitória fica empatada.
+
+## Na sua vez
+
+1. Você começa com **20 moedas** no Teatro Amazonas. Toque em uma das cinco casas amarelas ou escolha uma linha da lista. O número mostra quantas casas você vai andar.
+2. Veja quanto pode ganhar ou perder. No Igarapé, por exemplo, a cheia rende 8 moedas e a vazante custa 2. Os dois resultados têm a mesma chance. Você só pode perder as moedas que tem. Para mudar de ideia, toque em outra casa.
+3. Confirme em **Ir 3 casas**, por exemplo. Seu peão avança no sentido horário e só vale o evento da chegada. O placar muda e o próximo jogador assume a vez.
+
+Cada volta vale **8 moedas**, mesmo se você passar direto pelo Teatro. Quem fecha a terceira volta recebe o bônus e o resultado da casa antes da contagem final. A partida acaba ali, sem completar a rodada.
+
+O tabuleiro tem 24 casas. Saia do Centro Histórico, suba até a Ponta Negra, passe pelo Jardim Botânico e pela Reserva Ducke e desça até o Encontro das Águas. Para ver de perto, afaste dois dedos ou use **Aproximar**. Arraste o mapa e toque em **Ver tudo** para voltar.
+
+## Jogar com amigos
+
+1. Selecione **Criar sala**. Escolha o prazo de cada turno, de uma hora a sete dias.
+2. Copie o link ou use **Convidar**. Para mandar convites por e-mail, confirme seu endereço no perfil. Quem abrir o link pode entrar com uma conta existente ou criar uma.
+3. Escolha seu personagem na sala de espera. Antes da partida, quem criou a sala pode remover um participante e impedir seu retorno. Com duas a seis pessoas, já pode iniciar o jogo.
+4. Cada pessoa pode fechar a página e voltar na sua vez. Se o prazo acabar, o jogo avança 4 casas por ela. O servidor grava a chegada, o saldo e o próximo turno juntos. Reabrir a sala mantém o resultado.
+5. Abra **Minhas salas** para retomar o jogo. O perfil guarda os resultados, as pessoas com quem você jogou e os amigos que marcou com estrela.
+
+Em **Seu personagem**, toque na capivara, na arara, na onça, na tartaruga, no macaco ou no boto. Você pode trocar de ideia até a partida começar. Duas pessoas podem escolher o mesmo animal e se distinguir pela cor do lenço. A escolha mantém as mesmas regras para todos.
+
+No treino, escolha o personagem antes de começar ou reiniciar. Ao retomar uma partida salva, você continua com o personagem daquela partida.
+
+Cada link contém o código de acesso de uma sala privada. Compartilhe-o apenas com os convidados. As partidas não têm valor monetário real.
+
+## Partidas anteriores
+
+O circuito é o tabuleiro das novas salas. Cada sala anterior continua no seu mapa, com as regras originais. Os treinos do circuito, do [Legado de Manaus](https://bancodosimoveis.pages.dev/treino/legado) e do [tabuleiro clássico](https://bancodosimoveis.pages.dev/treino/classico) têm salvamentos separados. A tela inicial oferece a retomada dos treinos antigos já salvos no navegador.
+
+<details>
+<summary>Guia do Legado de Manaus da V12</summary>
+
+### Como vencer
 
 Toque em **Legado**, junto à localização. A cidade reconhece serviços entregues em quatro dimensões. Complete ao menos um projeto de cada linha.
 
@@ -17,7 +50,7 @@ Um ciclo termina depois que todos jogam. A comunidade reconhece os projetos entr
 
 Cada projeto exige três etapas presenciais. Você pode avançar uma etapa por projeto a cada ciclo. A segunda etapa ocupa o trabalho do turno. Cada pessoa pode ajudar um projeto de outro jogador uma vez, reduzindo a despesa dele. A ficha informa os custos, os efeitos e os pagamentos previstos após o reconhecimento.
 
-## Primeiro turno no Largo
+### Primeiro turno no Largo
 
 1. Você começa com R$ 620 no Largo de São Sebastião. Cada turno traz **8 pontos de deslocamento e 4 de ação (PA)**. Toque em **Ações aqui** e converse com Lídia sobre o casarão. Entrar, conversar, ver preços e comparar caminhos é grátis.
 2. Abra **Cultura · Café cultural do casarão**. Reunir os artistas custa R$ 45 e 1 PA. No ciclo seguinte, procure a oficina do Teatro para montar o palco. A terceira etapa leva o sarau à pousada do Centro.
@@ -27,7 +60,7 @@ Cada projeto exige três etapas presenciais. Você pode avançar uma etapa por p
 
 Comprar e ampliar custam 2 PA. Vender, trabalhar, participar de uma atividade, enviar uma proposta e aceitar uma troca custam 1 PA cada. Você pode trabalhar uma vez e fazer uma atividade por turno. Há um envio de proposta por ciclo. Consultar, recusar ou cancelar é grátis.
 
-## Como a cidade afeta a partida
+### Como a cidade afeta a partida
 
 As avenidas Constantino Nery, Djalma Batista e das Torres e a orla orientam o mapa. Os trajetos locais aparecem ao escolher um destino. Toque no custo do caminho para comparar opções. O expresso cobra passagem e reduz o deslocamento por terra. São 46 paradas, 30 negócios e 78 ligações, 13 delas de barco. A cheia abre duas passagens fluviais. A Reserva Ducke e o Jardim Botânico oferecem pesquisa e conservação.
 
@@ -37,23 +70,9 @@ A população de cada bairro habitável começa com cem moradores simulados. A o
 
 Arraste o mapa e use a roda do mouse ou dois dedos para ajustar o zoom. Toque no nome **Manaus** para ver a cidade inteira. O botão de mira volta ao personagem. A bússola abre as propostas, a ajuda e os volumes de música e efeitos. A trilha original **Correnteza** acompanha a partida. O ambiente muda com o movimento, a chuva e a vegetação.
 
-## Jogar com amigos
+Em **Regras automáticas**, defina a reserva de caixa e as opções de compra e ampliação. Só você vê seus limites. Ao vencer o prazo, o jogo pode concluir uma ação econômica na sua parada se você já começou a jogar. Se ninguém agir durante um ciclo inteiro, ele passa sem gerar renda.
 
-1. Selecione **Criar sala**. Escolha o prazo de cada turno, de uma hora a sete dias.
-2. Copie o link ou use **Convidar**. Para mandar convites por e-mail, confirme seu endereço no perfil. Quem abrir o link pode entrar com uma conta existente ou criar uma.
-3. Escolha seu personagem na sala de espera. Quem criou a sala pode iniciar a partida com duas a seis pessoas, remover um participante e impedir seu retorno.
-4. Em **Regras automáticas**, defina a reserva de caixa e as opções de compra e ampliação. Só você vê seus limites. Ao vencer o prazo, o jogo pode concluir uma ação econômica na sua parada se você já começou a jogar. Se ninguém agir durante um ciclo inteiro, ele passa sem gerar renda.
-5. Abra **Minhas salas** para retomar o jogo. O perfil guarda os resultados, as pessoas com quem você jogou e os amigos que marcou com estrela.
-
-Em **Seu personagem**, toque na capivara, na arara, na onça, na tartaruga, no macaco ou no boto. Você pode trocar de ideia até a partida começar. Duas pessoas podem escolher o mesmo animal e se distinguir pela cor do lenço. A escolha mantém as mesmas regras para todos.
-
-No treino, escolha o personagem antes de começar ou reiniciar. Ao retomar uma partida salva, você continua com o personagem daquela partida.
-
-Cada link contém o código de acesso de uma sala privada. Compartilhe-o apenas com os convidados. As partidas não têm valor monetário real.
-
-## Partidas anteriores
-
-As salas novas abrem em Manaus. Salas antigas continuam com o mapa e as regras de origem. O [treino clássico](https://bancodosimoveis.pages.dev/treino/classico) e o treino de Manaus usam registros separados no navegador. Quando há um treino antigo salvo, a abertura oferece um atalho para retomá-lo.
+</details>
 
 <details>
 <summary>Guia do tabuleiro clássico até a V11</summary>
@@ -156,7 +175,7 @@ Todo imóvel começa com uma estrela. O aluguel básico equivale a 25% do preço
 
 ### Mercado e propostas
 
-Em salas novas, cada parada confirmada aumenta a procura no bairro e no setor do imóvel. Negócios, Cultura e Lazer têm ciclos próprios. Estabelecimentos do mesmo setor no mesmo bairro disputam público. Uma parada de outro jogador pode melhorar o resultado de um investimento seu, e uma nova loja concorrente pode reduzi-lo.
+Na V11, cada parada confirmada aumenta a procura no bairro e no setor do imóvel. Negócios, Cultura e Lazer têm ciclos próprios. Estabelecimentos do mesmo setor no mesmo bairro disputam público. Uma parada de outro jogador pode melhorar o resultado de um investimento seu, e uma nova loja concorrente pode reduzi-lo.
 
 O aluguel usa a demanda fixada no fechamento anterior, entre 65% e 135% da base. No fim da rodada, os imóveis ativos pagam renda e podem ganhar ou perder valor. A variação acumulada fica entre −22% e +22% do preço original. A valorização de mercado afeta o patrimônio e o crédito da hipoteca, sem alterar o imposto. Um dano reduz a renda pela metade. Interdição e hipoteca suspendem o pagamento.
 
@@ -187,12 +206,14 @@ npm run local
 
 Abra [a versão local](http://127.0.0.1:8788). Para recarregamento automático do frontend, mantenha o Pages aberto e execute `npm run dev -- --host 127.0.0.1` em outro terminal. A API funciona sem chave local de e-mail para partidas, contas e convites internos.
 
-- `npm test` verifica os dois tabuleiros, os trajetos, a economia, as experiências, os prazos com relógio simulado e a persistência com ações simultâneas.
-- `npm run test:manaus-api` verifica o estado no D1 local, o isolamento das contas e a recuperação de ações após falhas de rede.
-- `npm run test:manaus` usa o Pages local, o Chrome e o WebKit do Playwright. Mede o carregamento, os quadros e a resposta aos controles. Confere projetos, treino, compra, Feira, Encontro das Águas e a reconexão de dois jogadores. Instale o WebKit com `npx playwright install webkit`. A emulação usa o hardware do computador.
+- `npm test` verifica as regras e a persistência do circuito e das edições anteriores, incluindo ações concorrentes e prazos com relógio simulado.
+- `npm run test:circuit-api` verifica convites, isolamento, reconexão, sorteio privado e confirmação concorrente no Pages com D1 local.
+- `npm run test:circuit` confere o treino, a troca de turno online, o toque nas cinco casas, a confirmação, o placar e a retomada. O script mede o carregamento e os intervalos dos quadros durante a animação no Chrome e no WebKit. Instale o WebKit com `npx playwright install webkit`. A emulação usa o hardware do computador.
 
 Os comandos a seguir verificam a compatibilidade com as partidas anteriores.
 
+- `npm run test:manaus-api` verifica o estado no D1 local, o isolamento das contas e a recuperação de ações após falhas de rede.
+- `npm run test:manaus` usa o Pages local, o Chrome e o WebKit do Playwright. Mede o carregamento, os quadros e a resposta aos controles. Confere projetos, treino, compra, Feira, Encontro das Águas e a reconexão de dois jogadores.
 - `npm run test:api` usa o Pages local para testar sete contas, prêmio único, recuperação de uma resposta perdida, compra, sigilo das propostas, aceite concorrente e histórico.
 - `npm run test:ui` usa dois contextos isolados do Chrome contra o Pages local. Os testes de integração criam dados fictícios no D1 local.
 - `npm run test:scene` exercita compra, melhorias, toque na placa, Raio-X e trilha no treino local. O teste mede o sinal de áudio no navegador e verifica o movimento com dois dedos, as conversas com moradores e a continuidade da cena ao mudar de câmera.
@@ -201,6 +222,12 @@ Os comandos a seguir verificam a compatibilidade com as partidas anteriores.
 - `node tests/performance.mjs` mede os comandos de desenho da cena WebGL, o tempo até o primeiro quadro e o uso do heap JavaScript no Chrome. Compara 1280 × 800 e 390 × 844 com CPU desacelerada quatro vezes. A GPU continua sendo a do computador.
 
 ## Simulação de estratégias
+
+Use `npm run simulate:circuit` para comparar quem anda sempre cinco casas, quem escolhe entre quatro e cinco e quem compara os ganhos das cinco opções. Outros perfis buscam o melhor resultado garantido, arriscam pelo maior prêmio ou mudam de estratégia conforme o placar. Os perfis só conhecem as possibilidades públicas de cada casa. As partidas alternam os assentos e dividem a vitória em caso de empate.
+
+Para reproduzir a amostra de 245.760 partidas, execute `npm run simulate:circuit -- 4096 10000`. Os argumentos definem a quantidade de sementes e a primeira semente. Nos duelos, o perfil rápido ganhou 52,7% contra quem buscava o maior ganho médio. Nas mesas com seis participantes, avançar sempre cinco casas encerrou 50,2% das partidas e rendeu 1,4% das vitórias. Esses números descrevem os perfis simulados.
+
+### Simulação do Legado de Manaus
 
 Use `npm run simulate:manaus` para jogar 384 partidas reproduzíveis. Em 192 delas, mesas de duas, quatro e seis pessoas começam com R$ 620 por participante. Nas outras 192, mesas de quatro comparam saldos iniciais de R$ 0, R$ 720 e R$ 1.800. Os perfis alternam os assentos e percorrem as 16 combinações de projetos. O relatório mede duração, vitórias compartilhadas, recuperação financeira e desempenho de cada estratégia. A simulação não inclui negociações entre pessoas.
 
@@ -219,7 +246,7 @@ Use `--inicio=N` para escolher o primeiro bloco de sorteios. O padrão é 100000
 
 ## Publicação nesta máquina
 
-O projeto usa o Cloudflare Pages, o D1 `bancodosimoveis-db` e o Worker agendado `bancodosimoveis-turnos`. O Worker procura turnos e desafios vencidos a cada cinco minutos. A API também resolve atrasos antes de aceitar ações e mantém o prazo original durante a exploração. A gravação verifica a versão da sala. O último recibo privado de cada jogador permite recuperar a resposta de uma ação sem repetir a transação.
+O projeto usa o Cloudflare Pages, o D1 `bancodosimoveis-db` e o Worker agendado `bancodosimoveis-turnos`. O Worker procura turnos e desafios vencidos a cada cinco minutos. A API também resolve atrasos antes de aceitar ações e mantém o prazo original durante a exploração. A gravação verifica a versão da sala. O último recibo privado de cada jogador permite recuperar a resposta de uma ação sem repetir a transação. No circuito, o servidor prepara a sorte de cada turno no início da partida. A sequência fica fora da resposta da API e é descartada ao fim do jogo.
 
 O Git local usa `.githooks`. A publicação automática só roda na `master`. Tanto os ganchos quanto `npm run deploy` conferem a versão do `package.json` gravado no commit e bloqueiam versões anteriores à V10 antes de alterar a produção.
 

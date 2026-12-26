@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import type { Contact, Home, Summary } from '../shared/api'
 import { avatarOf, duration, type Player, type Room } from '../shared/game'
+import { circuitLaps, lapBonus } from '../shared/circuit'
 import { Share, type Show } from './common'
 import { CharacterPicker, CharacterPortrait } from './characters'
 
@@ -45,11 +46,12 @@ export function Lobby({
     <main className="waiting">
       <section className="card stack">
         <div>
-          <small>Sala privada · {g.manaus ? 'Legado de Manaus' : 'Tabuleiro anterior'}</small>
+          <small>Sala privada · {g.circuit ? 'Circuito de Manaus' : g.manaus ? 'Legado de Manaus' : 'Tabuleiro anterior'}</small>
           <h2>{g.name}</h2>
           <p>
-            {g.manaus ? 'Sem limite de ciclos' : g.rounds + ' rodadas'} · {duration(g.hours)} por turno
+            {g.circuit ? circuitLaps + ' voltas' : g.manaus ? 'Sem limite de ciclos' : g.rounds + ' rodadas'} · {duration(g.hours)} por turno
           </p>
+          {g.circuit && <p>Avance de 1 a 5 casas. Cada volta vale {lapBonus} moedas. Quem tiver mais moedas no fim vence.</p>}
           {g.manaus && <p>O legado exige um projeto reconhecido em Cultura, Natureza, Comunidade e Desenvolvimento.
             A cidade avalia os projetos depois que todos jogam. Quem concluir no mesmo ciclo divide a vitória.</p>}
         </div>
@@ -98,9 +100,11 @@ export function Lobby({
             Assim que {g.players[0].name} iniciar a partida, o tabuleiro vai aparecer aqui.
           </p>
         )}
-        <button className="text" onClick={() => show('rules')}>
-          Minhas regras automáticas
-        </button>
+        {!g.circuit && (
+          <button className="text" onClick={() => show('rules')}>
+            Minhas regras automáticas
+          </button>
+        )}
       </section>
     </main>
   )
@@ -128,7 +132,7 @@ export function RoomList({
               <Mail />
               <div>
                 <b>{i.name}</b>
-                <p>Convite de {i.sender}</p>
+                <p>Convite de {i.sender}{i.world === 'circuit' && ' · Circuito de Manaus'}</p>
               </div>
               <button onClick={() => enter(i.code)} className="mint">
                 Entrar
@@ -150,10 +154,13 @@ export function RoomList({
               <div>
                 <b>{r.name}</b>
                 <p>
+                  {r.world === 'circuit' && 'Circuito · '}
                   {r.status === 'lobby'
                     ? 'Sala de espera · ' + r.players.length + '/6'
                     : (r.current.id === home.user.id ? 'Sua vez' : 'Vez de ' + r.current.name) +
-                      (r.rounds ? ' · Rodada ' + r.round + '/' + r.rounds : ' · Ciclo ' + r.round)}
+                      (r.world === 'circuit'
+                        ? ' · Voltas ' + r.laps + '/' + circuitLaps
+                        : r.rounds ? ' · Rodada ' + r.round + '/' + r.rounds : ' · Ciclo ' + r.round)}
                 </p>
                 {!!r.pendingProposals && (
                   <p>
@@ -270,7 +277,10 @@ export function Profile({
                 <div>
                   <b>{r.name}</b>
                   <p>
-                    {date(r.updated)} · {r.winner ? 'Vitória de ' + (r.winners?.map(p => p.name).join(' e ') || r.winner.name) : 'Partida encerrada'}
+                    {date(r.updated)} · {r.winner
+                      ? (r.world === 'circuit' && (r.winners?.length ?? 0) > 1 ? 'Empate entre ' : 'Vitória de ') +
+                        (r.winners?.map(p => p.name).join(' e ') || r.winner.name)
+                      : 'Partida encerrada'}
                   </p>
                   <p>{r.players.map((p) => p.name).join(', ')}</p>
                 </div>

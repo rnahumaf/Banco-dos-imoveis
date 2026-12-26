@@ -1,0 +1,339 @@
+import { useImperativeHandle, useLayoutEffect, useRef, type PointerEvent, type RefObject } from 'react'
+import {
+  Banana, Binoculars, Bus, Camera, Citrus, CupSoda, Fish, Flower2, Gem, Kayak, Landmark, Music,
+  Plane, Sailboat, Sandwich, Ship, ShoppingBasket, Sprout, Store, TreePalm, Trees, Trophy, Utensils, Waves,
+} from 'lucide-react'
+import { circuitSteps, circuitTiles, type CircuitMove } from '../../shared/circuit'
+import { colors, type Player } from '../../shared/game'
+import art from './manaus.svg'
+import './board.css'
+
+export type BoardCamera = { zoom: (delta: number) => void }
+
+type Props = {
+  players: Player[]
+  current?: Player
+  selected?: number
+  choose?: (steps: number) => void
+  moving?: CircuitMove
+  onArrive: () => void
+  camera: RefObject<BoardCamera | null>
+}
+
+const icons = [
+  Landmark, ShoppingBasket, Bus, Sailboat, Gem, CupSoda,
+  TreePalm, Plane, Sandwich, Trees, Trophy, Fish,
+  Flower2, Binoculars, Citrus, Camera, Sprout, Ship,
+  Waves, Kayak, Utensils, Banana, Music, Store,
+]
+const palettes = {
+  paper: ['#fffef4', '#fff4d8', '#dbbd80', '#164c50'],
+  chance: ['#e9defc', '#d0b6fc', '#9775c6', '#523980'],
+  theater: ['#ff9675', '#ff7457', '#bd4232', '#812b20'],
+  beach: ['#ffe9a1', '#ffc35a', '#dc8830', '#864020'],
+  garden: ['#a8ee85', '#6fd29b', '#299067', '#075442'],
+  river: ['#81eef3', '#45c8e8', '#1984af', '#064e70'],
+  step: ['#ffe66c', '#ffb61f', '#d47a0e', '#61350d'],
+  active: ['#167174', '#06434d', '#032f36', '#fff'],
+}
+const corners: Partial<Record<number, keyof typeof palettes>> = {
+  0: 'theater', 6: 'beach', 12: 'garden', 18: 'river',
+}
+
+function position(index: number) {
+  const col = Math.max(0, Math.min(6, index - 6, 24 - index))
+  const row = Math.min(6, Math.max(0, 6 - index, index - 12))
+  return { x: 530 + (col - 3) * (143 + row * 0.67), y: 95 + row * 130 }
+}
+
+function BoardBase() {
+  return <>
+    <defs>
+      <linearGradient id="bd-base" x2=".2" y2="1">
+        <stop stopColor="#1c7772"/><stop offset=".64" stopColor="#0c575c"/><stop offset="1" stopColor="#08424a"/>
+      </linearGradient>
+      <clipPath id="bd-art"><rect x="177" y="165" width="706" height="640" rx="20"/></clipPath>
+      <path id="bd-frame" d="M70 20H990Q1038 20 1038 68L1050 906Q1050 957 999 957H61Q10 957 10 906L22 68Q22 20 70 20Z"/>
+      {Object.entries(palettes).map(([name, [top, bottom]]) => (
+        <linearGradient key={name} id={`bd-${name}`} x2=".15" y2="1">
+          <stop stopColor={top}/><stop offset="1" stopColor={bottom}/>
+        </linearGradient>
+      ))}
+    </defs>
+    <use href="#bd-frame" y="36" fill="#0a3637" opacity=".16"/>
+    <use href="#bd-frame" y="25" fill="#032b37"/>
+    <use href="#bd-frame" y="17" fill="#06434a"/>
+    <use href="#bd-frame" y="10" fill="#042f39"/>
+    <use href="#bd-frame" stroke="#32948c" strokeWidth="5" fill="url(#bd-base)"/>
+    <g clipPath="url(#bd-art)">
+      <image href={art} x="177" y="165" width="706" height="640" preserveAspectRatio="none"/>
+      <rect x="177" y="165" width="706" height="640" rx="20" fill="none" stroke="#072729" strokeOpacity=".23" strokeWidth="12"/>
+    </g>
+    {[-457, -510, -464, -510].map((offset, i) => (
+      <path key={i} transform={`translate(530 485) rotate(${i * 90}) translate(0 ${offset})`}
+        d="M-12 -4l6 4 -6 4 M0 -4l6 4 -6 4 M12 -4l6 4 -6 4" fill="none"
+        stroke="#eaffe7" strokeOpacity=".88" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
+    ))}
+  </>
+}
+
+function Tile({ index, count, steps, choose, selected }: Pick<Props, 'choose' | 'selected'> & {
+  index: number
+  count: number
+  steps?: number
+}) {
+  const tile = circuitTiles[index]
+  const { x, y } = position(index)
+  const active = !!steps && steps === selected
+  const theme = steps ? active ? 'active' : 'step' : corners[index] ?? (tile.kind === 'luck' ? 'chance' : 'paper')
+  const Icon = icons[index]
+  const size = steps ? 49 : count ? 45 : corners[index] ? 86 : 73
+  const iconX = steps ? 29 : count ? -33 : 0
+  const label = steps ? `${steps} ${steps === 1 ? 'casa' : 'casas'}, ${tile.name}` : tile.name
+  const pick = steps && choose ? () => choose(steps) : undefined
+  return <g transform={`translate(${x} ${y})`} color={palettes[theme][3]} data-board-step={steps}
+    role={steps ? 'button' : 'img'} tabIndex={pick ? 0 : undefined} aria-label={label}
+    aria-pressed={steps ? active : undefined} aria-disabled={steps && !pick ? true : undefined}
+    onClick={pick} onKeyDown={event => {
+      if (pick && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault()
+        if (!event.repeat) pick()
+      }
+    }}>
+    <title>{tile.name}</title>
+    <rect x="-65" y="-48" width="130" height="116" rx="19" fill="#082d32" opacity=".65"/>
+    <rect x="-65" y="-51" width="130" height="115" rx="18" fill={palettes[theme][2]}/>
+    <rect x="-65" y="-58" width="130" height="115" rx="18" fill={`url(#bd-${theme})`}/>
+    <path d="M-62 -31v-8q0 -16 16 -16h92q13 0 15 13" stroke="white" strokeOpacity=".62" fill="none" strokeWidth="4" strokeLinecap="round"/>
+    {active && <rect x="-65" y="-58" width="130" height="116" rx="18" fill="none" stroke="#ffdd46" strokeWidth="6"/>}
+    {steps && <text x={count ? -37 : -28} y="27" textAnchor="middle" fill="currentColor"
+      fontFamily="var(--display)" fontSize={count > 2 ? 68 : 81} stroke="currentColor" strokeWidth="2">{steps}</text>}
+    {(!count || (!steps && count === 1)) && <Icon x={iconX - size / 2} y={(count ? -17 : 0) - size / 2}
+      size={size} style={{ width: size, height: size, strokeWidth: 2.2 }}/>}
+  </g>
+}
+
+// O número do destino ocupa a esquerda. Os peões compartilham o espaço restante.
+function placement(index: number, count: number, slot: number, option: boolean) {
+  const { x, y } = position(index)
+  if (count === 1) return { x: x + (option ? 26 : 17), y: y + 39, scale: option ? 0.83 : 1 }
+  const columns = count > 4 && !option ? 3 : 2
+  const rows = Math.ceil(count / columns)
+  const width = (option ? 77 : 126) / columns
+  const height = 118 / rows
+  const scale = Math.min(width / 82, height / 133)
+  const row = Math.floor(slot / columns)
+  const inRow = Math.min(columns, count - row * columns)
+  return {
+    x: x + (option ? 24 : 0) + (slot % columns - (inRow - 1) / 2) * width,
+    y: y - 59 + height * (row + 0.5) + 49 * scale,
+    scale,
+  }
+}
+
+function transformFor({ x, y, scale }: ReturnType<typeof placement>) {
+  return `translate(${x}px, ${y}px) scale(${scale})`
+}
+
+const shades = [
+  ['#ff9783', '#ae1e20', '#750e19'], ['#81ceff', '#104faf', '#112f71'],
+  ['#ffeb88', '#c67600', '#854000'], ['#73efac', '#056341', '#08432f'],
+  ['#d5acff', '#60318f', '#40215e'], ['#ffa0d2', '#ab2164', '#821145'],
+]
+
+function Pawn({ player, seat, spot, moving, onArrive, players }: Pick<Props, 'moving' | 'onArrive' | 'players'> & {
+  player: Player
+  seat: number
+  spot: ReturnType<typeof placement>
+}) {
+  const ref = useRef<SVGGElement>(null)
+  const [light, dark, shadow] = shades[player.color]
+  const base = colors[player.color]
+  const body = `url(#bd-body-${seat})`
+  const arrive = useRef(onArrive)
+  useLayoutEffect(() => { arrive.current = onArrive }, [onArrive])
+  const start = moving?.from
+  const steps = moving?.steps
+  const sequence = moving?.n
+  const { x, y, scale } = spot
+  const origin = players.filter(p => p.pos === start || p.id === player.id)
+  const slot = origin.indexOf(player)
+  const count = origin.length
+  useLayoutEffect(() => {
+    if (start === undefined || !steps || !ref.current) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const timer = window.setTimeout(() => arrive.current(), 0)
+      return () => clearTimeout(timer)
+    }
+    let from = placement(start, count, slot, false)
+    const frames: Keyframe[] = [{ transform: transformFor(from) }]
+    for (let i = 1; i <= steps; i++) {
+      const to = i === steps ? { x, y, scale } : placement((start + i) % circuitTiles.length, 1, 0, false)
+      const jump = from.y < 155 && to.y < 155 ? 15 : 35
+      for (let part = 1; part <= 8; part++) {
+        const t = part / 8
+        frames.push({ transform: transformFor({
+          x: from.x + t * (to.x - from.x),
+          y: from.y + t * (to.y - from.y) - Math.sin(t * Math.PI) * jump,
+          scale: from.scale + t * (to.scale - from.scale),
+        }) })
+      }
+      from = to
+    }
+    const animation = ref.current.animate(frames, Math.min(950, steps * 170))
+    animation.onfinish = () => arrive.current()
+    return () => animation.cancel()
+  }, [start, steps, sequence, slot, count, x, y, scale])
+
+  return <g ref={ref} data-pawn={seat} data-position={player.pos} style={{ transform: transformFor(spot) }}
+    role="img" aria-label={`Peão ${seat + 1}, ${player.name}, ${circuitTiles[player.pos].name}`}>
+    <defs>
+      <radialGradient id={`bd-ball-${seat}`} cx=".31" cy=".24" r=".8">
+        <stop stopColor={light}/><stop offset=".49" stopColor={base}/>
+        <stop offset=".84" stopColor={dark}/><stop offset="1" stopColor={shadow}/>
+      </radialGradient>
+      <linearGradient id={`bd-body-${seat}`}>
+        <stop stopColor={dark}/><stop offset=".24" stopColor={light}/><stop offset=".43" stopColor={base}/>
+        <stop offset=".86" stopColor={dark}/><stop offset="1" stopColor={base}/>
+      </linearGradient>
+    </defs>
+    <ellipse cx="7" cy="2" rx="45" ry="18" fill="#041b27" opacity=".28"/>
+    <path d="M-39 -10v10a39 15 0 0 0 78 0v-10Z" fill={shadow}/>
+    <ellipse cy="-10" rx="39" ry="16" fill={base}/>
+    <ellipse cy="-11" rx="37" ry="14" fill={light}/>
+    <path d="M-16 -65Q-15 -41 -33 -16C-41 4 41 4 33 -16Q15 -41 16 -65Z" fill={body}/>
+    <path d="M-14 -56Q-10 -38 -26 -15Q-20 -10 -11 -10L-6 -54Z" fill="white" opacity=".2"/>
+    <ellipse cy="-58" rx="20" ry="9" fill={shadow}/>
+    <ellipse cy="-62" rx="21" ry="8" fill={body}/>
+    <g transform={scale < 0.6 ? 'translate(0 -77) scale(1.25)' : 'translate(0 -85)'}>
+      <circle r="31" fill={`url(#bd-ball-${seat})`} stroke={dark} strokeWidth="2"/>
+      <ellipse cx="-12" cy="-15" rx="10" ry="6" transform="rotate(-36 -12 -15)" fill="white" opacity=".82"/>
+      <text y="17" textAnchor="middle" fontFamily="var(--display)" fontSize="48" fill="#fff"
+        paintOrder="stroke" stroke={shadow} strokeWidth="6">{seat + 1}</text>
+    </g>
+  </g>
+}
+
+type Point = { x: number, y: number }
+const home = { x: 0, y: 0, scale: 1 }
+
+function useCamera(camera: Props['camera'], move?: number) {
+  const host = useRef<HTMLDivElement>(null)
+  const board = useRef<SVGSVGElement>(null)
+  const view = useRef(home)
+  const touches = useRef(new Map<number, Point>())
+  const dragged = useRef(false)
+
+  function apply({ x, y, scale }: typeof home) {
+    if (!host.current || !board.current) return
+    const { clientWidth: width, clientHeight: height } = host.current
+    const unit = Math.min(width / 1060, height / 1000) * scale
+    const bound = (value: number, extra: number) => {
+      const limit = Math.max(0, extra / 2)
+      return Math.min(limit, Math.max(-limit, value))
+    }
+    x = bound(x, 1060 * unit - width)
+    y = bound(y, 1000 * unit - height)
+    view.current = { x, y, scale }
+    board.current.style.transform = transformFor(view.current)
+    host.current.dataset.zoomed = String(scale > 1)
+  }
+
+  useImperativeHandle(camera, () => ({
+    zoom(delta) {
+      const { x, y, scale } = view.current
+      const next = delta ? Math.max(1, Math.min(4, scale + delta * 0.5)) : 1
+      apply({ x: x * next / scale, y: y * next / scale, scale: next })
+    },
+  }), [])
+
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => apply(view.current))
+    observer.observe(host.current!)
+    return () => observer.disconnect()
+  }, [])
+  useLayoutEffect(() => {
+    touches.current.clear()
+    apply(home)
+  }, [move])
+
+  function down(event: PointerEvent<HTMLDivElement>) {
+    const points = touches.current
+    if (event.button !== 0 || points.size >= 2) return
+    dragged.current = points.size > 0
+    points.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    const target = (event.target as Element).closest('[data-board-step]') ?? event.currentTarget
+    target.setPointerCapture(event.pointerId)
+  }
+
+  function pan(event: PointerEvent<HTMLDivElement>) {
+    const points = touches.current
+    const previous = points.get(event.pointerId)
+    if (!previous) return
+    const x = event.clientX, y = event.clientY
+    const dx = x - previous.x, dy = y - previous.y
+    if (!dragged.current && Math.hypot(dx, dy) < 6) return
+    dragged.current = true
+    const other = Array.from(points.values()).find(p => p !== previous)
+    const viewNow = view.current
+    if (other) {
+      const before = Math.max(1, Math.hypot(previous.x - other.x, previous.y - other.y))
+      const after = Math.hypot(x - other.x, y - other.y)
+      const scale = Math.max(1, Math.min(4, viewNow.scale * after / before))
+      const rect = event.currentTarget.getBoundingClientRect()
+      const ratio = scale / viewNow.scale
+      // Mantém o ponto sob o dedo imóvel durante a pinça.
+      const ax = other.x - rect.left - rect.width / 2
+      const ay = other.y - rect.top - rect.height / 2
+      apply({ x: ax + (viewNow.x - ax) * ratio, y: ay + (viewNow.y - ay) * ratio, scale })
+    } else {
+      apply({ x: viewNow.x + dx, y: viewNow.y + dy, scale: viewNow.scale })
+    }
+    points.set(event.pointerId, { x, y })
+  }
+
+  function end(event: PointerEvent<HTMLDivElement>) {
+    touches.current.delete(event.pointerId)
+  }
+
+  return {
+    board,
+    gestures: {
+      ref: host, onPointerDown: down, onPointerMove: pan, onPointerUp: end, onPointerCancel: end,
+      onLostPointerCapture: end,
+      onClickCapture(event: React.MouseEvent) {
+        if (dragged.current && event.detail) event.stopPropagation()
+      },
+    },
+  }
+}
+
+export default function CircuitBoard({ players, current, selected, choose, moving, onArrive, camera }: Props) {
+  const { gestures, board } = useCamera(camera, moving?.n)
+  const tiles = circuitTiles.map((_, index) => {
+    const distance = current && (index - current.pos + circuitTiles.length) % circuitTiles.length
+    const steps = distance && circuitSteps.includes(distance) ? distance : undefined
+    return { index, steps, occupants: players.filter(p => p.pos === index) }
+  })
+  const pawns = players.map((player, seat) => {
+    const { occupants, steps } = tiles[player.pos]
+    const spot = placement(player.pos, occupants.length, occupants.indexOf(player), !!steps)
+    return { player, seat, spot, move: moving?.id === player.id ? moving : undefined }
+  })
+  // O peão em movimento passa à frente dos demais.
+  pawns.sort((a, b) => Number(!!a.move) - Number(!!b.move))
+  return <div className="circuit-board" {...gestures}>
+    <svg ref={board} viewBox="0 0 1060 1000" role="group" aria-label="Tabuleiro de Manaus">
+      <BoardBase/>
+      {tiles.map(({ index, steps, occupants }) => (
+        <Tile key={index} index={index} count={occupants.length} steps={steps} choose={choose} selected={selected}/>
+      ))}
+      <g pointerEvents="none">
+        {pawns.map(({ player, seat, spot, move }) => (
+          <Pawn key={player.id} player={player} seat={seat} spot={spot}
+            players={players} moving={move} onArrive={onArrive}/>
+        ))}
+      </g>
+    </svg>
+  </div>
+}

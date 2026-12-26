@@ -1,6 +1,6 @@
 {
   "name": "banco-dos-imoveis",
-  "version": "12.0.0",
+  "version": "13.0.0",
   "scripts": {
     "dev": "vite",
     "local": "wrangler pages dev dist --port 8788 --ip 127.0.0.1",
@@ -8,6 +8,7 @@
     "test": "tsx --test tests/*.test.ts",
     "simulate": "tsx scripts/simulate.ts",
     "simulate:manaus": "tsx scripts/simulate-manaus.ts",
+    "simulate:circuit": "tsx scripts/simulate-circuit.ts",
     "db:local": "wrangler d1 migrations apply DB --local",
     "test:ui": "node tests/browser.mjs",
     "test:scene": "node tests/scene.mjs",
@@ -16,7 +17,9 @@
     "hooks": "git config --local core.hooksPath .githooks",
     "test:api": "node tests/api.mjs",
     "test:manaus-api": "node tests/manaus-api.mjs",
-    "test:manaus": "node tests/manaus-browser.mjs"
+    "test:manaus": "node tests/manaus-browser.mjs",
+    "test:circuit-api": "node tests/circuit-api.mjs",
+    "test:circuit": "node tests/circuit-browser.mjs"
   },
   "type": "module",
   "private": true,

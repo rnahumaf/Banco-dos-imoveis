@@ -166,14 +166,6 @@ body:has(.fullscreen) {
 .map-stage.launch .marker {
   display: none;
 }
-.opening {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font: 25px var(--display);
-  color: #114450;
-}
 .moving button.spot span {
   display: none !important;
 }

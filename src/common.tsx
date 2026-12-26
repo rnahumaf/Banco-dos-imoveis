@@ -39,6 +39,7 @@ import {
   type Rules,
 } from '../shared/game'
 import { cleanCode, codePattern, prettyCode, link } from '../shared/api'
+import { automaticSteps, circuitLaps } from '../shared/circuit'
 import { chime, onMix, levels, setMix } from './audio'
 import { track } from './music'
 
@@ -217,6 +218,7 @@ export function Header({
 export function Hero({
   show,
   start,
+  resumeLegacy,
   resumeClassic,
   account,
   rooms,
@@ -224,6 +226,7 @@ export function Hero({
 }: {
   show: Show
   start: () => void
+  resumeLegacy?: () => void
   resumeClassic?: () => void
   account: boolean
   rooms: number
@@ -252,7 +255,7 @@ export function Hero({
         <div className="actions">
           {account && (rooms > 0 || invites > 0) && (
             <button className="big green" onClick={() => show('rooms')}>
-              <Dices />
+              <Map />
               Minhas salas{invites > 0 && <b className="count">{invites}</b>}
               <ChevronRight className="end" />
             </button>
@@ -271,7 +274,8 @@ export function Hero({
             <Play fill="currentColor" />
             Jogar treino em Manaus
           </button>
-          {resumeClassic && <button className="practice" onClick={resumeClassic}>Retomar treino anterior</button>}
+          {resumeLegacy && <button className="practice" onClick={resumeLegacy}>Retomar Legado de Manaus</button>}
+          {resumeClassic && <button className="practice" onClick={resumeClassic}>Retomar treino clássico</button>}
         </div>
       </section>
       <figure className="diorama">
@@ -428,7 +432,8 @@ export function Create({
           ))}
         </select>
       </label>
-      <p>Sem limite de ciclos. Complete um projeto reconhecido em cada uma das quatro dimensões do Legado.</p>
+      <p>Quando alguém completar {circuitLaps} voltas, vence quem tiver mais moedas.</p>
+      <p>Se o prazo acabar, o jogo avança {automaticSteps} casas por você.</p>
       <p>
         Somente quem tiver o convite ou o código poderá entrar. Você administra a sala e inicia a partida com
         2 a 6 jogadores.

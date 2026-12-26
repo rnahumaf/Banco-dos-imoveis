@@ -4,6 +4,8 @@ export type Summary = Pick<
   Game,
   'name' | 'code' | 'status' | 'deadline' | 'round' | 'rounds' | 'hours' | 'admin'
 > & {
+  world?: 'circuit'
+  laps?: number
   updated: number
   players: Person[]
   current: Person
@@ -12,7 +14,7 @@ export type Summary = Pick<
   pendingProposals?: number
 }
 export type Contact = Person & { games: number; friend: boolean }
-export type Invite = { code: string; name: string; sender: string }
+export type Invite = { code: string; name: string; sender: string; world?: 'circuit' }
 export type Account = Person & { email: string; verified: boolean }
 export type Home = { user: Account; rooms: Summary[]; invites: Invite[]; contacts: Contact[] }
 export const ruleText = (r: Rules) =>

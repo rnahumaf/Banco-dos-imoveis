@@ -54,6 +54,12 @@ async function online(browser) {
     await click(ana, 'Criar sala')
     await register(ana, 'Ana')
     const form = ana.getByRole('dialog', { name: 'Criar sala' })
+    // Reproduz a criação feita por um cliente da V12. O circuito usa a API sem interceptação.
+    await ana.route('**/api/create', async (route) => {
+      const data = route.request().postDataJSON()
+      assert.equal(data.world, 'circuit')
+      await route.continue({ postData: JSON.stringify({ ...data, world: 'manaus' }) })
+    }, { times: 1 })
     await form.getByLabel('Nome da sala').fill('Visita à Feira')
     assert.equal(await form.getByLabel('Rodadas').count(), 0)
     const created = await response(ana, 'create', () => click(form, 'Criar sala privada'))
@@ -238,7 +244,7 @@ async function training(browser, settings, cpu) {
     const since = async (index) =>
       sample(await page.evaluate((start) => window.sceneMeter.frames.slice(start), index))
     await page.addInitScript(watchScene)
-    await page.goto(base + '/treino')
+    await page.goto(base + '/treino/legado')
     await tap('Iniciar treino')
     const cold = await loading(page)
     await button(page, 'Ações aqui').waitFor()
@@ -346,7 +352,7 @@ async function riverTrip(browser) {
   const context = await browser.newContext(desktop)
   try {
     const page = await open(context)
-    await page.goto(base + '/treino')
+    await page.goto(base + '/treino/legado')
     await click(page, 'Iniciar treino')
     await page.locator('.manaus-city canvas[data-ready]').waitFor()
     const streets = page.locator('.manaus-avenue:visible')

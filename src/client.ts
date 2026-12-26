@@ -21,6 +21,7 @@ import {
 } from '../shared/game'
 import { botResponse } from '../shared/proposals'
 import { botManaus } from '../shared/manaus/economy'
+import { bestCircuitStep } from '../shared/circuit'
 
 export class ApiError extends Error {
   constructor(
@@ -57,7 +58,10 @@ async function request<T>(endpoint: string, body: string, retry: boolean): Promi
 }
 export const training = 'treino'
 type World = Options['world']
-const practiceKey = (world: World) => world === 'manaus' ? 'bdi:treino:manaus:v2' : 'bdi:treino:v3'
+export const worldOf = (game: Pick<Game, 'circuit' | 'manaus'>): World =>
+  game.circuit ? 'circuit' : game.manaus ? 'manaus' : undefined
+const practiceKey = (world: World) =>
+  world === 'circuit' ? 'bdi:treino:circuit:v1' : world === 'manaus' ? 'bdi:treino:manaus:v2' : 'bdi:treino:v3'
 export const hasPractice = (world?: World) => localStorage.getItem(practiceKey(world)) !== null
 const lastVersion = new Map<string, number>()
 type Practice = { game: Game; version: number }
@@ -66,12 +70,12 @@ function loadPractice(key: string): Practice | undefined {
   const saved = localStorage.getItem(key)
   if (!saved) return
   const { version, ...game } = JSON.parse(saved) as Game & { version?: number }
-  if (key !== practiceKey(game.manaus ? 'manaus' : undefined) || (game.manaus && game.manaus.version !== 2))
+  if (key !== practiceKey(worldOf(game)) || (game.manaus && game.manaus.version !== 2))
     throw new Error('Esta edição do treino precisa de outra versão do jogo. A partida foi preservada.')
   return { game, version: version ?? game.last?.n ?? 1 }
 }
 function present({ game, version }: Practice): Room {
-  lastVersion.set(practiceKey(game.manaus ? 'manaus' : undefined), version)
+  lastVersion.set(practiceKey(worldOf(game)), version)
   return view(game, training, version)
 }
 function conflict() {
@@ -147,6 +151,7 @@ export function playDemo(action?: Action, expectedVersion?: number, world?: Worl
 function botAction(demo: Game): Action {
   if (demo.manaus) return botManaus(demo)
   const player = demo.players[demo.turn]
+  if (demo.circuit) return { type: 'advance', steps: bestCircuitStep(player, player.id === 'bot1') }
   let bot: Action = demo.stage === 'roll' ? { type: 'roll' } : { type: player.cash > 550 ? 'buy' : 'pass' }
   // Caio só busca o prêmio de visita nas partidas que ainda o pagam.
   if (demo.stage === 'roll') {

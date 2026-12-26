@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import { test, type TestContext } from 'node:test'
+import clock from '../server/clock'
+import { home, read, resume, submit, type Row } from '../server/db'
+import { automaticSteps, circuitLaps, circuitTiles, lapBonus } from '../shared/circuit'
+import { create, HOUR, join, view, type Game } from '../shared/game'
+
+const ana = { id: 'a', name: 'Ana', email: 'ana@example.invalid', verified: false }
+const bia = { ...ana, id: 'b', name: 'Bia', email: 'bia@example.invalid' }
+const caio = { ...ana, id: 'c', name: 'Caio', email: 'caio@example.invalid' }
+const code = 'ABCD2345ABCD'
+const move = (version: number, steps: number) => ({
+  code, version, requestId: randomUUID(), action: { type: 'advance', steps } as const,
+})
+
+async function database(t: TestContext, setup?: (game: Game) => void) {
+  const sql = new DatabaseSync(':memory:')
+  t.after(() => sql.close())
+  sql.exec(readFileSync(new URL('../migrations/0001_banco.sql', import.meta.url), 'utf8'))
+  const g = create(code, ana, { name: 'Circuito', hours: 1, rounds: 0, world: 'circuit' })
+  for (const p of [ana, bia, caio]) {
+    sql.prepare("INSERT INTO users(id,email,name,password,created) VALUES(?,?,?,'',0)").run(p.id, p.email, p.name)
+  }
+  sql.prepare('INSERT INTO rooms(code,state,updated) VALUES(?,?,0)').run(code, JSON.stringify(g))
+  join(g, bia)
+  join(g, caio)
+  setup?.(g)
+  sql.prepare('UPDATE rooms SET state=? WHERE code=?').run(JSON.stringify(g), code)
+  const db = {
+    prepare(query: string) {
+      const statement = sql.prepare(query)
+      let args: SQLInputValue[] = []
+      return {
+        bind(...values: SQLInputValue[]) {
+          args = values
+          return this
+        },
+        first: () => statement.get(...args),
+        all: () => ({ results: statement.all(...args) }),
+        run: () => ({ meta: statement.run(...args) }),
+      }
+    },
+    batch: (queries: { all(): unknown }[]) => queries.map((q) => q.all()),
+  } as unknown as D1Database
+  const row = () => sql.prepare('SELECT state,version,updated FROM rooms WHERE code=?').get(code) as Row
+  const lobby = await read(db, code, 0)
+  assert.equal(lobby.draws, undefined)
+  const start = { code, version: lobby.version, action: { type: 'start' } } as const
+  const playing = await submit(db, lobby, ana.id, start, 0)
+  assert.equal(playing.draws?.length, circuitTiles.length * circuitLaps * g.players.length)
+  return { db, row, sql }
+}
+
+test('O sorteio da chegada e o bônus de volta persistem em uma só gravação', async (t) => {
+  const { db, row } = await database(t, (g) => {
+    g.players[0].pos = circuitTiles.length - 1
+  })
+  t.mock.method(crypto, 'getRandomValues', () => assert.fail('O sorteio do turno já foi salvo no início.'))
+  const first = await read(db, code, 0)
+  const second = await read(db, code, 0)
+  assert.equal(first.draws, second.draws)
+  assert.ok(!('draws' in first.game))
+  const expected = circuitTiles[3].outcomes[Number(first.draws![0])]
+  const cash = first.game.players[0].cash
+  const draw = move(first.version, 4)
+  const [a, b] = await Promise.all([submit(db, first, ana.id, draw, 1), submit(db, second, ana.id, draw, 1)])
+  assert.deepEqual(a, b)
+  for (const candidate of [first, second, a, b]) assert.deepEqual(candidate.game.circuit!.last!.result, expected)
+  assert.equal(a.version, draw.version + 1)
+  const { last } = a.game.circuit!
+  assert.equal(last!.n, 1)
+  assert.equal(last!.to, 3)
+  assert.equal(last!.bonus, lapBonus)
+  assert.equal(circuitTiles[3].kind, 'luck')
+  assert.ok(circuitTiles[3].outcomes.some((o) => o.coins === last!.result.coins && o.text === last!.result.text))
+  assert.equal(a.game.players[0].cash, cash + lapBonus + last!.result.coins)
+  const snapshot = row()
+  const fresh = await read(db, code, 2)
+  assert.deepEqual(await submit(db, fresh, ana.id, draw, 2), a)
+  await assert.rejects(submit(db, fresh, ana.id, move(draw.version, 4), 2), { status: 409 })
+  assert.deepEqual(row(), snapshot)
+  const summary = (await home(db, bia, 2)).rooms[0]
+  assert.equal(summary.world, 'circuit')
+  assert.equal(summary.laps, 1)
+  assert.equal(summary.winner, null)
+  const visible = view(fresh.game, bia.id, fresh.version)
+  assert.ok(!('receipts' in visible || 'draws' in visible || 'draws' in summary))
+  assert.ok(!JSON.stringify(visible).includes(first.draws!))
+})
+
+test('O relógio, a sala e o perfil resolvem o mesmo prazo sem repetir a jogada', async (t) => {
+  const { db, row } = await database(t, (g) => {
+    g.players[0].pos = circuitTiles.length + 3 - automaticSteps
+  })
+  t.mock.method(crypto, 'getRandomValues', () => assert.fail('O relógio deve usar a sequência salva.'))
+  const now = HOUR + 10
+  t.mock.method(Date, 'now', () => now)
+  const before = row()
+  const manual = await read(db, code, HOUR - 1)
+  const expected = circuitTiles[3].outcomes[Number(manual.draws![0])]
+  const [account, current] = await Promise.all([
+    home(db, bia, now),
+    read(db, code, now),
+    clock.scheduled({} as ScheduledController, { DB: db }),
+  ])
+  assert.equal(current.version, before.version + 1)
+  assert.equal(current.game.circuit!.last!.automatic, true)
+  assert.equal(current.game.circuit!.last!.n, 1)
+  assert.equal(current.game.players[0].pos, 3)
+  assert.deepEqual(current.game.circuit!.last!.result, expected)
+  // O pedido começou antes do prazo, mas o relógio gravou primeiro.
+  const pending = move(before.version, automaticSteps)
+  await assert.rejects(submit(db, manual, ana.id, pending, HOUR - 1), { status: 409 })
+  assert.deepEqual(manual.game.circuit!.last!.result, expected)
+  assert.equal(manual.game.circuit!.last!.automatic, false)
+  assert.equal(account.rooms[0].current.id, bia.id)
+  assert.equal(account.rooms[0].deadline, 2 * HOUR)
+  assert.deepEqual(await resume(db, before, now), current)
+  await assert.rejects(submit(db, current, ana.id, move(before.version, 3), now), { status: 409 })
+  const final = await read(db, code, 1000 * HOUR)
+  assert.equal(final.version, current.version + 1)
+  assert.equal(final.game.status, 'finished')
+  assert.equal(final.game.deadline, null)
+  assert.equal(final.game.players[0].laps, 3)
+  assert.ok(!('draws' in JSON.parse(row().state)))
+  assert.deepEqual(await read(db, code, 2000 * HOUR), final)
+})
+
+test('Uma sala iniciada sem sequência privada recebe a mesma sorte em duas retomadas', async (t) => {
+  const { db, row, sql } = await database(t)
+  const initial = await read(db, code, 1)
+  const moved = await submit(db, initial, ana.id, move(initial.version, 2), 1)
+  sql.prepare("UPDATE rooms SET state=json_remove(state,'$.draws') WHERE code=?").run(code)
+  const previous = row()
+  const [first, second] = await Promise.all([resume(db, previous, 2), resume(db, previous, 2)])
+  assert.deepEqual(first, second)
+  assert.equal(first.version, previous.version + 1)
+  assert.deepEqual(first.game, moved.game)
+  assert.deepEqual(first.receipts, moved.receipts)
+  const draw = move(first.version, 3)
+  const result = await submit(db, second, bia.id, draw, 3)
+  assert.deepEqual(result.game.circuit!.last!.result, circuitTiles[3].outcomes[Number(first.draws![1])])
+})
+
+test('A terceira volta encerra a sala e o perfil registra quem empatou em saldo e progresso', async (t) => {
+  const { db, row } = await database(t, (g) => {
+    Object.assign(g.players[0], { laps: 2, pos: circuitTiles.length - 1, cash: 10 })
+    for (const p of g.players.slice(1)) Object.assign(p, { laps: 2, pos: 15, cash: 50 })
+  })
+  const game = await read(db, code, 0)
+  const finish = move(game.version, 1)
+  const result = await submit(db, game, ana.id, finish, 1)
+  const snapshot = row()
+  assert.ok(!('draws' in JSON.parse(snapshot.state)))
+  assert.equal(result.game.status, 'finished')
+  assert.equal(result.game.deadline, null)
+  const summary = (await home(db, caio, HOUR)).rooms[0]
+  assert.equal(summary.laps, 3)
+  assert.equal(summary.winner?.id, bia.id)
+  assert.deepEqual(summary.winners, [{ id: bia.id, name: bia.name }, { id: caio.id, name: caio.name }])
+  assert.deepEqual(await submit(db, await read(db, code, HOUR), ana.id, finish, HOUR), result)
+  assert.deepEqual(row(), snapshot)
+})

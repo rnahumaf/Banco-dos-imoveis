@@ -4,7 +4,7 @@ import { Info, Mail, X } from 'lucide-react'
 import { avatarOf, isCity, type Action, type Options, type Player, type Room } from '../shared/game'
 import { codePattern, cleanCode, link, type Home } from '../shared/api'
 import { credential } from '../shared/password'
-import { api, ApiError, hasPractice, listenPractice, playDemo, practice, training } from './client'
+import { api, ApiError, hasPractice, listenPractice, playDemo, practice, training, worldOf } from './client'
 import { CharacterPicker } from './characters'
 import { chime, listenToAudio } from './audio'
 import { usePlayback } from './usePlayback'
@@ -25,7 +25,7 @@ import {
   type Panel,
 } from './common'
 import { InvitePanel, Lobby, Profile, RoomList } from './social'
-import { Match } from './match'
+import { CircuitGuide } from './circuit/guide'
 import { Proposals } from './proposals'
 import { Recap, useReturn } from './recap'
 import { keepViewport, topOfApp } from './viewport'
@@ -33,8 +33,11 @@ import './styles.css'
 import './guide.css'
 
 const ManausMatch = lazy(() => import('./manaus/match'))
-const classic = '/treino/classico'
-const practicePage = () => location.pathname === '/treino' || location.pathname === classic
+const ClassicMatch = lazy(() => import('./match').then(({ Match }) => ({ default: Match })))
+const CircuitMatch = lazy(() => import('./circuit/match'))
+const trainingRoutes = { circuit: '/treino', manaus: '/treino/legado', classic: '/treino/classico' }
+type Edition = keyof typeof trainingRoutes
+const trainingRoute = () => (Object.keys(trainingRoutes) as Edition[]).find((key) => trainingRoutes[key] === location.pathname)
 const titles: Record<Panel, string> = {
   practice: 'Treino',
   help: 'Como jogar',
@@ -89,14 +92,15 @@ function App() {
   const serial = useRef(0)
   const timer = useRef<number | undefined>(undefined)
   const demo = room?.code === training
-  const practiceWorld = demo ? (room.manaus ? 'manaus' : undefined) : location.pathname === classic ? undefined : 'manaus'
+  const edition = demo ? worldOf(room) ?? 'classic' : trainingRoute() ?? 'circuit'
+  const practiceWorld = edition === 'classic' ? undefined : edition
   const id = demo ? training : (home?.user.id ?? '')
   const liveRace = room?.stage === 'challenge' && room.race && !room.race.closed ? room.race : null
-  const { unread, onRead } = useReturn(room, id, panel, show)
-  const { cue, showing, advance, greet } = usePlayback(room?.manaus ? null : room, id, !!panel || !!liveRace)
+  const { unread, onRead } = useReturn(room?.circuit ? null : room, id, panel, show)
+  const { cue, showing, advance, greet } = usePlayback(room?.manaus || room?.circuit ? null : room, id, !!panel || !!liveRace)
   const presenting = showing?.code === room?.code && showing?.status !== 'lobby' ? showing : null
   useEffect(() => {
-    if (!cue && (presenting ?? room)?.status === 'finished') chime('win')
+    if (!room?.circuit && !cue && (presenting ?? room)?.status === 'finished') chime('win')
   }, [presenting?.status, room?.status, !!cue])
   function notify(message: string) {
     setNotice(message)
@@ -127,7 +131,7 @@ function App() {
     if (home && toList && !demo) setPanel('rooms')
   }
   function enter(g: Room) {
-    route(g.code === training ? (g.manaus ? '/treino' : classic) : link(g.code))
+    route(g.code === training ? trainingRoutes[worldOf(g) ?? 'classic'] : link(g.code))
     setRoom(g)
     setPending('')
     setIntention(null)
@@ -136,15 +140,15 @@ function App() {
   }
   function updatePractice(next: Room) {
     setRoom((current) =>
-      current?.code === training && !!current.manaus === !!next.manaus && next.version > current.version ? next : current,
+      current?.code === training && worldOf(current) === worldOf(next) && next.version > current.version ? next : current,
     )
   }
   useEffect(() => {
     if (!demo) return
     return listenPractice(updatePractice, practiceWorld)
   }, [demo, practiceWorld])
-  async function startPractice(fresh = false, avatar?: number, legacy = practiceWorld !== 'manaus') {
-    const world = legacy ? undefined : 'manaus'
+  async function startPractice(fresh = false, avatar?: number, mode: Edition = edition) {
+    const world = mode === 'classic' ? undefined : mode
     if (avatar === undefined && (fresh || !hasPractice(world))) {
       restartVersion.current = fresh ? room?.version : undefined
       const me = room?.players.find((p) => p.id === training)
@@ -226,7 +230,7 @@ function App() {
   useEffect(() => {
     void run(async () => {
       const n = serial.current
-      if (practicePage()) await startPractice()
+      if (trainingRoute()) await startPractice()
       if (n !== serial.current) return
       const user = await refresh()
       if (n !== serial.current) return
@@ -244,7 +248,7 @@ function App() {
   // Uma atualização iniciada antes de outra ação nunca substitui a versão nova.
   useEffect(() => {
     if (!ready || busy || !home || demo) return
-    const asynchronous = !!room?.manaus && room.status === 'playing'
+    const asynchronous = !!(room?.manaus || room?.circuit) && room.status === 'playing'
     const interval = room?.stage === 'challenge' ? 850 : room && room.status !== 'finished' ? 2200 : 15000
     let delay = asynchronous ? 4000 : interval
     let handle: number | undefined
@@ -329,7 +333,10 @@ function App() {
     }
     const schedule = () => {
       clearTimeout(handle)
-      if (!document.hidden) handle = window.setTimeout(play, room.manaus ? 580 : room.stage === 'route' ? 1550 : 1810)
+      const delay = room.circuit
+        ? room.circuit.last?.id === training ? 3600 : 1850
+        : room.manaus ? 580 : room.stage === 'route' ? 1550 : 1810
+      if (!document.hidden) handle = window.setTimeout(play, delay)
     }
     schedule()
     document.addEventListener('visibilitychange', schedule)
@@ -366,7 +373,7 @@ function App() {
   }
   async function createRoom(options: Options) {
     const n = serial.current
-    const g = await api<Room>('create', { ...options, world: 'manaus', avatar: preferredAvatar(id) })
+    const g = await api<Room>('create', { ...options, world: 'circuit', avatar: preferredAvatar(id) })
     if (n !== serial.current) return
     enter(g)
     const targets = invitees
@@ -445,7 +452,7 @@ function App() {
     const myTurn = room?.status === 'playing' && room.players[room.turn].id === id
     document.title =
       (myTurn ? 'Sua vez · ' : '') +
-      (room && !room.manaus ? 'Banco dos Imóveis' : 'Banco dos Imóveis · Legado de Manaus')
+      (room?.manaus ? 'Banco dos Imóveis · Legado de Manaus' : room && !room.circuit ? 'Banco dos Imóveis' : 'Banco dos Imóveis · Manaus')
   }, [room, id])
   const kick = (p: Player) => {
     setRemove(p)
@@ -463,9 +470,11 @@ function App() {
     content = <Proposals g={room} id={id} move={move} busy={busy} tile={proposalTile} onRead={onRead} />
   if (room && panel === 'recap') content = <Recap g={room} id={id} show={show} />
   if (panel === 'help')
-    content = room && !room.manaus
-      ? <Guide city={isCity(room)} close={() => show(null)} />
-      : <ManausGuide close={() => show(null)} />
+    content = !room || room.circuit
+      ? <CircuitGuide close={() => show(null)} />
+      : room.manaus
+        ? <ManausGuide close={() => show(null)} />
+        : <Guide city={isCity(room)} close={() => show(null)} />
   if (panel === 'practice')
     content = (
       <div className="stack">
@@ -486,7 +495,7 @@ function App() {
         submit={(data) => void run(() => auth(data))}
       />
     )
-  if (panel === 'audio') content = <SoundSettings title={room && !room.manaus ? undefined : manausTrack.title} />
+  if (panel === 'audio') content = <SoundSettings title={room?.manaus ? manausTrack.title : undefined} />
   if (panel === 'verify')
     content = (
       <div className="stack">
@@ -588,7 +597,7 @@ function App() {
           {panel === 'kick'
             ? 'Ao remover ' +
               remove?.name +
-              ', essa pessoa não poderá voltar a esta sala. Os imóveis ficarão disponíveis.'
+              ', essa pessoa não poderá voltar a esta sala.' + (room.circuit ? '' : ' Os imóveis ficarão disponíveis.')
             : 'O link e os convites deixarão de funcionar para todos os participantes.'}
         </p>
         <button
@@ -622,7 +631,7 @@ function App() {
   )
   // A leitura do treino aguarda a trava entre abas. Um link direto também
   // aguarda a sessão. Mantenha a abertura do mapa durante as duas leituras.
-  if (!ready && !room && !panel && (initialCode || practicePage()))
+  if (!ready && !room && !panel && (initialCode || trainingRoute()))
     return (
       <div className="app playing">
         <div className="match">
@@ -634,7 +643,7 @@ function App() {
     )
   return (
     <div className={'app ' + (room ? 'playing' : 'cover')}>
-      {(!room?.manaus || room.status === 'lobby') && (
+      {(!(room?.manaus || room?.circuit) || room.status === 'lobby') && (
         <Header name={home?.user.name} show={show} inGame={!!room} exit={() => exit(!!room)} />
       )}
       {!room ? (
@@ -643,8 +652,9 @@ function App() {
           rooms={home?.rooms.filter((r) => r.status !== 'finished').length ?? 0}
           invites={home?.invites.length ?? 0}
           show={show}
-          start={() => void run(() => startPractice(false, undefined, false))}
-          resumeClassic={hasPractice() ? () => void run(() => startPractice(false, undefined, true)) : undefined}
+          start={() => void run(() => startPractice(false, undefined, 'circuit'))}
+          resumeLegacy={hasPractice('manaus') ? () => void run(() => startPractice(false, undefined, 'manaus')) : undefined}
+          resumeClassic={hasPractice() ? () => void run(() => startPractice(false, undefined, 'classic')) : undefined}
         />
       ) : room.status === 'lobby' ? (
         <Lobby
@@ -656,6 +666,16 @@ function App() {
           kick={kick}
           busy={busy}
         />
+      ) : room.circuit ? (
+        <Suspense fallback={<div className="opening" role="status">Preparando o tabuleiro…</div>}>
+          <CircuitMatch
+            key={demo ? practiceId : room.code}
+            {...{ room, id, busy, show }}
+            act={move}
+            exit={() => exit(true)}
+            rematch={() => rematch(room.players.filter((p) => p.id !== id).map((p) => p.id))}
+          />
+        </Suspense>
       ) : room.manaus ? (
         <Suspense fallback={<div className="opening" role="status">Preparando Manaus…</div>}>
           <ManausMatch
@@ -673,30 +693,32 @@ function App() {
           />
         </Suspense>
       ) : (
-        <Match
-          key={room.code}
-          cue={cue}
-          advance={advance}
-          greet={greet}
-          interrupted={!!liveRace}
-          unread={unread}
-          g={presenting ?? room}
-          id={id}
-          show={show}
-          move={move}
-          kick={kick}
-          busy={busy}
-          panel={panel}
-          exit={() => exit(true)}
-          rematch={() => rematch(room.players.filter((p) => p.id !== id).map((p) => p.id))}
-        />
+        <Suspense fallback={<div className="opening" role="status">Preparando a cidade…</div>}>
+          <ClassicMatch
+            key={room.code}
+            cue={cue}
+            advance={advance}
+            greet={greet}
+            interrupted={!!liveRace}
+            unread={unread}
+            g={presenting ?? room}
+            id={id}
+            show={show}
+            move={move}
+            kick={kick}
+            busy={busy}
+            panel={panel}
+            exit={() => exit(true)}
+            rematch={() => rematch(room.players.filter((p) => p.id !== id).map((p) => p.id))}
+          />
+        </Suspense>
       )}
       {room && liveRace && <Challenge key={liveRace.id} race={liveRace} {...{ id, g: room, busy, move }} />}
       {panel && content ? (
         <Modal
           key={panel}
           title={titles[panel]}
-          wide={panel === 'help'}
+          wide={panel === 'help' && !!room && !room.circuit}
           guide={panel === 'recap' || panel === 'proposals'}
           close={() => show(null)}
         >

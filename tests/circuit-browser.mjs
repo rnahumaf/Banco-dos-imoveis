@@ -1,0 +1,311 @@
+import assert from 'node:assert/strict'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { chromium, devices, webkit } from 'playwright'
+
+const base = 'http://127.0.0.1:8788'
+const key = 'bdi:treino:circuit:v1'
+const phone = devices['iPhone 13']
+const desktop = { viewport: { width: 1280, height: 800 } }
+const mobile = { viewport: phone.screen, isMobile: true, hasTouch: true }
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const press = (target, touch) => touch ? target.tap() : target.click()
+const practice = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key)
+const turn = (page, i) =>
+  page.locator(`.circuit-game[data-moving="false"] [data-seat="${i}"][aria-current="step"]`).waitFor({ timeout: 35_000 })
+let errors = 0
+
+async function open(context) {
+  const page = await context.newPage()
+  page.setDefaultTimeout(15_000)
+  page.on('pageerror', () => errors++)
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).origin === base ? route.continue() : route.abort(),
+  )
+  return page
+}
+
+async function response(page, endpoint, perform) {
+  const [res] = await Promise.all([
+    page.waitForResponse((r) => r.url() === base + '/api/' + endpoint),
+    perform(),
+  ])
+  assert.ok(res.ok())
+  return res.json()
+}
+
+async function register(page, name) {
+  const form = page.getByRole('dialog', { name: 'Criar conta' })
+  await form.getByLabel('Nome no jogo').fill(name)
+  await form.getByLabel('E-mail').fill(randomUUID() + '@example.invalid')
+  await form.locator('input[type=password]').fill(randomBytes(16).toString('hex'))
+  await response(page, 'signup', () => button(form, 'Criar conta').click())
+}
+
+async function layout(page) {
+  await page.evaluate(async () => { await document.fonts.ready })
+  const issues = await page.evaluate(() => {
+    let overflow = 0, clipped = 0, hidden = 0, small = 0
+    for (const node of document.querySelectorAll('html, #root, .circuit-game')) {
+      if (node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1) overflow++
+    }
+    for (const node of document.querySelectorAll('[data-seat], [data-step], [data-confirm]')) {
+      const box = node.getBoundingClientRect()
+      if (box.x < -1 || box.y < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1) clipped++
+      if (!box.width || !box.height || node.scrollWidth > node.clientWidth + 1) clipped++
+      if (parseFloat(getComputedStyle(node).fontSize) < 12) small++
+      if (node.hasAttribute('data-seat')) continue
+      if (box.width < 43.5 || box.height < 43.5) small++
+      const center = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      if (!node.contains(center)) hidden++
+    }
+    return { overflow, clipped, hidden, small }
+  })
+  assert.deepEqual(issues, { overflow: 0, clipped: 0, hidden: 0, small: 0 })
+}
+
+async function board(page, room) {
+  await turn(page, room.turn)
+  assert.equal(await page.locator('[data-seat]').count(), room.players.length)
+  assert.equal(await page.locator('[data-seat][aria-current="step"]').count(), 1)
+  for (const [i, player] of room.players.entries()) {
+    const seat = page.locator(`[data-seat="${i}"]`)
+    assert.equal(await seat.getAttribute('data-coins'), String(player.cash))
+    assert.equal(await seat.getAttribute('data-laps'), String(player.laps ?? 0))
+    await page.locator(`[data-pawn="${i}"][data-position="${player.pos}"]`).waitFor()
+  }
+}
+
+async function choose(page, steps, touch) {
+  const option = (n) => page.locator(`button[data-step="${n}"]`)
+  const tile = (n) => page.locator(`[data-board-step="${n}"]`)
+  const confirm = page.locator('[data-confirm]')
+  assert.equal(await page.locator('button[data-step]').count(), 5)
+  assert.equal(await page.locator('[data-board-step]').count(), 5)
+  assert.equal(await confirm.count(), 0)
+  await layout(page)
+  for (let i = 1; i <= 5; i++) {
+    assert.ok(await option(i).isEnabled())
+    await press(tile(i), touch)
+    await page.locator(`button[data-step="${i}"][aria-pressed="true"]`).waitFor()
+    assert.equal(await page.locator('[data-step][aria-pressed="true"]').count(), 1)
+    await confirm.waitFor()
+  }
+  await press(option(5), touch)
+  await confirm.waitFor({ state: 'detached' })
+  assert.equal(await page.locator('[data-step][aria-pressed="true"]').count(), 0)
+  await press(option(steps), touch)
+  await confirm.waitFor()
+  await layout(page)
+  return confirm
+}
+
+function moved(before, after, steps) {
+  const i = before.turn
+  const last = after.circuit.last
+  assert.equal(after.version, before.version + 1)
+  assert.equal(after.turn, (i + 1) % before.players.length)
+  assert.equal(last.id, before.players[i].id)
+  assert.equal(last.steps, steps)
+  assert.equal(last.from, before.players[i].pos)
+  assert.equal(last.to, last.from + steps)
+  assert.equal(after.players[i].pos, last.to)
+  assert.equal(after.players[i].cash, before.players[i].cash + last.result.coins)
+}
+
+// Mede os intervalos de rAF durante o movimento, sem contar a espera pela resposta.
+function measureMotion() {
+  const frames = []
+  const positions = new Set()
+  function sample(time) {
+    const pawn = document.querySelector('.circuit-game[data-moving="true"] [data-pawn="0"]')
+    if (pawn) {
+      frames.push(time)
+      const matrix = pawn.getScreenCTM()
+      positions.add(Math.round(matrix.f))
+    } else if (frames.length) {
+      const gaps = frames.slice(1).map((t, i) => t - frames[i]).sort((a, b) => a - b)
+      window.motionStats = {
+        frames: frames.length,
+        positions: positions.size,
+        fps: Math.round(1000 * gaps.length / (frames.at(-1) - frames[0])),
+        p95ms: Math.round(gaps[Math.ceil(gaps.length * 0.95) - 1]),
+      }
+      return
+    }
+    requestAnimationFrame(sample)
+  }
+  requestAnimationFrame(sample)
+}
+
+async function training(browser, options) {
+  const context = await browser.newContext(options)
+  try {
+    const page = await open(context)
+    await page.goto(base + '/treino')
+    await press(button(page, 'Iniciar treino'), options.hasTouch)
+    await turn(page, 0)
+    const initial = await practice(page)
+    await board(page, initial)
+    const confirm = await choose(page, 3, options.hasTouch)
+    assert.deepEqual(await practice(page), initial)
+    await page.evaluate(measureMotion)
+    await press(confirm, options.hasTouch)
+    await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key)).turn === 1, key)
+    moved(initial, await practice(page), 3)
+    const metrics = await page.waitForFunction(() => window.motionStats)
+    const stats = await metrics.jsonValue()
+    assert.ok(stats.frames >= 2 && stats.positions >= 2 && Number.isFinite(stats.fps))
+    await turn(page, 0)
+    const saved = await practice(page)
+    assert.equal(saved.version, initial.version + initial.players.length)
+    await page.reload()
+    await turn(page, 0)
+    const loadMs = await page.evaluate(async () => {
+      const art = new Image()
+      art.src = document.querySelector('.circuit-board image').href.baseVal
+      await Promise.all([document.fonts.ready, art.decode()])
+      return Math.round(performance.now())
+    })
+    assert.deepEqual(await practice(page), saved)
+    await board(page, saved)
+    return { loadMs, ...stats }
+  } finally {
+    await context.close()
+  }
+}
+
+// Força apenas a situação inicial no armazenamento deste treino isolado.
+// A chegada, o empate, o histórico e o reinício passam pelos controles reais.
+async function closeGame(browser) {
+  const context = await browser.newContext({ ...mobile, reducedMotion: 'reduce' })
+  try {
+    const page = await open(context)
+    await page.goto(base + '/treino')
+    await button(page, 'Iniciar treino').tap()
+    await turn(page, 0)
+    const state = await practice(page)
+    for (let i = 3; i < 6; i++) {
+      const name = 'Participante de teste ' + i
+      state.players.push({ ...state.players[1], id: 'bot' + i, name, color: i })
+      state.rules['bot' + i] = { ...state.rules.bot1 }
+    }
+    for (const p of state.players) Object.assign(p, { pos: 22, laps: 2, cash: 104 })
+    state.players[0].cash = 57
+    await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key, state })
+    await page.reload()
+    await board(page, state)
+    await button(page, 'Aproximar').tap()
+    await page.locator('.circuit-board[data-zoomed="true"]').waitFor()
+    await button(page, 'Ver tudo').tap()
+    await page.locator('.circuit-board[data-zoomed="false"]').waitFor()
+    await page.locator('[data-board-step="3"]').press('Enter')
+    await page.locator('[data-confirm]').waitFor()
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('[data-confirm]').count(), 0)
+    await page.locator('[data-step="2"]').tap()
+    await page.locator('[data-confirm]').waitFor()
+    for (const [width, height] of [[320, 568], [568, 320], [375, 667], [768, 1024], [390, 844]]) {
+      await page.setViewportSize({ width, height })
+      await layout(page)
+    }
+    await page.locator('[data-confirm]').tap()
+    await page.getByRole('heading', { name: /Empate entre/ }).waitFor()
+    await layout(page)
+    const end = await practice(page)
+    assert.equal(end.status, 'finished')
+    assert.equal(end.players[0].laps, 3)
+    assert.equal(end.players[0].cash, 57 + 8 + 4)
+    assert.equal(await page.locator('[data-winner="true"]').count(), 5)
+    assert.equal(await page.locator('[data-step]').count(), 0)
+    await page.reload()
+    await page.getByRole('heading', { name: /Empate entre/ }).waitFor()
+    assert.deepEqual(await practice(page), end)
+    await button(page, 'Jogar de novo').tap()
+    await button(page, 'Iniciar treino').tap()
+    await turn(page, 0)
+    const next = await practice(page)
+    assert.equal(next.version, end.version + 1)
+    assert.equal(next.players[0].cash, 20)
+    assert.equal(next.players[0].laps, 0)
+    assert.deepEqual(next.circuit, {})
+  } finally {
+    await context.close()
+  }
+}
+
+async function online(browser) {
+  const host = await browser.newContext(desktop)
+  const guest = await browser.newContext(mobile)
+  try {
+    const ana = await open(host)
+    const bia = await open(guest)
+    await ana.goto(base)
+    await button(ana, 'Criar sala').click()
+    await register(ana, 'Ana')
+    const form = ana.getByRole('dialog', { name: 'Criar sala' })
+    await form.getByLabel('Nome da sala').fill('Passeio')
+    const created = await response(ana, 'create', () => button(form, 'Criar sala privada').click())
+    assert.deepEqual(created.circuit, {})
+    const url = base + '/sala/' + created.code
+    await bia.goto(url)
+    await button(bia, 'Não tem conta? Cadastre-se').tap()
+    await response(bia, 'join', () => register(bia, 'Bia'))
+    await ana.getByText('Jogadores (2/6)').waitFor()
+    const started = await response(ana, 'act', () => button(ana, 'Iniciar partida').click())
+    await board(bia, started)
+    assert.equal(await bia.locator('button[data-step]:disabled').count(), 5)
+    await bia.close()
+    await board(ana, started)
+    const confirm = await choose(ana, 3, false)
+    const first = await response(ana, 'act', () => confirm.click())
+    moved(started, first, 3)
+    await board(ana, first)
+    const back = await open(guest)
+    const resumed = await response(back, 'join', () => back.goto(url))
+    assert.equal(resumed.version, first.version)
+    assert.deepEqual(resumed.players, first.players)
+    assert.deepEqual(resumed.circuit, first.circuit)
+    await board(back, first)
+    const next = await choose(back, 5, true)
+    const second = await response(back, 'act', () => next.tap())
+    moved(resumed, second, 5)
+    await board(back, second)
+    // A consulta periódica deve devolver o turno sem recarregar a primeira aba.
+    await board(ana, second)
+    const saved = await response(ana, 'join', () => ana.reload())
+    assert.equal(saved.version, second.version)
+    assert.deepEqual(saved.players, second.players)
+    assert.deepEqual(saved.circuit, second.circuit)
+    await board(ana, second)
+  } finally {
+    await Promise.all([host.close(), guest.close()])
+  }
+}
+
+async function run() {
+  const metrics = {}
+  const chrome = await chromium.launch({ channel: 'chrome', chromiumSandbox: true })
+  try {
+    metrics.desktop = await training(chrome, desktop)
+    metrics.mobile = await training(chrome, mobile)
+    await closeGame(chrome)
+    await online(chrome)
+  } finally {
+    await chrome.close()
+  }
+  const safari = await webkit.launch()
+  try {
+    metrics.webkit = await training(safari, phone)
+  } finally {
+    await safari.close()
+  }
+  assert.equal(errors, 0)
+  console.log(JSON.stringify(metrics))
+}
+
+// Os erros do navegador podem conter o endereço da sala ou valores de formulário.
+run().catch((error) => {
+  const line = Number(error.stack?.match(/circuit-browser\.mjs:(\d+)/)?.[1] ?? 0)
+  console.error(JSON.stringify({ line, errors }))
+  process.exitCode = 1
+})

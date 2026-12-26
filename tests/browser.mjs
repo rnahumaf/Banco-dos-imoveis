@@ -106,10 +106,10 @@ try {
   await click(a, 'Criar sala')
   await register(a, 'Joana')
   // Esta suíte verifica as salas que foram criadas por clientes da edição anterior.
-  // A abertura padrão de Manaus, sem interceptação, fica em manaus-browser.mjs.
+  // A abertura padrão, sem interceptação, fica em circuit-browser.mjs.
   await a.route('**/api/create', async (route) => {
     const data = route.request().postDataJSON()
-    assert.equal(data.world, 'manaus')
+    assert.equal(data.world, 'circuit')
     assert.equal(data.rounds, 0)
     data.rounds = 12
     delete data.world

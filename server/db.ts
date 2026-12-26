@@ -1,4 +1,5 @@
 import { act, expire, ranking, type Game, type Person, type Player } from '../shared/game'
+import { circuitLaps, circuitTiles, circuitWinners } from '../shared/circuit'
 import { proposalsFor } from '../shared/proposals'
 import type { Account, ActionRequest, Home, Invite, Summary } from '../shared/api'
 
@@ -16,17 +17,34 @@ export function requireThat(ok: unknown, status: number, message: string): asser
 export type Row = { state: string; version: number; updated: number }
 type Receipt = { id: string; version: number; digest: string }
 type Receipts = Record<string, Receipt>
-export type Entry = { game: Game; version: number; updated: number; receipts: Receipts }
+export type Entry = { game: Game; version: number; updated: number; receipts: Receipts; draws?: string }
 export const changed = 'A sala mudou. Confira a jogada mais recente.'
+
+function picker({ game, draws }: Entry) {
+  const { circuit } = game
+  if (!circuit) return undefined
+  return (count: number) => {
+    // O índice muda a cada avanço, inclusive quando o relógio recupera vários prazos.
+    const bit = draws?.[circuit.last?.n ?? 0]
+    requireThat(count === 2 && (bit === '0' || bit === '1'), 500, 'Sorteio indisponível.')
+    return Number(bit)
+  }
+}
 
 async function write(db: D1Database, entry: Entry, now: number) {
   const { game, version, receipts } = entry
+  if (game.circuit && game.status === 'playing' && entry.draws === undefined) {
+    // Mesmo avançando uma casa por vez, ninguém joga mais que três voltas.
+    const turns = (game.circuit.last?.n ?? 0) + circuitTiles.length * circuitLaps * game.players.length
+    entry.draws = crypto.getRandomValues(new Uint8Array(turns)).map((n) => n & 1).join('')
+  }
+  if (game.status === 'finished') delete entry.draws
   for (const id of Object.keys(receipts))
     if (!game.players.some((p) => p.id === id)) delete receipts[id]
   const updated = Math.max(entry.updated, now)
   const res = await db
     .prepare('UPDATE rooms SET state=?, updated=?, version=version+1 WHERE code=? AND version=?')
-    .bind(JSON.stringify({ ...game, receipts }), updated, game.code, version)
+    .bind(JSON.stringify({ ...game, receipts, draws: entry.draws }), updated, game.code, version)
     .run()
   if (!res.meta.changes) return false
   entry.updated = updated
@@ -42,17 +60,24 @@ async function load(db: D1Database, code: string) {
   return row
 }
 function unpack({ state, version, updated }: Row): Entry {
-  // Os recibos ficam fora de Game, inclusive nas salas antigas que ainda não têm esse campo.
-  const { receipts = {}, ...game } = JSON.parse(state) as Game & { receipts?: Receipts }
-  return { game, version, updated, receipts }
+  // Os recibos e a sorte dos próximos turnos nunca entram em Game ou na resposta da sala.
+  const { receipts = {}, draws, ...game } = JSON.parse(state) as Game & { receipts?: Receipts; draws?: string }
+  return { game, version, updated, receipts, ...(draws !== undefined && { draws }) }
 }
 export async function resume(db: D1Database, row: Row, now: number, retry = true) {
   let entry = unpack(row)
-  if (!expire(entry.game, now) || (await write(db, entry, now))) return entry
+  // Salas de desenvolvimento já iniciadas precisam compartilhar a sequência antes do primeiro prazo.
+  if (entry.game.circuit && entry.game.status === 'playing' && entry.draws === undefined) {
+    if (!(await write(db, entry, now))) {
+      requireThat(retry, 409, changed)
+      entry = unpack(await load(db, entry.game.code))
+    }
+  }
+  if (!expire(entry.game, now, picker(entry)) || (await write(db, entry, now))) return entry
   // O relógio e as consultas podem resolver o mesmo prazo. Descarte a simulação que perdeu a gravação.
   requireThat(retry, 409, changed)
   entry = unpack(await load(db, entry.game.code))
-  if (expire(entry.game, now)) await save(db, entry, now)
+  if (expire(entry.game, now, picker(entry))) await save(db, entry, now)
   return entry
 }
 export async function read(db: D1Database, code: string, now: number) {
@@ -69,7 +94,7 @@ export async function submit(db: D1Database, entry: Entry, id: string, request: 
   )
   if (requestId === undefined) {
     requireThat(entry.version === version, 409, changed)
-    act(entry.game, id, action, now)
+    act(entry.game, id, action, now, picker(entry))
     await save(db, entry, now)
     return entry
   }
@@ -89,7 +114,7 @@ export async function submit(db: D1Database, entry: Entry, id: string, request: 
   }
   if (repeated(entry)) return entry
   requireThat(entry.version === version, 409, changed)
-  act(entry.game, id, action, now)
+  act(entry.game, id, action, now, picker(entry))
   // Só o último recibo por participante é necessário. Versões anteriores já não podem gravar.
   entry.receipts[id] = { id: requestId, version, digest }
   if (await write(db, entry, now)) return entry
@@ -109,7 +134,8 @@ export async function home(db: D1Database, user: Account, now: number): Promise<
       .bind(user.id),
     db
       .prepare(
-        `SELECT i.code, json_extract(r.state,'$.name') AS name, u.name AS sender
+        `SELECT i.code, json_extract(r.state,'$.name') AS name, u.name AS sender,
+        json_type(r.state,'$.circuit') = 'object' AS circuit
       FROM invitations i JOIN rooms r ON r.code=i.code JOIN users u ON u.id=i.sender
       WHERE i.user=? ORDER BY i.created DESC`,
       )
@@ -123,7 +149,11 @@ export async function home(db: D1Database, user: Account, now: number): Promise<
     const { game: g, updated } = await resume(db, row, now)
     if (!g.players.some((p) => p.id === user.id)) continue
     const { code, name, admin, hours, rounds, round, status, deadline } = g
-    const winners = g.manaus?.winners?.map(id => g.players.find(p => p.id === id)).filter(p => !!p).map(person)
+    const winners =
+      g.circuit && status === 'finished'
+        ? circuitWinners(g).map(person)
+        : g.manaus?.winners?.map((id) => g.players.find((p) => p.id === id)).filter((p) => !!p).map(person)
+    const classic = !g.manaus && !g.circuit
     rooms.push({
       code,
       name,
@@ -134,9 +164,10 @@ export async function home(db: D1Database, user: Account, now: number): Promise<
       status,
       deadline,
       updated,
+      ...(g.circuit && { world: 'circuit', laps: Math.max(...g.players.map((p) => p.laps ?? 0)) }),
       players: g.players.map(person),
       current: person(g.players[g.turn]),
-      winner: status === 'finished' ? (g.manaus ? winners?.[0] ?? null : person(ranking(g)[0])) : null,
+      winner: status !== 'finished' ? null : classic ? person(ranking(g)[0]) : winners?.[0] ?? null,
       ...(winners && { winners }),
       pendingProposals: proposalsFor(g, user.id).filter((p) => p.to === user.id).length,
     })
@@ -151,7 +182,11 @@ export async function home(db: D1Database, user: Account, now: number): Promise<
       }
   }
   rooms.sort((a, b) => b.updated - a.updated)
-  return { user, rooms, contacts: [...contacts.values()], invites: invites.results as unknown as Invite[] }
+  const inviteRows = invites.results as (Omit<Invite, 'world'> & { circuit: number | null })[]
+  const invitations = inviteRows.map(({ circuit, ...invite }): Invite =>
+    circuit ? { ...invite, world: 'circuit' } : invite,
+  )
+  return { user, rooms, contacts: [...contacts.values()], invites: invitations }
 }
 export async function sharedGame(db: D1Database, user: string, other: string) {
   const match = await db
