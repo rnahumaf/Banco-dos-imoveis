@@ -48,7 +48,7 @@ async function layout(page) {
     for (const node of document.querySelectorAll('html, #root, .circuit-game')) {
       if (node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1) overflow++
     }
-    for (const node of document.querySelectorAll('[data-seat], [data-step], [data-confirm]')) {
+    for (const node of document.querySelectorAll('[data-seat], [data-step], [data-confirm], [data-power], .city-target')) {
       const box = node.getBoundingClientRect()
       if (box.x < -1 || box.y < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1) clipped++
       if (!box.width || !box.height || node.scrollWidth > node.clientWidth + 1) clipped++
@@ -227,7 +227,7 @@ async function closeGame(browser) {
     assert.equal(next.version, end.version + 1)
     assert.equal(next.players[0].cash, 20)
     assert.equal(next.players[0].laps, 0)
-    assert.deepEqual(next.circuit, {})
+    assert.deepEqual(next.circuit, { city: { players: {} } })
   } finally {
     await context.close()
   }
@@ -245,7 +245,7 @@ async function online(browser) {
     const form = ana.getByRole('dialog', { name: 'Criar sala' })
     await form.getByLabel('Nome da sala').fill('Passeio')
     const created = await response(ana, 'create', () => button(form, 'Criar sala privada').click())
-    assert.deepEqual(created.circuit, {})
+    assert.deepEqual(created.circuit, { city: { players: {} } })
     const url = base + '/sala/' + created.code
     await bia.goto(url)
     await button(bia, 'Não tem conta? Cadastre-se').tap()
@@ -276,9 +276,68 @@ async function online(browser) {
     assert.equal(saved.version, second.version)
     assert.deepEqual(saved.players, second.players)
     assert.deepEqual(saved.circuit, second.circuit)
-    await board(ana, second)
+    await board(ana, saved)
+    assert.equal(await ana.locator('.circuit-game').getAttribute('data-hour'), '12')
+    await ana.locator('[data-step="4"]').click()
+    await button(ana, 'Enviar trânsito').click()
+    await ana.locator('[data-target="1"]').click()
+    await ana.getByText('Trânsito para Bia', { exact: true }).waitFor()
+    const jam = await response(ana, 'act', () => ana.locator('[data-confirm]').click())
+    assert.equal(jam.circuit.city.players[jam.players[1].id].jam, 'Ana')
+    await board(back, jam)
+    await back.locator('[data-power="shield"]').tap()
+    await back.locator('[data-step="3"]').tap()
+    const protectedMove = await response(back, 'act', () => back.locator('[data-confirm]').tap())
+    assert.equal(protectedMove.circuit.last.result.coins, 0)
+    const biaState = protectedMove.circuit.city.players[jam.players[1].id]
+    assert.equal(biaState.shield, true)
+    assert.deepEqual(biaState.hand, ['jam'])
+    assert.equal(biaState.jam, undefined)
+    const reload = await response(back, 'join', () => back.reload())
+    assert.deepEqual(reload.circuit, protectedMove.circuit)
+    await board(ana, reload)
   } finally {
     await Promise.all([host.close(), guest.close()])
+  }
+}
+
+async function nightActions(browser) {
+  const context = await browser.newContext(mobile)
+  try {
+    const page = await open(context)
+    await page.goto(base + '/treino')
+    await button(page, 'Iniciar treino').tap()
+    await turn(page, 0)
+    const state = await practice(page)
+    state.round = 4
+    state.circuit.city.players.treino = { hand: ['shield', 'jam'] }
+    await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key, state })
+    await page.reload()
+    await page.locator('[data-hour="0"]').waitFor()
+    await page.locator('[data-power="jam"]').tap()
+    await page.locator('[data-target="1"]').tap()
+    await page.locator('[data-step="3"]').tap()
+    assert.deepEqual(await practice(page), state)
+    await page.getByText('Trânsito para Bia', { exact: true }).waitFor()
+    for (const [width, height] of [[320, 568], [568, 320], [375, 667], [768, 1024], [390, 844]]) {
+      await page.setViewportSize({ width, height })
+      await layout(page)
+    }
+    await page.locator('[data-confirm]').tap()
+    await page.locator('[data-flying="jam"] .city-token').waitFor()
+    await page.locator('[data-flying="coins"] .circuit-coin').first().waitFor()
+    const result = await practice(page)
+    assert.deepEqual(result.circuit.city.players.treino.hand, ['shield'])
+    assert.equal(result.circuit.city.players.bot1.jam, 'Você')
+    assert.ok(['owl', 'urutau', 'matinta'].includes(result.circuit.last.result.event))
+    assert.equal(await page.locator('[data-effect]').getAttribute('data-effect'), result.circuit.last.result.event)
+    assert.equal(await page.locator('.city-info:visible').count(), 0)
+    await page.reload()
+    await turn(page, 1)
+    assert.equal(await page.locator('[data-effect]').count(), 0)
+    assert.deepEqual(await practice(page), result)
+  } finally {
+    await context.close()
   }
 }
 
@@ -288,6 +347,7 @@ async function run() {
   try {
     metrics.desktop = await training(chrome, desktop)
     metrics.mobile = await training(chrome, mobile)
+    await nightActions(chrome)
     await closeGame(chrome)
     await online(chrome)
   } finally {
@@ -296,6 +356,7 @@ async function run() {
   const safari = await webkit.launch()
   try {
     metrics.webkit = await training(safari, phone)
+    await nightActions(safari)
   } finally {
     await safari.close()
   }

@@ -16,11 +16,12 @@ const move = (version: number, steps: number) => ({
   code, version, requestId: randomUUID(), action: { type: 'advance', steps } as const,
 })
 
-async function database(t: TestContext, setup?: (game: Game) => void) {
+async function database(t: TestContext, setup?: (game: Game) => void, city = false) {
   const sql = new DatabaseSync(':memory:')
   t.after(() => sql.close())
   sql.exec(readFileSync(new URL('../migrations/0001_banco.sql', import.meta.url), 'utf8'))
   const g = create(code, ana, { name: 'Circuito', hours: 1, rounds: 0, world: 'circuit' })
+  if (!city) g.circuit = {} // Persistência das partidas da V13.
   for (const p of [ana, bia, caio]) {
     sql.prepare("INSERT INTO users(id,email,name,password,created) VALUES(?,?,?,'',0)").run(p.id, p.email, p.name)
   }
@@ -163,4 +164,30 @@ test('A terceira volta encerra a sala e o perfil registra quem empatou em saldo 
   assert.deepEqual(summary.winners, [{ id: bia.id, name: bia.name }, { id: caio.id, name: caio.name }])
   assert.deepEqual(await submit(db, await read(db, code, HOUR), ana.id, finish, HOUR), result)
   assert.deepEqual(row(), snapshot)
+})
+
+test('O canto noturno consome a ação uma vez e mantém o alvo ao reabrir ou repetir a confirmação', async (t) => {
+  const { db, row } = await database(t, (g) => {
+    g.round = 4
+    g.circuit!.city!.players.a = { hand: ['jam', 'boat'] }
+  }, true)
+  const [a, b] = await Promise.all([read(db, code, 0), read(db, code, 0)])
+  const request = { ...move(a.version, 3), action: { type: 'advance', steps: 3, target: 'c', power: 'jam' } } as const
+  const roll = Number(a.draws![0])
+  t.mock.method(crypto, 'getRandomValues', () => assert.fail('A sequência já foi gravada.'))
+  const [first, retry] = await Promise.all([submit(db, a, 'a', request, 1), submit(db, b, 'a', request, 1)])
+  assert.deepEqual(retry, first)
+  assert.equal(first.version, request.version + 1)
+  assert.equal(first.game.circuit!.last!.result.event, ['urutau', 'matinta', 'owl'][Math.floor(roll / 2)])
+  assert.deepEqual(first.game.circuit!.city!.players.a.hand, ['boat'])
+  assert.equal(first.game.circuit!.city!.players.c.jam, ana.name)
+  const snapshot = row()
+  const fresh = await read(db, code, 2)
+  assert.deepEqual(await submit(db, fresh, 'a', request, 2), first)
+  assert.deepEqual(row(), snapshot)
+  assert.ok(!('draws' in view(fresh.game, 'b', fresh.version)))
+  const end = await read(db, code, 1000 * HOUR)
+  assert.equal(end.game.status, 'finished')
+  assert.equal(end.draws, undefined)
+  assert.deepEqual(end.game.circuit!.city!.players.a.hand.includes('boat'), true)
 })

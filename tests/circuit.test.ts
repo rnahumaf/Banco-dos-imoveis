@@ -9,7 +9,9 @@ import {
 const noDraw = () => assert.fail('Sorteio inesperado.')
 const move = (steps: number): Action => ({ type: 'advance', steps })
 function lobby() {
-  return create('SIM', { id: 'a', name: 'Ana' }, { name: 'Circuito', hours: 1, rounds: 0, world: 'circuit' })
+  const game = create('SIM', { id: 'a', name: 'Ana' }, { name: 'Circuito', hours: 1, rounds: 0, world: 'circuit' })
+  game.circuit = {} // Sala anterior ao ciclo de dia e noite.
+  return game
 }
 function started(others = 'b') {
   const g = lobby()

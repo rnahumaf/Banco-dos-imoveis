@@ -1,4 +1,6 @@
 import { check, HOUR, log, type Game, type Player } from './game'
+import type { Advance, City, EventKey, Power, SideEffect } from './circuit-events'
+import { resolveCity } from './circuit-play'
 
 export const circuitSteps = [1, 2, 3, 4, 5]
 export const circuitLaps = 3
@@ -6,7 +8,7 @@ export const lapBonus = 8
 export const automaticSteps = 4
 export const startingCoins = 20
 
-type Outcome = { text: string; coins: number; label?: string }
+export type Outcome = { text: string; coins: number; label?: string; event?: EventKey; extra?: number }
 export type CircuitTile = {
   name: string
   short: string
@@ -25,8 +27,14 @@ export type CircuitMove = {
   bonus: number
   result: Outcome
   automatic: boolean
+  power?: Power
+  target?: string
+  granted?: Power
+  effects?: SideEffect[]
+  notice?: string
 }
-export type Circuit = { last?: CircuitMove }
+// Ausente nas salas da V13, que continuam com as casas e os sorteios originais.
+export type Circuit = { last?: CircuitMove; city?: City }
 
 function stop(name: string, short: string, action: string, coins: number, text: string): CircuitTile {
   return { name, short, action, kind: coins > 0 ? 'gain' : 'cost', outcomes: [{ text, coins }] }
@@ -148,9 +156,14 @@ function nextTurn(g: Game, index: number, now: number) {
   g.deadline = now + g.hours * HOUR
 }
 
-export function moveCircuit(g: Game, steps: number, now: number, pick: (n: number) => number, automatic = false) {
+export function moveCircuit(g: Game, action: Advance, now: number, pick: (n: number) => number, automatic = false) {
+  if (g.circuit?.city) {
+    resolveCity(g, action, pick, automatic)
+    if (g.players.some((p) => (p.laps ?? 0) >= circuitLaps)) return finishCircuit(g)
+    return nextTurn(g, g.turn + 1, now)
+  }
   const p = g.players[g.turn]
-  const { from, to, tile, bonus, laps, finishes } = previewCircuit(p, steps)
+  const { steps, from, to, tile, bonus, laps, finishes } = previewCircuit(p, action.steps)
   const result = tile.outcomes[tile.kind === 'luck' ? pick(tile.outcomes.length) : 0]
   const circuit = g.circuit!
   const n = (circuit.last?.n ?? 0) + 1

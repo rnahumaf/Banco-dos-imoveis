@@ -334,7 +334,7 @@ function App() {
     const schedule = () => {
       clearTimeout(handle)
       const delay = room.circuit
-        ? room.circuit.last?.id === training ? 3600 : 1850
+        ? room.circuit.last?.id === training ? 3600 : room.circuit.city ? 2650 : 1850
         : room.manaus ? 580 : room.stage === 'route' ? 1550 : 1810
       if (!document.hidden) handle = window.setTimeout(play, delay)
     }
@@ -471,7 +471,7 @@ function App() {
   if (room && panel === 'recap') content = <Recap g={room} id={id} show={show} />
   if (panel === 'help')
     content = !room || room.circuit
-      ? <CircuitGuide close={() => show(null)} />
+      ? <CircuitGuide city={!room || !!room.circuit?.city} close={() => show(null)} />
       : room.manaus
         ? <ManausGuide close={() => show(null)} />
         : <Guide city={isCity(room)} close={() => show(null)} />

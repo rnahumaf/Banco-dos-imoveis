@@ -7,12 +7,30 @@
 ## Na sua vez
 
 1. Você começa com **20 moedas** no Teatro Amazonas. Toque em uma das cinco casas amarelas ou escolha uma linha da lista. O número mostra quantas casas você vai andar.
-2. Veja quanto pode ganhar ou perder. No Igarapé, por exemplo, a cheia rende 8 moedas e a vazante custa 2. Os dois resultados têm a mesma chance. Você só pode perder as moedas que tem. Para mudar de ideia, toque em outra casa.
+2. Confira os resultados possíveis. As opções de cada sorteio têm a mesma chance. Você só pode perder as moedas que tem. Para mudar de ideia, toque em outra casa.
 3. Confirme em **Ir 3 casas**, por exemplo. Seu peão avança no sentido horário e só vale o evento da chegada. O placar muda e o próximo jogador assume a vez.
 
 Cada volta vale **8 moedas**, mesmo se você passar direto pelo Teatro. Quem fecha a terceira volta recebe o bônus e o resultado da casa antes da contagem final. A partida acaba ali, sem completar a rodada.
 
 O tabuleiro tem 24 casas. Saia do Centro Histórico, suba até a Ponta Negra, passe pelo Jardim Botânico e pela Reserva Ducke e desça até o Encontro das Águas. Para ver de perto, afaste dois dedos ou use **Aproximar**. Arraste o mapa e toque em **Ver tudo** para voltar.
+
+## O dia em Manaus
+
+O jogo começa às **6h**. Depois que todos jogam, o relógio avança para **12h**, depois **18h**, **0h** e de novo **6h**. Vale o horário da partida, mesmo que você volte outro dia.
+
+De dia, o Mapinguari pode fazer os peões correrem na mata. Se a tempestade destelhar a Feira, as barracas vão para o Quiosque. Quem parar na Feira pode ajudar a reconstruir o telhado. No Bosque da Ciência, a pesquisa do INPA às vezes depende da ajuda de outro jogador.
+
+A partir das 18h, o Teatro pode receber uma visagem e o Porto pode receber um navio encantado. Ao ouvir o canto místico, o Urutau pode proteger você, a Matinta pode oferecer uma carona em troca de café ou a coruja pode revelar um resultado da próxima vez. Caronas contam para completar voltas e não ativam outra casa.
+
+## Ações guardadas
+
+Uma casa com **+ Escudo**, **+ Lancha** ou **+ Trânsito** dá uma ação para usar depois. Cabem até duas ações diferentes ao lado de **Sua vez**. Toque em uma para preparar o uso e toque nela de novo para desistir. O jogo só gasta a ação quando você confirma o destino.
+
+- O **Escudo** evita perdas na chegada, anula o trânsito e impede novos ataques até sua próxima vez.
+- A **Lancha** leva você mais duas casas depois do evento.
+- Com **Trânsito**, escolha outro jogador. O prêmio da casa na próxima jogada dele diminui em até duas moedas. O bônus de volta continua inteiro. No Aeroporto e na Arena, você também pode mandar trânsito de graça.
+
+Quem já está no trânsito ou tem um escudo ativo fica fora da lista de alvos. O turno automático preserva as ações guardadas.
 
 ## Jogar com amigos
 
@@ -30,7 +48,7 @@ Cada link contém o código de acesso de uma sala privada. Compartilhe-o apenas 
 
 ## Partidas anteriores
 
-O circuito é o tabuleiro das novas salas. Cada sala anterior continua no seu mapa, com as regras originais. Os treinos do circuito, do [Legado de Manaus](https://bancodosimoveis.pages.dev/treino/legado) e do [tabuleiro clássico](https://bancodosimoveis.pages.dev/treino/classico) têm salvamentos separados. A tela inicial oferece a retomada dos treinos antigos já salvos no navegador.
+As salas e os treinos de circuito criados na V13 mantêm as regras originais. Crie uma sala ou reinicie o treino para jogar com o ciclo de dia e noite. Os treinos do circuito, do [Legado de Manaus](https://bancodosimoveis.pages.dev/treino/legado) e do [tabuleiro clássico](https://bancodosimoveis.pages.dev/treino/classico) têm salvamentos separados. A tela inicial oferece a retomada dos treinos antigos já salvos no navegador.
 
 <details>
 <summary>Guia do Legado de Manaus da V12</summary>
@@ -208,7 +226,7 @@ Abra [a versão local](http://127.0.0.1:8788). Para recarregamento automático d
 
 - `npm test` verifica as regras e a persistência do circuito e das edições anteriores, incluindo ações concorrentes e prazos com relógio simulado.
 - `npm run test:circuit-api` verifica convites, isolamento, reconexão, sorteio privado e confirmação concorrente no Pages com D1 local.
-- `npm run test:circuit` confere o treino, a troca de turno online, o toque nas cinco casas, a confirmação, o placar e a retomada. O script mede o carregamento e os intervalos dos quadros durante a animação no Chrome e no WebKit. Instale o WebKit com `npx playwright install webkit`. A emulação usa o hardware do computador.
+- `npm run test:circuit` confere o treino, a troca de turno online, o toque nas cinco casas, o canto noturno, as animações de moedas e ações, a escolha de alvo, o Escudo e a retomada. O script mede o carregamento e os intervalos dos quadros durante a animação no Chrome e no WebKit. Instale o WebKit com `npx playwright install webkit`. A emulação usa o hardware do computador.
 
 Os comandos a seguir verificam a compatibilidade com as partidas anteriores.
 
@@ -225,7 +243,7 @@ Os comandos a seguir verificam a compatibilidade com as partidas anteriores.
 
 Use `npm run simulate:circuit` para comparar quem anda sempre cinco casas, quem escolhe entre quatro e cinco e quem compara os ganhos das cinco opções. Outros perfis buscam o melhor resultado garantido, arriscam pelo maior prêmio ou mudam de estratégia conforme o placar. Os perfis só conhecem as possibilidades públicas de cada casa. As partidas alternam os assentos e dividem a vitória em caso de empate.
 
-Para reproduzir a amostra de 245.760 partidas, execute `npm run simulate:circuit -- 4096 10000`. Os argumentos definem a quantidade de sementes e a primeira semente. Nos duelos, o perfil rápido ganhou 52,7% contra quem buscava o maior ganho médio. Nas mesas com seis participantes, avançar sempre cinco casas encerrou 50,2% das partidas e rendeu 1,4% das vitórias. Esses números descrevem os perfis simulados.
+Para reproduzir a amostra de 245.760 partidas, execute `npm run simulate:circuit -- 4096 10000`. Os argumentos definem a quantidade de sementes e a primeira semente. Todos os perfis podem usar ações guardadas e enviar trânsito. Nos duelos, o perfil rápido ganhou 56,8% contra quem buscava o maior ganho médio. Nas mesas com seis participantes, avançar sempre cinco casas encerrou 76,2% das partidas e rendeu 6,6% das vitórias. Esses números descrevem os perfis simulados.
 
 ### Simulação do Legado de Manaus
 

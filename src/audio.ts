@@ -138,6 +138,19 @@ function studio() {
   }
   function cue(type: Effect) {
     const t = ctx.currentTime
+    if (type === 'rain' || type === 'owl') {
+      noise(effects, t, type === 'rain' ? 2400 : 3900, .82, .1, .12)
+      if (type === 'rain') noise(effects, t + .21, 95, .95, .23, .06)
+      return
+    }
+    if (type === 'urutau' || type === 'matinta' || type === 'song') {
+      // Chamados curtos e estilizados, no mesmo controle de volume dos outros efeitos.
+      if (type === 'urutau') tone(effects, t, 870, .91, .085, 'flute', 297)
+      if (type === 'matinta') tone(effects, t, 1340, .63, .072, undefined, 2450)
+      if (type === 'song') for (let i = 0; i < 4; i++)
+        tone(effects, t + i * .11, 1380 + i * 130, .19, .046, undefined, 2780)
+      return
+    }
     if (type === 'click' && bank.play('switch', effects, 0.14)) return
     if (type === 'roll' && bank.play('dice', effects, 0.39)) return
     if (type === 'keys' && bank.play('keys', effects, 0.22)) return
@@ -224,6 +237,7 @@ function studio() {
 }
 
 type Effect =
+  | 'rain' | 'owl' | 'urutau' | 'matinta' | 'song'
   | 'concert'
   | 'view'
   | 'click'

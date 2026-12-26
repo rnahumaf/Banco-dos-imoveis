@@ -1,24 +1,29 @@
-import { Flag, Trophy } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Flag, TrafficCone, Trophy } from 'lucide-react'
 import {
   circuitSteps,
   circuitTiles,
   circuitWinners,
   lapBonus,
-  previewCircuit,
   type CircuitMove,
   type CircuitTile,
 } from '../../shared/circuit'
 import type { Player, Room } from '../../shared/game'
 import { training } from '../client'
+import { previewTurn, type Advance, type Power } from '../../shared/circuit-events'
+import { Aim, CityInfo, describe, detailOf, Mark, PowerBar, signed } from './city'
 
 const distance = (steps: number) => steps + (steps === 1 ? ' casa' : ' casas')
-const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n)
 
 function Amount({ value }: { value: number }) {
   return <strong className={value < 0 ? 'circuit-loss' : 'circuit-gain'}>{signed(value)}</strong>
 }
 
 function Chances({ tile, details = false }: { tile: CircuitTile; details?: boolean }) {
+  if (tile.outcomes.some((o) => o.event)) {
+    return <span className="circuit-chances">{[...new Set(tile.outcomes.map((o) => o.coins))].map((value, i) =>
+      <span key={value}>{i > 0 && ' ou '}<Amount value={value} /></span>)}</span>
+  }
   const [first, second] = tile.outcomes
   return (
     <span className="circuit-chances">
@@ -34,7 +39,8 @@ function Result({ last, me }: { last: CircuitMove; me: string }) {
     <div className="circuit-result" data-result={last.n}>
       <div>
         <b>{last.id === me ? 'Você' : last.name} · {tile.short}</b>
-        <div>{last.automatic ? 'Jogada automática' : last.id === me ? last.result.text : last.result.label}</div>
+        <div>{last.automatic ? 'Jogada automática · ' : ''}
+          {detailOf(last) || (last.id === me ? last.result.text : last.result.label)}</div>
       </div>
       <div className="circuit-change">
         <Amount value={last.result.coins + last.bonus} />
@@ -51,37 +57,61 @@ type Props = {
   selected?: number
   moving?: CircuitMove
   choose?: (n: number) => void
-  confirm: (steps: number) => void
+  confirm: (action: Advance) => void
+  dismiss: () => void
 }
 
-export function Turn({ room, id, current, selected, moving, choose, confirm }: Props) {
+export function Turn({ room, id, current, selected, moving, choose, confirm, dismiss }: Props) {
+  const [armed, arm] = useState<{ power?: Power; target?: string; at?: number }>({})
+  const [aim, setAim] = useState<'hand' | 'stop'>()
+  useEffect(() => {
+    if (armed.at && armed.at !== selected) arm({})
+  }, [selected, armed.at])
+  const { power, target: victim } = armed.at && armed.at !== selected ? {} : armed
   const mine = current.id === id
   const last = room.circuit?.last
-  const target = selected && previewCircuit(current, selected)
-  return (
+  const city = !!room.circuit?.city
+  const target = selected ? previewTurn(room, selected, power) : undefined
+  function use(key: Power) {
+    dismiss()
+    if (power === key) arm({})
+    else if (key === 'jam') setAim('hand')
+    else arm({ power: key })
+  }
+  return <>
+    {city && !moving && <CityInfo room={room} trip={target} power={power} victim={victim} />}
+    {aim && choose && <Aim room={room} close={() => setAim(undefined)} pick={(id) => {
+      arm(aim === 'hand' ? { power: 'jam', target: id } : { target: id, at: selected })
+      setAim(undefined)
+    }} />}
     <section className="circuit-dock" aria-label="Jogada">
       <div className="circuit-turn">
         <h2>{mine ? 'Sua vez' : 'Vez de ' + current.name}</h2>
-        <span>Uma volta vale <i className="circuit-coin" aria-hidden="true" /> +{lapBonus}</span>
+        {city ? <PowerBar room={room} id={id} selected={power} disabled={!choose} use={use} />
+          : <span>Uma volta vale <i className="circuit-coin" aria-hidden="true" /> +{lapBonus}</span>}
       </div>
       <div className="circuit-options" role="group" aria-label="Escolha de 1 a 5 casas">
         {circuitSteps.map((steps) => {
-          const { tile, bonus, finishes } = previewCircuit(current, steps)
+          const trip = previewTurn(room, steps, power)
+          const { tile, bonus, finishes } = trip
+          const special = !!(trip.title || trip.grant || trip.canJam)
+          const byRide = !bonus && tile.outcomes.some((o) => trip.to + (o.extra ?? 0) >= circuitTiles.length)
+          const final = finishes || (byRide && current.laps === 2)
+          const uncertain = byRide && tile.outcomes.some((o) => trip.to + (o.extra ?? 0) < circuitTiles.length)
           return (
             <button
               key={steps}
               data-step={steps}
               aria-pressed={steps === selected}
-              aria-label={distance(steps) + ', ' + tile.name + '. ' + tile.action + '. ' +
-                tile.outcomes.map((o) => signed(o.coins)).join(' ou ') + ' moedas' +
-                (bonus ? ', mais ' + bonus + ' pela volta' : '') + (finishes ? '. Fim da partida' : '')}
+              aria-label={distance(steps) + ', ' + tile.name + '. ' + describe(trip) +
+                (bonus || byRide ? ', mais ' + lapBonus + ' pela volta' : '') + (final ? '. Fim da partida' : '')}
               disabled={!choose}
               onClick={() => choose?.(steps)}
             >
               <span className="circuit-number">{steps}</span>
               <span className="circuit-name">{tile.short}</span>
-              {!!bonus && <span className="circuit-bonus"><Flag />+{bonus}{finishes && ' · Fim'}</span>}
-              <Chances tile={tile} />
+              {(!!bonus || byRide) && <span className="circuit-bonus"><Flag />+{lapBonus}{final && ' · Fim'}{uncertain && '?'}</span>}
+              {special ? <Mark trip={trip} /> : <Chances tile={tile} />}
             </button>
           )
         })}
@@ -93,10 +123,15 @@ export function Turn({ room, id, current, selected, moving, choose, confirm }: P
           <>
             <div className="circuit-preview">
               <h3><span>{target.tile.name}</span><span>{target.tile.short}</span></h3>
-              <Chances tile={target.tile} details />
+              <Chances tile={target.tile} details={!target.title && !target.canJam} />
+              {power === 'boat' && <b> · +2 casas</b>}
               {!!target.bonus && <span className="circuit-extra"> · Volta +{target.bonus}{target.finishes && ' · Fim da partida'}</span>}
             </div>
-            <button className="gold" data-confirm disabled={!choose} onClick={() => confirm(target.steps)}>
+            {target.canJam && <button className="city-target" aria-pressed={!!victim}
+              aria-label={victim ? 'Cancelar trânsito' : 'Enviar trânsito'} disabled={!choose}
+              onClick={() => victim ? arm({}) : setAim('stop')}><TrafficCone /><span>Trânsito</span></button>}
+            <button className="gold" data-confirm disabled={!choose}
+              onClick={() => confirm({ type: 'advance', steps: target.steps, ...(power && { power }), ...(victim && { target: victim }) })}>
               Ir {distance(target.steps)}
             </button>
           </>
@@ -110,7 +145,7 @@ export function Turn({ room, id, current, selected, moving, choose, confirm }: P
         )}
       </div>
     </section>
-  )
+  </>
 }
 
 export function Finish({ room, id, rematch }: Pick<Props, 'room' | 'id'> & { rematch: () => void }) {

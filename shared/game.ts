@@ -6,6 +6,7 @@ import { changeDoor, chooseWork, performWork, quoteWork } from './venues'
 import type { CityAction, Manaus } from './manaus/model'
 import { legacyRank } from './manaus/projects'
 import { automaticSteps, circuitRanking, moveCircuit, startingCoins, type Circuit } from './circuit'
+import type { Advance } from './circuit-events'
 import {
   actManaus,
   appraisalManaus,
@@ -163,7 +164,7 @@ export type Game = {
   logSeq?: number
 }
 export type Action =
-  | { type: 'advance'; steps: number }
+  | Advance
   | CityAction
   | StreetAction
   | ProposalAction
@@ -228,7 +229,7 @@ export function create(code: string, admin: Person, options: Options): Game {
     blocked: [],
     lots: {},
     ...(options.world === 'circuit'
-      ? { circuit: {} }
+      ? { circuit: { city: { players: {} } } }
       : options.world === 'manaus'
         ? { manaus: newManaus() }
         : { market: createMarket() }),
@@ -1122,10 +1123,12 @@ function applyAction(g: Game, id: string, action: Action, now: number, pick: (n:
     return
   }
   if (g.circuit && action.type !== 'start' && action.type !== 'kick') {
-    check(action.type === 'advance' && Object.keys(action).length === 2, 'Escolha apenas quantas casas avançar.')
+    const allowed = g.circuit.city ? ['type', 'steps', 'power', 'target'] : ['type', 'steps']
+    check(action.type === 'advance' && Object.keys(action).every((key) => allowed.includes(key)),
+      'Escolha o destino e, se quiser, uma ação.')
     check(g.status === 'playing' && g.players[g.turn].id === id, 'Aguarde a sua vez.')
     check(g.deadline !== null && now < g.deadline, 'O prazo deste turno terminou.')
-    return moveCircuit(g, action.steps, now, pick)
+    return moveCircuit(g, action, now, pick)
   }
   if (action.type === 'propose' || action.type === 'respond') return handleProposal(g, id, action, now)
   if (action.type === 'rules') {
@@ -1284,7 +1287,7 @@ export function expire(g: Game, now: number, pick = random) {
   while (g.status === 'playing' && g.deadline !== null && g.deadline <= now) {
     const deadline = g.deadline
     if (g.circuit) {
-      moveCircuit(g, automaticSteps, deadline, pick, true)
+      moveCircuit(g, { type: 'advance', steps: automaticSteps }, deadline, pick, true)
       turns++
       continue
     }

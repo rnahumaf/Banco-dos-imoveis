@@ -25,9 +25,10 @@ function picker({ game, draws }: Entry) {
   if (!circuit) return undefined
   return (count: number) => {
     // O índice muda a cada avanço, inclusive quando o relógio recupera vários prazos.
-    const bit = draws?.[circuit.last?.n ?? 0]
-    requireThat(count === 2 && (bit === '0' || bit === '1'), 500, 'Sorteio indisponível.')
-    return Number(bit)
+    const size = circuit.city ? 6 : 2
+    const value = Number(draws?.[circuit.last?.n ?? 0])
+    requireThat(size % count === 0 && value >= 0 && value < size, 500, 'Sorteio indisponível.')
+    return Math.floor(value * count / size)
   }
 }
 
@@ -36,7 +37,15 @@ async function write(db: D1Database, entry: Entry, now: number) {
   if (game.circuit && game.status === 'playing' && entry.draws === undefined) {
     // Mesmo avançando uma casa por vez, ninguém joga mais que três voltas.
     const turns = (game.circuit.last?.n ?? 0) + circuitTiles.length * circuitLaps * game.players.length
-    entry.draws = crypto.getRandomValues(new Uint8Array(turns)).map((n) => n & 1).join('')
+    // Seis possibilidades equiprováveis permitem grupos de dois ou três sem viés.
+    const size = game.circuit.city ? 6 : 2
+    const limit = 256 - 256 % size
+    let draws = ''
+    while (draws.length < turns) {
+      const bytes = crypto.getRandomValues(new Uint8Array(turns - draws.length))
+      for (const byte of bytes) if (byte < limit) draws += byte % size
+    }
+    entry.draws = draws
   }
   if (game.status === 'finished') delete entry.draws
   for (const id of Object.keys(receipts))

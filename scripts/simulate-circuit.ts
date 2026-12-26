@@ -2,11 +2,12 @@
 // Cada ordem inicial é sorteada e depois rodada por todos os assentos.
 // A mesma semente dá a cada assento o mesmo sorteio na mesma rodada.
 import assert from 'node:assert/strict'
-import { act, create, join, type Game } from '../shared/game'
-import { bestCircuitStep, circuitLaps, circuitSteps, circuitTiles, circuitWinners, previewCircuit } from '../shared/circuit'
+import { act, create, join } from '../shared/game'
+import { circuitLaps, circuitSteps, circuitTiles, circuitWinners } from '../shared/circuit'
+import { planCircuit, type Plan } from '../shared/circuit-bots'
+import { events, statusOf, type EventKey } from '../shared/circuit-events'
 
 const plans = [5, 'rápido', 'ganho', 'seguro', 'risco', 'reativo'] as const
-type Plan = typeof plans[number] | number
 const label = (plan: Plan) => typeof plan === 'number' ? 'sempre ' + plan : plan
 
 // Mulberry32. O sorteio de ordem usa uma sequência separada da sorte das casas.
@@ -19,27 +20,8 @@ function random(seed: number) {
   }
 }
 
-// Todos conhecem as possibilidades da casa e o bônus. Em empate, avançam mais.
-function choose(g: Game, plan: Plan) {
-  if (typeof plan === 'number') return plan
-  const p = g.players[g.turn]
-  if (plan === 'reativo') {
-    const rival = Math.max(...g.players.filter((q) => q !== p).map((q) => q.cash))
-    plan = p.cash > rival ? 'seguro' : p.cash < rival ? 'risco' : 'ganho'
-  }
-  if (plan === 'rápido' || plan === 'ganho') return bestCircuitStep(p, plan === 'rápido')
-  let best = -Infinity, steps = 0
-  for (const n of circuitSteps) {
-    const { tile, bonus } = previewCircuit(p, n)
-    const values = tile.outcomes.map((o) => o.coins)
-    const value = plan === 'seguro' ? Math.min(...values) : Math.max(...values)
-    if (value + bonus >= best) {
-      best = value + bonus
-      steps = n
-    }
-  }
-  return steps
-}
+let used = 0, attacks = 0
+const seen = new Set<EventKey>()
 
 function play(order: Plan[], seed: number) {
   const g = create('SIM', { id: '0', name: label(order[0]) }, { name: 'Circuito', hours: 1, rounds: 0, world: 'circuit' })
@@ -49,11 +31,15 @@ function play(order: Plan[], seed: number) {
   let turns = 0
   while (g.status === 'playing') {
     const p = g.players[g.turn]
-    const steps = choose(g, order[g.turn])
+    const action = planCircuit(g, order[g.turn])
     // Consumir um sorteio até nas casas fixas impede que uma rota desloque a sorte das outras.
     const draw = roll(2 ** 32) / 2 ** 32
-    act(g, p.id, { type: 'advance', steps }, ++turns, (n) => Math.floor(draw * n))
-    assert.ok(p.cash >= 0, 'O saldo ficou negativo.')
+    act(g, p.id, action, ++turns, (n) => Math.floor(draw * n))
+    const event = g.circuit!.last!.result.event
+    if (event) seen.add(event)
+    if (action.power) used++
+    if (action.target) attacks++
+    assert.ok(g.players.every((q) => q.cash >= 0 && statusOf(g, q.id).hand.length <= 2))
     assert.ok(turns <= circuitLaps * circuitTiles.length * order.length, 'Partida sem progresso.')
   }
   assert.equal(g.status, 'finished')
@@ -117,3 +103,4 @@ series(plans.slice(0, 4))
 series(plans.slice(1, 5))
 series(plans)
 console.log(`${total} partidas · Cada empate divide a vitória igualmente. Os perfis simulados não estimam o comportamento humano.`)
+console.log({ used, attacks, events: seen.size, missing: Object.keys(events).filter((k) => !seen.has(k as EventKey)) })

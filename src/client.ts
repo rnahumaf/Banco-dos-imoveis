@@ -21,7 +21,7 @@ import {
 } from '../shared/game'
 import { botResponse } from '../shared/proposals'
 import { botManaus } from '../shared/manaus/economy'
-import { bestCircuitStep } from '../shared/circuit'
+import { planCircuit } from '../shared/circuit-bots'
 
 export class ApiError extends Error {
   constructor(
@@ -151,7 +151,7 @@ export function playDemo(action?: Action, expectedVersion?: number, world?: Worl
 function botAction(demo: Game): Action {
   if (demo.manaus) return botManaus(demo)
   const player = demo.players[demo.turn]
-  if (demo.circuit) return { type: 'advance', steps: bestCircuitStep(player, player.id === 'bot1') }
+  if (demo.circuit) return planCircuit(demo, player.id === 'bot1' ? 'rápido' : 'ganho')
   let bot: Action = demo.stage === 'roll' ? { type: 'roll' } : { type: player.cash > 550 ? 'buy' : 'pass' }
   // Caio só busca o prêmio de visita nas partidas que ainda o pagam.
   if (demo.stage === 'roll') {
