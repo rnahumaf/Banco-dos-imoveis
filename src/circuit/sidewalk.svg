@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="136" viewBox="0 0 200 136">
+  <defs>
+    <pattern id="paving" width="40" height="34" patternUnits="userSpaceOnUse">
+      <path d="M1 2L18 1L19 16L2 15ZM22 2L38 1V15H21ZM1 19L18 18L17 32H2ZM21 19L39 18L38 32L20 33Z" fill="#061d2a" opacity=".17"/>
+      <path d="M2 3L17 2M23 3L37 2M3 20L16 19M22 20L38 19" stroke="#fff6d5" stroke-width="1.6" opacity=".32"/>
+      <path d="M2 16L19 17M21 16H38M2 33H17M20 34L38 33" stroke="#001623" opacity=".3"/>
+    </pattern>
+  </defs>
+  <rect width="200" height="136" fill="#d4c5a0"/>
+  <path d="M-50 0 Q0-43 50 0T150 0T250 0M-50 68 Q0 25 50 68T150 68T250 68M-50 136 Q0 93 50 136T150 136T250 136" fill="none" stroke="#547174" stroke-width="32"/>
+  <rect width="200" height="136" fill="url(#paving)"/>
+</svg>

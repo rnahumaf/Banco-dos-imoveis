@@ -102,7 +102,7 @@ function Wildlife({ scene }: { scene: Landscape }) {
 }
 
 const emblems = { lab: Microscope, shield: ShieldCheck, tracks: Footprints, coffee: Coffee }
-function Art({ scene, event }: { scene: Landscape; event?: EventKey }) {
+export function Art({ scene, event }: { scene: Landscape; event?: EventKey }) {
   if (scene in emblems) {
     const Icon = emblems[scene as keyof typeof emblems]
     return <g className="float">

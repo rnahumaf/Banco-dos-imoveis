@@ -51,7 +51,7 @@ export function Lobby({
           <p>
             {g.circuit ? circuitLaps + ' voltas' : g.manaus ? 'Sem limite de ciclos' : g.rounds + ' rodadas'} · {duration(g.hours)} por turno
           </p>
-          {g.circuit && <p>{g.circuit.specials ? 'Jogue um dado e use até uma carta por turno.' : g.circuit.city?.die !== undefined ? 'Jogue o dado de 1 a 6.' : 'Avance de 1 a 5 casas.'} Cada volta vale {lapBonus} moedas. Quem tiver mais moedas no fim vence.</p>}
+          {g.circuit && <p>{g.circuit.specials ? 'Jogue um dado e use até uma carta por turno.' : g.circuit.city?.die !== undefined ? 'Jogue o dado de 1 a 6.' : 'Avance de 1 a 5 casas.'} Cada volta vale {lapBonus} moedas{g.circuit.specials && ' e uma carta especial'}. Quem tiver mais moedas no fim vence.</p>}
           {g.manaus && <p>O legado exige um projeto reconhecido em Cultura, Natureza, Comunidade e Desenvolvimento.
             A cidade avalia os projetos depois que todos jogam. Quem concluir no mesmo ciclo divide a vitória.</p>}
         </div>

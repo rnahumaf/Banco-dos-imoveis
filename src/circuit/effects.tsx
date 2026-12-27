@@ -12,11 +12,20 @@ function flights({ room, last, id }: Props) {
   const items: Flight[] = []
   const tile = '[data-space="' + last.to + '"]'
   const score = (id: string) => '[data-seat="' + room.players.findIndex((q) => q.id === id) + '"]'
-  function payment(id: string, coins: number, delay: number) {
+  function payment(id: string, coins: number, delay: number, source = tile) {
     if (!coins) return
     const counter = score(id) + ' .circuit-coin'
-    const [from, to] = coins > 0 ? [tile, counter] : [counter, tile]
+    const [from, to] = coins > 0 ? [source, counter] : [counter, source]
     items.push({ from, to, coins, delay })
+  }
+  if (room.circuit?.specials) {
+    const delays = new Map<string, number>()
+    for (const { id, coins, at } of room.circuit.specials.payments ?? []) {
+      const delay = delays.get(id) ?? 0
+      payment(id, coins, delay, '[data-space="' + at + '"]')
+      delays.set(id, delay + 290)
+    }
+    return items
   }
   payment(last.id, last.result.coins, 0)
   payment(last.id, last.bonus, last.result.coins ? 350 : 0)
@@ -62,10 +71,18 @@ function FlightPath({ item, fallback }: { item: Flight; fallback: string }) {
   const Icon = power && powerIcon[power]
   return <span ref={ref} className="city-flight" data-flying={power ?? 'coins'}>
     {Icon ? <i className="city-token"><Icon /></i> : <>
-      <i className="circuit-coin" /><i className="circuit-coin" /><i className="circuit-coin" />
+      {Array.from({ length: Math.min(3, Math.abs(coins!)) }, (_, i) => <i key={i} className="circuit-coin" />)}
       <strong className={coins! < 0 ? 'circuit-loss' : 'circuit-gain'}>{signed(coins!)}</strong>
     </>}
   </span>
+}
+
+// A sala visível muda depois do dado e do peão. Entrar ou recarregar não repete pagamentos.
+export function Payments({ room, id }: Pick<Props, 'room' | 'id'>) {
+  const firstVersion = useRef(room.version)
+  const last = room.circuit?.last
+  if (!last || firstVersion.current === room.version || !room.circuit?.specials?.payments?.length) return null
+  return <Celebration key={room.version} {...{ room, last, id }} />
 }
 
 export function Celebration({ room, last, id }: Props) {
@@ -73,7 +90,7 @@ export function Celebration({ room, last, id }: Props) {
   const [quiet] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const fallback = '[data-seat="' + room.players.findIndex((q) => q.id === last.id) + '"]'
   useEffect(() => {
-    const timeout = setTimeout(() => end(true), 1500)
+    const timeout = setTimeout(() => end(true), 1800)
     return () => clearTimeout(timeout)
   }, [])
   if (done || quiet) return null

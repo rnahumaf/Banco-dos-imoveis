@@ -4,6 +4,9 @@ import {
 } from '../../shared/die'
 import { sides, type Roll } from '../../shared/specials'
 
+export const dieTheme = (kind: Roll) => kind === 'special' ? 'symbol' :
+  kind === 'gain' || kind === 'loss' ? 'money' : 'brick'
+
 type Pen = CanvasRenderingContext2D
 type Point = [number, number]
 type Facet = { normal: Vec; corners: number[] }
@@ -98,7 +101,29 @@ function plane(ctx: Pen, center: Vec, right: Vec, down: Vec) {
   const [x,y] = project(center)
   ctx.transform(...project(right), ...project(down), x, y)
 }
-function ink(ctx: Pen, n: Sides, face: Facet, verts: Vec[], normal: Vec, values: number[], index: number, special: boolean) {
+// Cada fileira de tijolos gira com a face. O recorte usa a própria malha do dado.
+function brickwork(ctx: Pen, face: Facet, verts: Vec[], normal: Vec) {
+  const [a, b] = face.corners.map(i => verts[i])
+  const right = unit(plus(b, scale(a, -1)))
+  ctx.save()
+  polygon(ctx, face.corners.map(i => project(verts[i])))
+  ctx.clip()
+  plane(ctx, scale(normal, dot(normal, a)), right, cross(right, normal))
+  for (let row = -4; row < 4; row++) {
+    for (let col = -3; col < 3; col++) {
+      const x = .78*col + (row%2)*.39 - .22, y = .42*row - .24
+      ctx.fillStyle = (row+col)%3 ? '#fff4b616' : '#5a10072e'
+      ctx.fillRect(x, y, .78, .42)
+      ctx.strokeStyle = '#ffd6a187'
+      ctx.lineWidth = .024
+      ctx.strokeRect(x, y, .78, .42)
+    }
+  }
+  ctx.restore()
+}
+
+function ink(ctx: Pen, n: Sides, face: Facet, verts: Vec[], normal: Vec, values: number[], index: number, theme: ReturnType<typeof dieTheme>) {
+  if (theme === 'brick') brickwork(ctx, face, verts, normal)
   if (n === 4) {
     ctx.fillStyle = '#fff7d1'
     ctx.font = '.47px "Lilita One", sans-serif'
@@ -109,6 +134,9 @@ function ink(ctx: Pen, n: Sides, face: Facet, verts: Vec[], normal: Vec, values:
       const down = unit(plus(center, scale(verts[i], -1)))
       ctx.save()
       plane(ctx, plus(verts[i], scale(down, .52)), cross(normal, down), down)
+      ctx.strokeStyle = '#772c15'
+      ctx.lineWidth = .057
+      ctx.strokeText(String(i+1), 0, .025)
       ctx.fillText(String(i+1), 0, .025)
       ctx.restore()
     }
@@ -118,16 +146,23 @@ function ink(ctx: Pen, n: Sides, face: Facet, verts: Vec[], normal: Vec, values:
   const right = unit(plus(b, scale(a, -1)))
   ctx.save()
   plane(ctx, scale(normal, dot(normal, a)), right, cross(right, normal))
-  if (special) symbol(ctx, values[index])
+  if (theme === 'money') {
+    ctx.strokeStyle = '#ffeb91ad'
+    ctx.lineWidth = .023
+    ctx.beginPath()
+    ctx.roundRect(-.595,-.595,1.19,1.19,.12)
+    ctx.stroke()
+  }
+  if (theme === 'symbol') symbol(ctx, values[index])
   else for (const p of pips[values[index] - 1]) {
     const x = (p % 3 - 1) * .41, y = (Math.floor(p / 3) - 1) * .41
     circle(ctx, x, y+.018, .126)
-    ctx.fillStyle = '#fff8d3'
+    ctx.fillStyle = theme === 'money' ? '#00452b' : '#692112'
     ctx.fill()
     circle(ctx, x, y, .124)
     const inset = ctx.createLinearGradient(x, y - .12, x, y + .12)
-    inset.addColorStop(0, '#251309')
-    inset.addColorStop(1, '#824016')
+    inset.addColorStop(0, theme === 'money' ? '#fff9b3' : '#ffffff')
+    inset.addColorStop(1, theme === 'money' ? '#ffbd36' : '#ffe3ae')
     ctx.fillStyle = inset
     ctx.fill()
   }
@@ -154,7 +189,7 @@ export function drawDie(canvas: HTMLCanvasElement, kind: Roll, frame: Frame, ori
   const { points, radius } = geometry[n]
   const { p, q } = frame
   const values = labels(n, orientation)
-  const special = kind === 'special'
+  const theme = dieTheme(kind)
   const width = canvas.width, height = canvas.height
   const size = aspect ? Math.min(width / (2 * tray(aspect).x), height / (2 * tray(aspect).z))
     : Math.min(width, height) / (n === 4 ? 3.02 : 2.5)
@@ -175,9 +210,9 @@ export function drawDie(canvas: HTMLCanvasElement, kind: Roll, frame: Frame, ori
     const outline = face.corners.map(k => project(verts[k]))
     const luminance = Math.max(0, dot(normal, light))
     const shine = Math.max(0, dot(normal, unit(plus(light, eye)))) ** 18
-    const hue = n === 4 ? 263 : special ? 270 : 40
-    const lit = n === 4 ? 30 + 28*luminance : special ? 58 + 26*luminance : 50 + 25*luminance
-    const color = (extra: number) => 'hsl(' + hue + ', ' + (n === 4 ? 66 : 96) + '%, ' + Math.min(97, lit+extra) + '%)'
+    const hue = theme === 'symbol' ? 270 : theme === 'brick' ? 14 : 147
+    const lit = theme === 'symbol' ? 58 + 26*luminance : (theme === 'brick' ? 29 : 19) + 24*luminance
+    const color = (extra: number) => 'hsl(' + hue + ', ' + (theme === 'symbol' ? 96 : 78) + '%, ' + Math.min(97, lit+extra) + '%)'
     polygon(ctx, outline)
     ctx.lineWidth = 2*radius
     ctx.strokeStyle = color(-12)
@@ -194,6 +229,6 @@ export function drawDie(canvas: HTMLCanvasElement, kind: Roll, frame: Frame, ori
     ctx.lineWidth = .014
     ctx.strokeStyle = '#fffbe675'
     ctx.stroke()
-    if (depth > .04) ink(ctx, n, face, verts, normal, values, i, special)
+    if (depth > .04) ink(ctx, n, face, verts, normal, values, i, theme)
   }
 }

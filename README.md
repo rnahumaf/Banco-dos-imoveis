@@ -6,30 +6,31 @@
 
 ## Na sua vez
 
-1. Você começa no Teatro Amazonas com **20 moedas** e sem cartas. Chacoalhe o dado com o dedo ou com o mouse e solte. A direção e a velocidade do gesto influenciam o arremesso. Vale a face de cima do cubo ou o vértice mais alto da pirâmide. No celular, você também pode tocar em **Chacoalhar**, permitir o acesso ao movimento e sacudir o aparelho. No teclado, alterne ← e → quatro vezes.
+1. Você começa no Teatro Amazonas com **20 moedas e uma carta especial aleatória**. Chacoalhe o dado com o dedo ou com o mouse e solte. A direção e a velocidade do gesto influenciam o arremesso. Vale a face de cima do cubo ou o vértice mais alto da pirâmide. No celular, você também pode tocar em **Chacoalhar**, permitir o acesso ao movimento e sacudir o aparelho. No teclado, alterne ← e → quatro vezes.
 2. Jogue o dado comum de 6 faces e use até uma carta especial, em qualquer ordem. Você pode usar uma carta que acabou de receber se ainda tiver essa ação disponível. Para deixá-la na mão, toque em **Guardar**. As cartas com dado só são gastas quando você arremessa.
-3. Depois do dado comum, escolha onde parar. Siga o número que saiu ou pague **1 moeda** para andar uma casa a mais ou a menos. A escolha faz parte da jogada comum.
-4. Toda parada ativa a casa, inclusive em recuos e caronas. Toque em qualquer casa para consultar seu efeito. Os lançamentos extras não gastam ações.
-5. Quando aparecer uma história, toque em **Continuar** depois de ler. No treino, Bia e Caio esperam. Online, os demais jogadores podem seguir.
+3. A casa do dado comum dá o prêmio ou aplica o efeito. Para desviar uma casa para a frente ou para trás, pague **1 moeda**. Desvios, caronas, cartas e movimentos do dado especial só movem o peão.
+4. Se a casa tiver risco, você pode **descartar uma carta** antes de descobrir o resultado. O peão fica na casa do dado, sem receber o prêmio ou a penalidade. Todos veem a carta descartada. Isso não gasta sua ação especial.
+5. As setas mostram caminhos possíveis. As linhas pontilhadas ligam casas que dependem uma da outra. Toque em uma casa para ver os efeitos.
+6. Quando aparecer uma história, toque em **Continuar** depois de ler. No treino, Bia e Caio esperam. Online, os demais jogadores podem seguir.
 
-Cada volta vale **8 moedas**. Ao voltar à anterior, você perde o bônus e pode ganhá-lo de novo. O saldo mínimo é zero. Se recuar além do início do percurso, você para no Teatro e ativa a casa. Ao completar a terceira volta, você recebe o bônus e a partida termina imediatamente.
+Cada volta vale **8 moedas e uma carta especial aleatória**, mesmo em desvios e caronas. Se voltar à volta anterior, você perde até 8 moedas e mantém a carta. O saldo mínimo é zero. Quem recua além do início para no Teatro. A terceira volta encerra a partida assim que o bônus é entregue.
 
 ## Dado especial
 
-Oito das 24 casas são roxas. Nelas, lance o dado especial. Os seis símbolos têm a mesma chance.
+Oito das 24 casas são roxas. Ao chegar nelas pelo dado comum, lance o dado especial. Os seis símbolos têm a mesma chance.
 
 | Resultado | O que acontece |
 | --- | --- |
 | Carta | Receba uma carta aleatória. |
 | Avanço ou recuo | Jogue o dado de 4 faces e mova o peão na direção indicada. |
-| Ganho ou perda | Jogue o dado comum para saber quantas moedas ganhar ou pagar. |
+| Ganho ou perda | Jogue o dado verde de 6 faces para saber quantas moedas ganhar ou pagar. |
 | Nada | Nenhum efeito. |
 
 ## Cartas especiais
 
 Guarde quantas quiser, inclusive repetidas. As cartas ao lado do personagem indicam a quantidade. Só as que você pode usar aparecem na sua vez. Todas as cartas disponíveis no horário têm a mesma chance de sair.
 
-- **Remo** — Escolha um adversário. Jogue o dado de 4 faces para fazê-lo recuar. Você lança os próximos dados dessa jogada, e o adversário recebe os efeitos.
+- **Remo** — Escolha um adversário. Jogue o dado de 4 faces para fazê-lo recuar. A casa de destino não é ativada.
 - **Lancha** — Avance 2 casas.
 - **Movimento extra 🎲 4** — Jogue o dado de 4 faces e avance.
 - **Movimento extra 🎲 6** — Jogue o dado de 6 faces e avance.

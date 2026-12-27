@@ -13,7 +13,7 @@ import { Modal, type Show } from '../common'
 import CircuitBoard, { type Destination } from './board'
 import { Finish, Turn } from './turn'
 import { Day, powerIcon } from './city'
-import { Celebration } from './effects'
+import { Celebration, Payments } from './effects'
 import { CardCount, SpecialPanel, SpecialSpace, SpecialStory } from './special-panel'
 import { DiceTable } from './dice-table'
 import { DiceTurn } from './dice'
@@ -204,6 +204,7 @@ function Match({ room, id, busy, act, exit, show, rematch, setReading, rolling }
         current={moving || story ? undefined : current}
         full={dice}
         specials={!!specials}
+        links={specials ? visible : undefined}
         blackout={!!specials?.blackout}
         inspect={!moving && !busy && !menu ? inspect : undefined}
         inspected={inspected}
@@ -212,6 +213,7 @@ function Match({ room, id, busy, act, exit, show, rematch, setReading, rolling }
         choose={canMove && !dice ? choose : undefined}
         {...{ selected, moving, onArrive }}
       />
+      {specials && <Payments room={visible} id={id} />}
       {last && animated === last.n && !moving && <Celebration key={last.n} room={room} last={last} id={id} />}
       <VerticalBoard.Provider value={dice}>
         {specials && inspected !== undefined ? (

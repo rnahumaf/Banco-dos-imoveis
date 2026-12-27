@@ -1,8 +1,8 @@
 import { isGesture, simulate } from './die'
 import { nextTurn } from './circuit'
 import { check, HOUR, type Action, type Game } from './game'
-import { announce, credit, destinations, signed, startSeat, travel } from './special-journey'
-import { autoAction, available, canRoll, cards, deck, instructions, opponents, optionalDie, sides, symbols, targeted, type Card } from './specials'
+import { announce, award, credit, destinations, risky, signed, startSeat, travel } from './special-journey'
+import { autoAction, available, canRoll, cards, instructions, opponents, optionalDie, sides, symbols, targeted, type Card } from './specials'
 
 function next(g: Game, now: number) {
   const s = g.circuit!.specials!
@@ -29,18 +29,27 @@ export function specialTurn(g: Game, action: Action, now: number, pick: (count: 
     delete s.event
     delete s.roll
     delete s.pending
+    delete s.payments
   }
   if (action.type === 'destination') {
-    check(only('delta') && s.deciding && s.roll?.kind === 'move', 'Destino indisponível.')
+    check(only('delta', 'discard') && s.deciding && s.roll?.kind === 'move', 'Destino indisponível.')
     const option = destinations(g).find(item => item.delta === action.delta)
     check(option, 'Escolha uma das casas disponíveis.')
+    const discard = action.discard
+    if (discard !== undefined) {
+      check(s.mayDiscard && !option.fee && hand.includes(discard), 'Descarte indisponível.')
+    }
     delete s.deciding
+    delete s.mayDiscard
     s.notes = []
-    if (option.fee) {
-      credit(actor, -option.fee)
+    if (discard !== undefined) {
+      hand.splice(hand.indexOf(discard), 1)
+      announce(g, actor.name + ' descartou ' + cards[discard].name + '.')
+    } else if (option.fee) {
+      credit(g, actor, -option.fee)
       announce(g, actor.name + ' · Desvio −1')
     }
-    s.rides.push({ id: actor.id, steps: option.steps })
+    s.rides.push({ id: actor.id, steps: option.steps, activate: !option.fee && !discard })
   } else if (action.type === 'keepCard') {
     check(only() && optionalDie(pending?.kind), 'Conclua a jogada da casa.')
     delete s.pending
@@ -64,22 +73,24 @@ export function specialTurn(g: Game, action: Action, now: number, pick: (count: 
     s.roll = { kind, face, id: subject.id, launch, sequence: s.sequence }
     if (kind === 'move') {
       s.moved = true
-      s.deciding = true
-      if (destinations(g).length > 1) return
-      delete s.deciding
-      s.rides.push({ id: actor.id, steps: face })
+      const options = destinations(g)
+      const direct = options.find(d => d.delta === 0)!
+      if (hand.length && !direct.finish && risky(g, direct.at, face)) s.mayDiscard = true
+      if (options.length > 1 || s.mayDiscard) {
+        s.deciding = true
+        return
+      }
+      s.rides.push({ id: actor.id, steps: face, activate: true })
     } else if (kind === 'special') {
       const outcome = symbols[face - 1]
       if (outcome === 'card') {
-        const pool = deck(g.round)
-        s.hands[subject.id].push(pool[pick(pool.length)])
-        announce(g, subject.name + ' recebeu uma carta especial.')
+        award(g, subject, pick)
       } else {
         if (outcome !== 'nothing') s.pending = { kind: outcome, id: subject.id }
         announce(g, subject.name + ' · ' + instructions[outcome])
       }
     } else if (kind === 'gain' || kind === 'loss') {
-      const coins = credit(subject, kind === 'gain' ? face : -face)
+      const coins = credit(g, subject, kind === 'gain' ? face : -face)
       announce(g, subject.name + ' · ' + signed(coins) + (Math.abs(coins) === 1 ? ' moeda' : ' moedas'))
     } else {
       const steps = kind === 'paddle' || kind === 'back' ? -face : face

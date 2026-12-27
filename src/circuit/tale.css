@@ -1,0 +1,83 @@
+.circuit-game[data-specials] .tale-card {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  max-height: min(53dvh, 490px);
+}
+.tale-art {
+  isolation: isolate;
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-radius: 14px;
+  height: clamp(72px, min(16dvh, 30vw), 147px);
+  background: #093953;
+}
+.tale-art svg { display: block; width: 100%; height: 100% }
+.tale-card #story-body { flex: none; overflow: visible }
+.tale-title, .tale-title > span, .tale-route, .special-panel .avoid-stop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tale-title { justify-content: space-between; flex-wrap: wrap }
+.tale-title h2 { font: 26px/1.07 var(--display); margin: 0 }
+.tale-title > span {
+  font-weight: 900;
+  font-size: 15px;
+  color: #075449;
+  border-radius: 20px;
+  padding: 4px 9px;
+  background: #dff6e9;
+}
+.tale-title .circuit-coin { width: 16px; height: 16px; flex: none }
+.tale-card #story-body p { font-size: 16px; line-height: 1.24; font-weight: 800 }
+.tale-route {
+  margin-top: 7px;
+  padding: 5px 7px;
+  background: #e2f4ef;
+  color: #095850;
+  border-radius: 10px;
+  font-weight: 900;
+  font-size: 15px;
+  justify-content: center;
+}
+.tale-route svg { width: 19px; height: 19px; flex: none }
+.tale-route svg:nth-child(2) { color: #127f70; margin: 0 4px }
+.special-panel button.avoid-stop { width: 100%; justify-content: center; font-size: 15px; padding: 6px; font-weight: 900; min-height: 44px }
+.avoid-stop svg { width: 18px; height: 18px; flex: none }
+.special-hand button[aria-pressed=true] { transition: none; background: linear-gradient(#1e7160, #12443f); outline: 3px solid #f8c338 }
+.special-panel [data-discard] { width: 100%; min-height: 44px }
+@media (max-width: 360px), (max-height: 640px) {
+  .tale-card #story-body p, .tale-route, .special-panel button.avoid-stop { font-size: 14px }
+  .tale-title h2 { font-size: 21px }
+  .tale-card > * + * { margin-top: 5px }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .circuit-game[data-specials] .tale-card { max-height: 94dvh }
+  .tale-art { height: 20dvh }
+  .special-panel .special-hand:not([data-paged]) { grid-template-columns: repeat(auto-fit, minmax(102px, 1fr)) }
+  .special-panel [data-discard] { font-size: 16px }
+  .special-panel button.avoid-stop { font-size: 13px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tale-art .serpent { animation: serpent-rise 2.7s ease-in-out infinite alternate }
+  .tale-art .tongue { animation: snake-taste 2.8s ease-in-out infinite; transform-origin: 351px 73px }
+  .tale-art .ripple { animation: ripple-shift 3.2s ease-in-out infinite alternate }
+  .tale-art .firefly { animation: lit-dots 1.9s ease-in-out infinite alternate }
+  .tale-art .spark-burst { animation: festival-burst 2s ease-out infinite both }
+  .tale-art .wing { transform-origin: 86% 92%; transform-box: fill-box; animation: beat .58s ease-in-out infinite alternate }
+  .tale-art .call { animation: music-call 1.9s ease-out infinite }
+  .tale-art .apparition, .tale-art .float { animation: serpent-rise 2.8s ease-in-out infinite alternate }
+  .tale-art .peek { animation: peek 3s infinite alternate }
+  .tale-art .glow { animation: shine 1.8s infinite alternate }
+  .tale-art .leap { animation: jump-river 2.6s infinite ease-in-out }
+  .tale-art .orbit { animation: orbit 8s infinite linear; transform-origin: 170px 83px }
+  .tale-route svg:nth-child(2) { animation: point-ahead 1.3s ease-in-out infinite alternate }
+}
+@keyframes serpent-rise { from { translate: 0 6px } to { translate: 7px -5px } }
+@keyframes snake-taste { 0%,55%,75%,100% { scale: .05 1 } 62%,69% { scale: 1 1 } }
+@keyframes ripple-shift { from { translate: -12px 0 } to { translate: 15px 4px } }
+@keyframes lit-dots { from { opacity: .48 } to { opacity: 1 } }
+@keyframes festival-burst { 0% { scale: .01 } 50% { opacity: 1 } 80%, 100% { scale: 1.35; opacity: 0 } }
+@keyframes point-ahead { from { translate: -3px 0 } to { translate: 3px 0 } }

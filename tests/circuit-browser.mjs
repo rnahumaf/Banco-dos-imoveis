@@ -264,7 +264,9 @@ async function closeGame(browser) {
     assert.equal(next.version, end.version + 1)
     assert.equal(next.players[0].cash, 20)
     assert.equal(next.players[0].laps, 0)
-    assert.deepEqual(next.circuit.specials, { hands: { treino: [], bot1: [], bot2: [] }, jammed: [], notes: [], rides: [] })
+    const { hands, ...rest } = next.circuit.specials
+    assert.deepEqual(rest, { jammed: [], notes: [], rides: [] })
+    openingCards(hands)
     assert.deepEqual(next.circuit.city.players, { treino: { hand: [] }, bot1: { hand: [] }, bot2: { hand: [] } })
   } finally {
     await context.close()
@@ -290,6 +292,14 @@ async function shake(page) {
   await page.mouse.up()
 }
 
+function openingCards(hands) {
+  assert.deepEqual(Object.keys(hands).sort(), ['bot1', 'bot2', 'treino'])
+  for (const hand of Object.values(hands)) {
+    assert.equal(hand.length, 1)
+    assert.ok(['paddle', 'boat', 'extra4', 'extra6', 'jam', 'discard'].includes(hand[0]))
+  }
+}
+
 async function specials(browser, options) {
   const context = await browser.newContext({ ...options, reducedMotion: 'reduce' })
   try {
@@ -302,9 +312,13 @@ async function specials(browser, options) {
     await press(button(page, 'Iniciar treino'), options.hasTouch)
     await turn(page, 0)
     const state = await practice(page)
-    assert.deepEqual(state.circuit.specials.hands, { treino: [], bot1: [], bot2: [] })
+    openingCards(state.circuit.specials.hands)
     assert.equal(await page.locator('[data-space][data-special]').count(), 8)
-    assert.equal(await page.locator('[data-card]').count(), 0)
+    assert.equal(await page.locator('[data-card]').count(), 1)
+    assert.equal(await page.locator('[data-seat] .hand-count i').count(), 3)
+    assert.equal(await page.locator('[data-connection="2-3"]').count(), 1)
+    assert.equal(await page.locator('[data-connection="11-12"]').count(), 1)
+    assert.equal(await page.locator('.shake-control').getAttribute('data-theme'), 'brick')
     for (const [width, height] of options.hasTouch ? [[320, 568], [568, 320], [390, 844]] : [[859, 940], [860, 940], [1280, 800]]) {
       await page.setViewportSize({ width, height })
       await layout(page)
@@ -426,6 +440,41 @@ async function specials(browser, options) {
     await page.reload()
     await turn(page, 1)
     assert.deepEqual((await practice(page)).circuit.specials.hands.treino, ['extra4'])
+
+    const risk = structuredClone(state)
+    delete risk.circuit.specials.blackout
+    risk.players[0].pos = 5
+    Object.assign(risk.circuit.specials, { deciding: true, mayDiscard: true, notes: [],
+      roll: { kind: 'move', face: 3, id: 'treino', sequence: 1 }, sequence: 1 })
+    risk.circuit.specials.hands.treino = ['boat','extra6']
+    await resume(page, risk)
+    assert.equal(await page.locator('.arrival').allTextContents().then(a => a.join('|')), 'Sem efeito|-2|Sem efeito')
+    await press(page.locator('.avoid-stop'), options.hasTouch)
+    await press(page.locator('[data-card=extra6]'), options.hasTouch)
+    assert.deepEqual(await practice(page), risk)
+    await press(page.locator('[data-discard=extra6]'), options.hasTouch)
+    await page.locator('[data-position="8"][data-pawn="0"]').waitFor()
+    await press(page.locator('[data-card=boat]'), options.hasTouch)
+    const protectedTurn = await practice(page)
+    assert.equal(protectedTurn.players[0].cash, 20)
+    assert.deepEqual(protectedTurn.circuit.specials.hands.treino, ['boat'])
+    await page.reload()
+    await page.locator('[data-card=boat]').waitFor()
+    assert.deepEqual(await practice(page), protectedTurn)
+
+    risk.players[0].pos = 0
+    risk.round = 4
+    risk.circuit.specials.roll.face = 2
+    delete risk.circuit.specials.mayDiscard
+    await resume(page, risk)
+    await press(page.locator('[data-delta="0"]'), options.hasTouch)
+    await page.locator('.tale-art[data-scene="snake"] .serpent').waitFor()
+    await layout(page)
+    assert.match(await page.locator('.tale-route').innerText(), /Ponte.*Igarapé/s)
+    assert.doesNotMatch(await page.locator('.tale-card').innerText(), /Matinta/)
+    assert.equal((await practice(page)).players[0].cash, 21)
+    assert.equal(await page.locator('[data-connection="2-3"][data-lit]').count(), 1)
+    assert.equal(await page.locator('[data-flying=coins]').count(), 0)
   } finally {
     await context.close()
   }
@@ -492,7 +541,11 @@ async function online(browser) {
       if (state.circuit.specials.event) await button(actor, 'Continuar').click()
       // A consulta periódica devolve o turno mesmo sem recarregar a outra aba.
       await board(spectator, state)
-      assert.equal(await spectator.locator('[data-card]').count(), 0)
+      const spectatorId = state.players[1-i].id
+      const mine = (await response(spectator, 'join', () => spectator.reload())).circuit.specials.hands
+      assert.ok(!(state.players[i].id in mine))
+      await board(spectator, state)
+      assert.equal(await spectator.locator('[data-card]').count(), new Set(mine[spectatorId] ?? []).size)
     }
     const saved = await response(ana, 'join', () => ana.reload())
     assert.equal(saved.version, state.version)

@@ -105,6 +105,7 @@
 .destination-row button[data-delta="0"] { background: linear-gradient(#ffe882,#ffc948); color: #563907; box-shadow: inset 0 -3px #da8a14 }
 .destination-row b { font: 18px/1.1 var(--display) }
 .destination-row span { display: flex; align-items: center; gap: 3px }
+.destination-row .lap-award { font-size: 12px; justify-content: center; gap: 2px; flex-wrap: wrap }
 .destination-row .arrival { font-size: 13px; min-height: 17px }
 .destination-row .detour { white-space: nowrap; margin-top: auto; padding-top: 4px; font-size: 12px; border-top: 1px solid #1b28122e }
 .destination-row .circuit-coin { width: 14px; height: 14px }
@@ -123,3 +124,29 @@
   .destination-row button { font-size: 13px; padding: 6px 3px 9px }
   .special-heading .keep-card { font-size: 14px; padding: 4px 7px }
 }
+
+@media (orientation: landscape) and (max-width: 620px) {
+  .destination-row button { font-size: 12px; letter-spacing: -.15px }
+}
+
+/* Papel-moeda e o mosaico de ondas da calçada. A área útil da mesa é a mesma. */
+.dice-curtain[data-theme=money] .dice-felt {
+  background: radial-gradient(ellipse at 50% 42%, #06493029, #052c22a6),
+    linear-gradient(#074b3c66,#073e2ea8), url('./notes.svg'), #126946;
+}
+.dice-curtain[data-theme=brick] .dice-felt {
+  background: radial-gradient(ellipse at 46% 44%, #0e33352e, #13303595),
+    linear-gradient(#25494c29,#18383b40), url('./sidewalk.svg') center / 202px 137px;
+}
+.dice-curtain:not([data-theme=symbol]) .dice-felt::after { display: none }
+.dice-curtain:not([data-landed]) output { background: #082f33ed }
+.shake-control[data-theme=money] {
+  background: linear-gradient(105deg, #82daa6c7, #d4f6defc 38%, #c1f2d6ed), url('./notes.svg') center / 162px;
+  color: #034732;
+}
+.shake-control[data-theme=brick] {
+  background: linear-gradient(104deg, #ffddadb0, #ffeacbfa 42%, #ffdfb6ee), url('./sidewalk.svg') center / 122px;
+  color: #693015;
+}
+.rolled-face[data-theme=brick] { color: white; background: #bd4822; box-shadow: inset 0 -3px #883518 }
+.rolled-face[data-theme=money] { color: #fff2a9; background: #09774c; box-shadow: inset 0 -3px #035831 }

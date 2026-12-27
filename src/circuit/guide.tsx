@@ -6,7 +6,7 @@ import { cardEffect, refill } from './explain'
 export function CircuitGuide({ close, city, dice, extended, specials }: { specials: boolean; close: () => void; city: boolean; dice: boolean; extended: boolean }) {
   if (specials) return <div className="stack">
     <h3>Como ganhar</h3>
-    <p>Cada jogador começa com {startingCoins} moedas. A partida termina assim que alguém completa {circuitLaps} voltas.
+    <p>Cada jogador começa com {startingCoins} moedas e uma carta especial aleatória. A partida termina assim que alguém completa {circuitLaps} voltas.
       Vence quem tiver mais moedas. Saldos iguais dão empate.</p>
     <h3>Seu turno</h3>
     <p>Jogue o dado comum e use até uma carta especial, em qualquer ordem. Você pode usar uma carta que acabou de receber.</p>
@@ -14,12 +14,14 @@ export function CircuitGuide({ close, city, dice, extended, specials }: { specia
       No celular, toque em Chacoalhar e sacuda o aparelho. No teclado, alterne ← e → quatro vezes.</p>
     <p>Depois do dado comum, escolha onde parar. Por 1 moeda, você pode andar uma casa a mais ou a menos.</p>
     <p>Uma carta com dado só sai da mão no arremesso. Para usá-la mais tarde, toque em Guardar.</p>
-    <p>Cada parada ativa a casa. Nas casas roxas, lance o dado especial. Os lançamentos extras não gastam ações.</p>
-    <p>Cada volta vale {lapBonus} moedas. Se voltar à anterior, perde o bônus. O saldo mínimo é zero.</p>
+    <p>Só a casa do dado comum tem efeito. Em uma casa de risco, descarte uma carta para ignorar o efeito. Você mantém a ação especial.</p>
+    <p>Setas indicam atalhos. Linhas pontilhadas ligam casas que dependem uma da outra.</p>
+    <p>Nas casas roxas, lance o dado especial. O dado verde vale moedas. O de tijolos vale casas.</p>
+    <p>Cada volta dá {lapBonus} moedas e uma carta aleatória. Se voltar à anterior, perde até {lapBonus} moedas e mantém a carta.</p>
     <h3>Cartas especiais</h3>
-    <p>Você começa sem cartas e poderá recebê-las durante o jogo. Guarde quantas quiser. Só aparecem as que você pode usar.</p>
+    <p>Você poderá receber outras durante o jogo. Guarde quantas quiser. Só aparecem as que você pode usar.</p>
     {cardKeys.map(key => <p key={key}><b>{cards[key].name}</b> · {cards[key].text}
-      {key === 'paddle' && ' Você lança todos os dados dessa jogada.'}
+      {key === 'paddle' && ' Você lança o dado.'}
       {key === 'jam' && ' Só de dia. Ainda é possível usar uma carta.'}
       {key === 'steal' && ' Só à noite.'}
       {key === 'discard' && ' Todos veem as cartas descartadas.'}</p>)}

@@ -51,8 +51,12 @@ const joined = await bia.post('join', { ...room, avatar: 4 })
 assert.deepEqual((await bia.post('me')).invites, [])
 const initial = await ana.post('act', { ...request(joined, start), draws: 'forjado' })
 assert.deepEqual(initial.players.map((p) => p.avatar), [2, 4])
-assert.deepEqual(initial.circuit.specials.counts, { [ana.id]: 0, [bia.id]: 0 })
-assert.deepEqual(initial.circuit.specials.hands, {})
+assert.deepEqual(initial.circuit.specials.counts, { [ana.id]: 1, [bia.id]: 1 })
+assert.deepEqual(Object.keys(initial.circuit.specials.hands), [ana.id])
+assert.equal(initial.circuit.specials.hands[ana.id].length, 1)
+const opening = await bia.post('room', room)
+assert.deepEqual(opening.circuit.specials.hands, {})
+assert.deepEqual(opening.circuit.specials.counts, initial.circuit.specials.counts)
 assert.ok(!('draws' in initial))
 const known = { ...room, knownVersion: initial.version }
 await caio.post('room', known, 403)
@@ -70,7 +74,7 @@ const shake = number => ({ type: 'throw', motion: {
   velocity: [number % 1200, 240 + number % 520, -880], spin: [1350, 17 * number % 2300, -1500],
 } })
 const destination = delta => ({ type: 'destination', delta })
-for (const action of [{ type: 'throw', motion: 0 }, { type: 'throw', motion: 847 }, destination(1), { type: 'rollDie' }, { ...shake(25), face: 6 }, { type: 'playCard', card: 'paddle', target: bia.id }])
+for (const action of [{ type: 'throw', motion: 0 }, { type: 'throw', motion: 847 }, destination(1), { type: 'rollDie' }, { ...shake(25), face: 6 }, { type: 'playCard', card: 'steal', target: bia.id }])
   await ana.post('act', request(initial, action), 400)
 const draw = { ...request(initial, shake(122)), draws: 'forjado' }
 const [first, duplicate] = await Promise.all([ana.post('act', draw), ana.post('act', draw)])
@@ -84,7 +88,10 @@ assert.equal(first.circuit.last, undefined)
 assert.deepEqual(first.circuit.specials.roll.launch.motion, draw.action.motion)
 assert.equal(first.deadline, initial.deadline)
 await ana.post('act', request(first, shake(123)), 400)
-assert.deepEqual((await bia.post('room', known)).circuit, first.circuit)
+const publicFirst = structuredClone(first.circuit)
+publicFirst.specials.hands = {}
+delete publicFirst.specials.mayDiscard
+assert.deepEqual((await bia.post('room', known)).circuit, publicFirst)
 for (const key of ['receipts', 'rules', 'blocked', 'seed', 'draws']) assert.ok(!(key in first))
 assert.deepEqual(Object.keys(first.circuit).sort(), ['city', 'specials'])
 assert.deepEqual(first.circuit.city.players[ana.id].hand, [])
@@ -104,6 +111,10 @@ assert.deepEqual([...statuses].sort(), [200, 409])
 const next = await actor.post('act', attempts[statuses.indexOf(200)])
 assert.equal(next.version, first.version + 1)
 const fee = attempts[statuses.indexOf(200)].action.delta
+if (fee) {
+  assert.equal(next.circuit.last.result.coins, 0)
+  assert.equal(next.circuit.specials.pending, undefined)
+}
 assert.equal(next.circuit.last.n, 1)
 assert.equal(next.players[0].pos, face + fee)
 assert.equal(next.players[0].cash, initial.players[0].cash - fee + next.circuit.last.result.coins)

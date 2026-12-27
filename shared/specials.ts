@@ -29,7 +29,7 @@ export function optionalDie(kind?: string): kind is 'extra4' | 'extra6' | 'paddl
 export type RollResult = { kind: Roll; face: number; id: string; launch: Launch; sequence: number }
 export type SpecialAction =
   | { type: 'throw'; motion: Gesture }
-  | { type: 'destination'; delta: number }
+  | { type: 'destination'; delta: number; discard?: Card }
   | { type: 'keepCard' }
   | { type: 'playCard'; card: Card; target?: string }
   | { type: 'takeCard'; card: Card }
@@ -41,7 +41,9 @@ export type Specials = {
   moved?: boolean
   played?: boolean
   pending?: { kind: Exclude<Roll, 'move'> | 'steal'; id: string; orientation?: number }
-  rides: { id: string; steps: number }[]
+  rides: { id: string; steps: number; activate?: boolean }[]
+  payments?: { id: string; at: number; coins: number }[]
+  mayDiscard?: boolean
   blackout?: string
   roll?: RollResult
   sequence?: number
@@ -51,6 +53,10 @@ export type Specials = {
 }
 export function deck(round: number) {
   return cardKeys.filter(key => key !== (night(round) ? 'jam' : 'steal'))
+}
+export function drawCard(round: number, pick: (count: number) => number) {
+  const pool = deck(round)
+  return pool[pick(pool.length)]
 }
 export const targeted = (key: Card) => ['paddle', 'jam', 'steal', 'discard'].includes(key)
 
@@ -83,13 +89,17 @@ export function privateCircuit(g: Table & { status: string }, id: string): Circu
   const hands: Specials['hands'] = {}
   if (g.status === 'playing' && g.players[g.turn].id === id) {
     if (s.pending?.kind === 'steal') hands[s.pending.id] = [...s.hands[s.pending.id]]
+    else if (s.deciding && s.mayDiscard) hands[id] = [...s.hands[id]]
     else {
       const playable = available(g)
       if (playable.length) hands[id] = playable
     }
   }
   const specials = { ...s, counts, hands }
-  if (optionalDie(s.pending?.kind) && g.players[g.turn].id !== id) delete specials.pending
+  if (g.players[g.turn]?.id !== id) {
+    if (optionalDie(s.pending?.kind)) delete specials.pending
+    delete specials.mayDiscard
+  }
   return { ...circuit, specials }
 }
 

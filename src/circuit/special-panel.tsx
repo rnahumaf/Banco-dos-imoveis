@@ -7,9 +7,10 @@ import { canRoll, cards, instructions, opponents, optionalDie, symbols, targeted
 import type { Action, Room } from '../../shared/game'
 import type { Destination } from './board'
 import { CharacterPortrait } from '../characters'
-import { useCompact } from './compact'
+import { useSmallHand } from './compact'
 import { Die, MotionDie } from './motion-die'
-import { Scene } from './scene'
+import { StoryPicture } from './story-picture'
+import { icons as places } from './place-art'
 import { landscape } from './story'
 
 const icons = { paddle: ArrowLeftFromLine, boat: Ship, extra4: Dices, extra6: Dices, jam: TrafficCone, steal: Hand, discard: Trash2 }
@@ -29,7 +30,8 @@ export function SpecialSpace({ room, at, close }: { room: Room; at: number; clos
   return <section className="play-card special-panel" aria-label="Consultar casa">
     <div className="special-heading"><h2>{circuitTiles[at].name}</h2>
       <button className="mint" aria-label="Fechar casa" onClick={close}><X /></button></div>
-    {arriving && arriving.finish ? <p>Fim de jogo · +{lapBonus} moedas</p> : options.length ? options.map((o, i) =>
+    {arriving && arriving.finish ? <p>Fim de jogo · +{lapBonus} moedas e 1 carta</p> : arriving && arriving.fee
+      ? <p>Desvio · −1 moeda. A casa não será ativada.</p> : options.length ? options.map((o, i) =>
       <div className="stop-value" key={i}>
         {o.event && <span><b>{events[o.event]}</b> · {tales[o.event]}</span>}
         <strong><i className="circuit-coin" />{signed(o.coins)}</strong>
@@ -44,17 +46,33 @@ export function SpecialSpace({ room, at, close }: { room: Room; at: number; clos
 export function SpecialStory({ room, dismiss }: { room: Room; dismiss: () => void }) {
   const s = room.circuit!.specials!
   const event = s.event!
-  const title = events[event]
-  return <>
-    <Scene scene={landscape(event)} event={event} />
-    <section className="play-card story-card special-panel">
-      <h2>{title}</h2>
-      <div id="story-body">
-        {s.notes.map((note, i) => <p key={i}>{note.replace(title + ' · ', '')}</p>)}
-      </div>
-      <button className="gold" onClick={dismiss}>Continuar <ArrowRight /></button>
-    </section>
-  </>
+  const last = room.circuit!.last!
+  const city = room.circuit!.city!
+  const cafe = city.players[last.id]?.coffee
+  const perch = city.active?.at
+  const from = event === 'flock' ? perch : last.to
+  const to = event === 'flock' ? 12 : event === 'matinta' ? cafe :
+    event === 'cuts' ? 12 : event === 'research' ? 11 :
+    last.result.extra ? room.players.find(p => p.id === last.id)?.pos : undefined
+  const source = from ?? last.to
+  const Source = places[source]
+  const Target = to === undefined ? null : places[to]
+  const description = event === 'snake' ? 'A ponte fica fechada até amanhecer.' :
+    event === 'matinta' && cafe !== undefined ? 'Pare para o café na próxima jogada e avance 3 casas.' : tales[event]
+  return <section className="play-card story-card special-panel tale-card">
+    <StoryPicture scene={landscape(event)} event={event} />
+    <div className="tale-title">
+      <h2>{events[event]}</h2>
+      <span>{last.name} {last.result.coins !== 0 && <><i className="circuit-coin" />{signed(last.result.coins)}</>}</span>
+    </div>
+    <div id="story-body">
+      <p>{description}</p>
+      {Target && to !== undefined && to !== source && <div className="tale-route">
+        <Source />{circuitTiles[source].short}<ArrowRight /><Target />{circuitTiles[to].short}
+      </div>}
+    </div>
+    <button className="gold" onClick={dismiss}>Continuar <ArrowRight /></button>
+  </section>
 }
 
 type Props = {
@@ -68,6 +86,19 @@ type Props = {
 
 function Destinations({ room, confirm, disabled, focus }: Pick<Props, 'room' | 'confirm' | 'disabled' | 'focus'>) {
   useLayoutEffect(() => () => focus(), [focus])
+  const [choosing, setChoosing] = useState(false)
+  const [discard, setDiscard] = useState<Card>()
+  const s = room.circuit!.specials!
+  const hand = s.hands[room.players[room.turn].id] ?? []
+  if (choosing) return <>
+    <div className="special-heading">
+      <button className="mint" aria-label="Voltar aos destinos" onClick={() => { setChoosing(false); setDiscard(undefined) }}><ArrowLeft /></button>
+      <h2>Qual carta descartar?</h2>
+    </div>
+    <Choices hand={hand} choose={setDiscard} disabled={disabled} selected={discard} />
+    {discard && <button className="gold" disabled={disabled} data-discard={discard}
+      onClick={() => confirm({ type: 'destination', delta: 0, discard })}>Descartar {cards[discard].name}</button>}
+  </>
   return <>
     <div className="special-heading">
       <strong className="turn-label">Onde parar?</strong>
@@ -76,7 +107,7 @@ function Destinations({ room, confirm, disabled, focus }: Pick<Props, 'room' | '
     <div className="destination-row" onMouseLeave={() => focus()} onBlur={() => focus()}>
       {destinations(room).map(({ at, tile, delta, steps, fee, finish }) => {
         const highlight = () => focus({ to: at, steps })
-        const rewards = finish ? [lapBonus] : stops(room, at, room.turn, steps).map(o => o.coins)
+        const rewards = finish || fee ? [] : stops(room, at, room.turn, steps).map(o => o.coins)
         const amounts = [...new Set(rewards)].map(signed).join(' ou ')
         const effect = room.circuit!.specials!.blackout ? 'Sem energia' : 'Dado especial'
         return <button key={delta} data-delta={delta} disabled={disabled}
@@ -84,24 +115,27 @@ function Destinations({ room, confirm, disabled, focus }: Pick<Props, 'room' | '
           onClick={() => { focus(); confirm({ type: 'destination', delta }) }}>
           <b>{steps} {steps === 1 ? 'casa' : 'casas'}</b>
           {finish ? 'Chegada' : tile.short}
-          <span className="arrival">{amounts ? <><i className="circuit-coin" />{amounts}</> : effect}</span>
+          <span className="arrival">{finish ? 'Fim de jogo' : fee ? 'Sem efeito' : amounts ? <><i className="circuit-coin" />{amounts}</> : effect}</span>
           <span className="detour">{fee ? <>Desvio <i className="circuit-coin" />−{fee}</> : 'Sem desvio'}</span>
+          {at < room.players[room.turn].pos && <span className="lap-award">+{lapBonus}<i className="circuit-coin" /> e 1 carta</span>}
         </button>
       })}
     </div>
+    {s.mayDiscard && hand.length > 0 && <button className="mint avoid-stop" disabled={disabled}
+      onClick={() => { focus(); setChoosing(true) }}><Trash2 />Descartar carta e ignorar a casa</button>}
   </>
 }
 
-function Choices({ hand, choose, disabled }: { hand: Card[]; choose: (card: Card) => void; disabled: boolean }) {
+function Choices({ hand, choose, disabled, selected }: { hand: Card[]; choose: (card: Card) => void; disabled: boolean; selected?: Card }) {
   const keys = [...new Set(hand)]
-  const paged = useCompact() && keys.length > 2
+  const paged = useSmallHand() && keys.length > 2
   const [page, change] = useState(0)
   const pages = Math.ceil(keys.length / 2)
   return <div className="special-hand" data-paged={paged || undefined} aria-label="Cartas especiais">
     {keys.map((key, i) => {
       const Icon = icons[key]
       const count = hand.filter(k => k === key).length
-      return <button key={key} type="button" hidden={paged && Math.floor(i / 2) !== page} disabled={disabled} data-card={key} onClick={() => choose(key)}>
+      return <button key={key} type="button" hidden={paged && Math.floor(i / 2) !== page} disabled={disabled} data-card={key} aria-pressed={selected ? selected === key : undefined} onClick={() => choose(key)}>
         {!key.startsWith('extra') && <Icon />}<span>{cards[key].name}</span>{count > 1 && <b>×{count}</b>}
       </button>
     })}

@@ -3,7 +3,7 @@ import { freeFlight, hz, simulate, type Frame, type Gesture } from '../../shared
 import { instructions, sides, symbols, type Roll } from '../../shared/specials'
 import type { Action, Room } from '../../shared/game'
 import { dieImpact } from '../audio'
-import { drawDie } from './die-model'
+import { dieTheme, drawDie } from './die-model'
 import './dice-table.css'
 
 type Table = {
@@ -40,9 +40,10 @@ export function DiceTable({ room, act, children }: Props) {
   function caption(text: string) {
     if (status.current && status.current.textContent !== text) status.current.textContent = text
   }
-  function open(aspect: number) {
+  function open(aspect: number, kind: Roll) {
     if (!canvas.current || !surface.current) return
     const c = canvas.current
+    surface.current.dataset.theme = dieTheme(kind)
     surface.current.hidden = false
     const ratio = aspect / 1000
     const width = Math.min(innerWidth - 30, (innerHeight - 42) * ratio, 920)
@@ -65,7 +66,7 @@ export function DiceTable({ room, act, children }: Props) {
   const table: Table = {
     hold(kind, frame, aspect, ready) {
       if (started.current || !canvas.current) return
-      open(aspect)
+      open(aspect, kind)
       caption(ready ? 'Solte para lançar' : 'Chacoalhe o dado')
       drawDie(canvas.current, kind, frame, orientation, aspect)
     },
@@ -75,7 +76,7 @@ export function DiceTable({ room, act, children }: Props) {
     release(kind, motion) {
       if (started.current) return
       setLaunching(true)
-      open(motion.aspect)
+      open(motion.aspect, kind)
       caption(instructions[kind])
       started.current = performance.now()
       // O voo antes do primeiro choque independe do atrito e da elasticidade.
@@ -107,7 +108,7 @@ export function DiceTable({ room, act, children }: Props) {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     const delay = reduced ? 280 : 820
     const { aspect } = launch.motion
-    open(aspect)
+    open(aspect, kind)
     caption(instructions[kind])
     const contact = frames.findIndex(frame => frame.hit > 0)
     const now = performance.now()
@@ -140,7 +141,7 @@ export function DiceTable({ room, act, children }: Props) {
         show(room)
       } else raf.current = requestAnimationFrame(play)
     }
-    const resize = () => { open(aspect); previous = -1 }
+    const resize = () => { open(aspect, kind); previous = -1 }
     window.addEventListener('resize', resize)
     raf.current = requestAnimationFrame(play)
     return () => {

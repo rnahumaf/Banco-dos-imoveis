@@ -6,11 +6,17 @@ import { destinations, stops } from '../shared/special-journey'
 import { freeFlight, geometry, isGesture, simulate, upper, type Frame, type Sides } from '../shared/die'
 import { available, deck, specialStops, sides, simulatedGesture, type Card } from '../shared/specials'
 
-function table(round = 1) {
+function start(pick: (count: number) => number) {
   const g = create('SIM', { id: 'a', name: 'Ana' }, { world: 'circuit', name: 'Manaus', rounds: 0, hours: 1 })
   join(g, { id: 'b', name: 'Bia' })
   join(g, { id: 'c', name: 'Caio' })
-  act(g, 'a', { type: 'start' }, 0)
+  act(g, 'a', { type: 'start' }, 0, pick)
+  return g
+}
+// Cenário sem cartas para testar cada efeito isoladamente.
+function table(round = 1) {
+  const g = start(() => 0)
+  for (const player of g.players) g.circuit!.specials!.hands[player.id] = []
   g.round = round
   const [a, b, c] = g.players
   return { g, a, b, c, s: g.circuit!.specials! }
@@ -42,7 +48,27 @@ const invalid = (g: Game, a: unknown) => {
   assert.deepEqual(g, before)
 }
 
-test('Sem cartas iniciais, oito casas fixas e seis cartas equiprováveis por horário', () => {
+test('A largada sorteia uma carta sigilosa por pessoa e admite cartas repetidas', () => {
+  for (let i = 0; i < deck(1).length; i++) {
+    let draws = 0
+    const g = start(n => {
+      assert.equal(n, 6)
+      return (i + draws++) % n
+    })
+    assert.equal(draws, 3)
+    for (const [seat, p] of g.players.entries()) {
+      assert.deepEqual(g.circuit!.specials!.hands[p.id], [deck(1)[(i + seat) % 6]])
+    }
+    assert.deepEqual(view(g, 'a', 1).circuit!.specials!.hands, { a: [deck(1)[i]] })
+    assert.deepEqual(view(g, 'b', 1).circuit!.specials!.hands, {})
+    assert.deepEqual(view(g, 'b', 1).circuit!.specials!.counts, { a: 1, b: 1, c: 1 })
+    assert.throws(() => act(g, 'a', { type: 'start' }, 1), RuleError)
+    assert.deepEqual(g.circuit!.specials!.hands.a, [deck(1)[i]])
+  }
+  assert.deepEqual(start(() => 0).circuit!.specials!.hands, { a: ['paddle'], b: ['paddle'], c: ['paddle'] })
+})
+
+test('Oito casas fixas e seis cartas equiprováveis por horário', () => {
   const { g, s } = table()
   assert.deepEqual(s.hands, { a: [], b: [], c: [] })
   assert.equal(routeOf(g).length, 24)
@@ -142,11 +168,11 @@ test('A face e o prazo persistem até a escolha. O desvio custa uma moeda e mant
   invalid(g, { type: 'destination', delta: 2 })
   const same = JSON.parse(JSON.stringify(g)) as Game
   act(same, 'a', { type: 'destination', delta: 1 }, 5)
-  assert.deepEqual([same.players[0].pos,same.players[0].cash], [5,21])
+  assert.deepEqual([same.players[0].pos,same.players[0].cash], [5,19])
   assert.deepEqual(available(same), ['boat'])
   invalid(same, { type: 'destination', delta: 0 })
   act(g, 'a', { type: 'destination', delta: -1 }, 5, () => 0)
-  assert.deepEqual([a.pos,a.cash], [3,27])
+  assert.deepEqual([a.pos,a.cash], [3,19])
   assert.equal(g.deadline,HOUR)
 })
 
@@ -171,17 +197,17 @@ test('A previsão considera o presságio. O desvio muda a chegada e preserva a f
   for (const omen of ['owl', 'urutau'] as const) {
     const { g, a } = table()
     g.circuit!.city!.players.a.omen = omen
-    cast(g, 2)
+    cast(g, 3)
     const expected = omen === 'owl' ? [8] : [8, 0]
     assert.deepEqual(stops(g, 3, 0, 3).map(o => o.coins), expected)
-    act(g, 'a', { type: 'destination', delta: 1 }, 2, () => 1)
-    assert.deepEqual([a.pos, a.cash], [3, 19 + expected.at(-1)!])
+    act(g, 'a', { type: 'destination', delta: 0 }, 2, () => 1)
+    assert.deepEqual([a.pos, a.cash], [3, 20 + expected.at(-1)!])
   }
   const { g, a, s } = table()
   g.circuit!.city!.players.a.omen = 'rush'
   cast(g, 4)
   act(g, 'a', { type: 'destination', delta: -1 }, 2, () => 0)
-  assert.deepEqual([a.pos, a.cash, s.roll?.face], [3, 25, 4])
+  assert.deepEqual([a.pos, a.cash, s.roll?.face], [3, 17, 4])
 })
 
 test('Guardar preserva a carta recebida, inclusive após preparar o dado ou vencer o prazo', () => {
@@ -232,52 +258,104 @@ test('Pode usar a carta recebida no turno. Uma jogada comum e uma carta em qualq
   invalid(g, { type: 'throw', motion: 12 })
   card(g, 'boat')
   assert.equal(a.pos, 3)
-  assert.equal(a.cash, 28)
+  assert.equal(a.cash, 20)
   assert.equal(g.turn, 1)
   s.hands.b = ['extra6', 'extra6']
   card(g, 'extra6')
   roll(g, 1)
-  roll(g, 1, 1)
-  assert.deepEqual(s.hands.b, ['extra6', 'boat'])
+  assert.equal(s.pending, undefined)
+  assert.deepEqual(s.hands.b, ['extra6'])
   assert.throws(() => card(g, 'boat'), RuleError)
   roll(g, 4)
   assert.equal(g.turn, 2)
 })
 
-test('Remo, dado especial e D4 em cadeia ficam com o atacante. Custos, voltas e cartas ficam com o alvo', () => {
+test('Remo recua o alvo sem ativar a casa. A volta mantém o custo e dá outra carta ao ser refeita', () => {
   const { g, a, b, s } = table()
   s.hands.a = ['paddle', 'boat']
   b.pos = 1
   b.laps = 1
   invalid(g, { type: 'playCard', card: 'paddle', target: 'a' })
   card(g, 'paddle', 'b')
-  roll(g, 3)
-  assert.deepEqual([b.pos, b.laps, b.cash], [22, 0, 12])
-  assert.deepEqual(s.pending, { kind: 'special', id: 'b', orientation: 0 })
   assert.throws(() => act(g, 'b', { type: 'throw', motion: simulatedGesture(12) }, 1), RuleError)
   roll(g, 3)
-  roll(g, 3)
-  assert.deepEqual([b.pos, b.laps, b.cash], [1, 1, 20])
-  roll(g, 1, 1)
+  assert.deepEqual([b.pos, b.laps, b.cash], [22, 0, 12])
+  assert.deepEqual(s.payments, [{ id: b.id, at: 0, coins: -8 }])
+  assert.equal(s.pending, undefined)
   assert.deepEqual([a.pos, a.cash, ...s.hands.a], [0, 20, 'boat'])
-  assert.deepEqual(s.hands.b, ['boat'])
-  assert.equal(g.turn, 0)
-  assert.equal(g.deadline, HOUR)
   invalid(g, { type: 'playCard', card: 'boat' })
+  assert.equal(g.deadline, HOUR)
   roll(g, 5)
   assert.equal(g.turn, 1)
+  roll(g, 3)
+  assert.deepEqual([b.pos, b.laps, b.cash], [1, 1, 20])
+  assert.equal(g.circuit!.specials!.pending?.kind, 'special')
+  assert.deepEqual(s.hands.b, [deck(g.round)[0]])
+  assert.deepEqual(view(g, 'a', 4).circuit!.specials!.hands, {})
+  roll(g, 1, 1)
+  assert.deepEqual(s.hands.b, ['paddle', 'boat'])
 })
 
-test('A primeira volta tem limite no Teatro. Festival atinge só o Centro e inclui quem caiu ali', () => {
+test('Recuar até o Teatro não ativa o Festival. A chegada direta premia o Centro e dá a carta da volta', () => {
   const { g, a, b, c, s } = table()
   b.pos = 2
   c.pos = 3
   s.hands.a = ['paddle']
   card(g, 'paddle', 'b')
-  roll(g, 4, 0)
-  assert.deepEqual([b.pos, b.laps, b.cash, a.cash, c.cash], [0, 0, 23, 23, 20])
-  assert.equal(s.event, 'festival')
+  roll(g, 4)
+  assert.deepEqual([b.pos, b.laps, b.cash, a.cash, c.cash], [0, 0, 20, 20, 20])
+  assert.equal(s.event, undefined)
   assert.equal(g.circuit!.last!.steps, -2)
+  a.pos = 23
+  cast(g, 1)
+  act(g, 'a', { type: 'destination', delta: 0 }, 2, n => n === 6 ? 2 : 0)
+  assert.equal(s.event, 'festival')
+  assert.deepEqual([a.cash, b.cash, c.cash], [31, 23, 20])
+  assert.deepEqual(s.hands.a, [deck(1)[2]])
+  assert.deepEqual(s.payments?.map(p => [p.id, p.coins]), [['a',8],['a',3],['b',3]])
+})
+
+test('Descartar protege a chegada, não gasta a ação e revela só o descarte. Pode ser uma carta de outro horário', () => {
+  const { g, a, s } = table()
+  a.pos = 5
+  s.hands.a = ['boat','steal','boat']
+  cast(g, 3)
+  assert.equal(s.mayDiscard, true)
+  assert.deepEqual(view(g, 'a', 3).circuit!.specials!.hands.a, s.hands.a)
+  assert.deepEqual(view(g, 'b', 3).circuit!.specials!.hands, {})
+  invalid(g, { type: 'destination', delta: 0, discard: 'paddle' })
+  invalid(g, { type: 'destination', delta: 1, discard: 'boat' })
+  act(g, 'a', { type: 'destination', delta: 0, discard: 'steal' }, 2)
+  assert.deepEqual([a.pos, a.cash, s.pending, s.event, s.payments], [8,20,undefined,undefined,undefined])
+  assert.deepEqual(available(g), ['boat','boat'])
+  assert.match(view(g, 'b', 4).log.join(' '), /descartou Roubo/)
+  invalid(g, { type: 'destination', delta: 0, discard: 'boat' })
+  card(g, 'boat')
+  assert.deepEqual([a.pos, a.cash, s.pending], [10,20,undefined])
+  assert.deepEqual(s.hands.a, ['boat'])
+})
+
+test('Com saldo zero ainda dá para evitar o dado especial. Não se descarta em uma casa só de prêmio', () => {
+  const { g, a, s } = table()
+  a.cash = 0
+  s.hands.a = ['paddle']
+  cast(g, 1)
+  assert.ok(s.deciding && s.mayDiscard)
+  act(g, 'a', { type: 'destination', delta: 0, discard: 'paddle' }, 2)
+  assert.deepEqual([a.pos, a.cash, s.pending, g.turn],[1,0,undefined,1])
+  s.hands.b = ['boat']
+  cast(g, 5)
+  assert.equal(s.mayDiscard, undefined)
+  assert.throws(() => act(g, 'b', { type: 'destination', delta: 0, discard: 'boat' }, 2), RuleError)
+})
+
+test('A Cobra Grande só resolve a Ponte. A chegada no Igarapé não sorteia outra história', () => {
+  const { g, a, s } = table(4)
+  roll(g, 2)
+  assert.deepEqual([a.pos, a.cash, s.event], [3, 21, 'snake'])
+  assert.equal(g.circuit!.last!.result.extra, 1)
+  assert.equal(g.circuit!.city!.players.a.omen, undefined)
+  assert.equal(s.notes.some(note => note.includes('Matinta')), false)
 })
 
 test('Dado especial, seis efeitos, D6 para moedas, D4 para casas, sem dívida', () => {
@@ -294,7 +372,7 @@ test('Dado especial, seis efeitos, D6 para moedas, D4 para casas, sem dívida', 
       cast(g, money ? 6 : 3)
       assert.equal(sides(s.roll!.kind), money ? 6 : 4)
       if (money) assert.equal(a.cash, i === 3 ? 8 : 0)
-      else assert.deepEqual(s.pending, { kind: 'special', id: 'a', orientation: 0 })
+      else assert.deepEqual([a.pos, a.cash, s.pending], [i === 1 ? 1 : 7, 2, undefined])
     }
   }
 })
@@ -311,7 +389,7 @@ test('Trânsito bloqueia só o dado comum. Um adversário sem carta perde a vez'
       assert.throws(() => roll(g, 2), RuleError)
       card(g, 'extra4')
       roll(g, 3)
-      assert.deepEqual([b.pos, b.cash], [3, 28])
+      assert.deepEqual([b.pos, b.cash], [3, 20])
     }
     assert.equal(g.turn, 2)
     assert.deepEqual(s.jammed, [])
@@ -351,8 +429,11 @@ test('Roubo compromete a ação antes da revelação e só o autor pode consulta
 test('Apagão desliga só as oito casas especiais e termina no início do próximo turno do dono', () => {
   const { g, a, s } = table(3)
   a.pos = 23
-  roll(g, 1, 1)
+  cast(g, 1)
+  act(g, 'a', { type: 'destination', delta: 0 }, 2, n => n === 6 ? 0 : 1)
   assert.equal(s.blackout, 'a')
+  assert.deepEqual(s.hands.a, [deck(3)[0]])
+  act(g, 'a', { type: 'endTurn' }, 3)
   roll(g, 1)
   assert.equal(s.pending, undefined)
   assert.equal(g.turn, 2)
@@ -361,18 +442,19 @@ test('Apagão desliga só as oito casas especiais e termina no início do próxi
   assert.equal(g.turn, 0)
 })
 
-test('Toda carona ativa a chegada, inclusive para outros peões. A terceira volta encerra e empata por moedas', () => {
+test('Caronas ignoram o destino de todos os peões. A terceira volta encerra e empata por moedas', () => {
   const { g, a, b, c, s } = table()
   a.pos = 10
   b.pos = 11
   roll(g, 2)
-  assert.deepEqual([a.pos, a.cash, b.pos], [14, 25, 13])
-  assert.deepEqual(s.pending, { kind: 'special', id: 'b', orientation: 0 })
+  assert.deepEqual([a.pos, a.cash, b.pos], [14, 22, 13])
+  assert.equal(s.pending, undefined)
+  assert.equal(g.turn, 1)
   b.laps = 2
   b.pos = 22
   c.cash = 28
   roll(g, 3)
-  roll(g, 4)
+  assert.deepEqual(s.hands.b, [deck(1)[0]])
   assert.equal(g.status, 'finished')
   assert.equal(g.deadline, null)
   assert.deepEqual([b.pos, b.laps, b.cash], [0, 3, 28])
@@ -388,10 +470,10 @@ test('A carona da Matinta aguarda a jogada comum e não interfere na Lancha', ()
   Object.assign(g.circuit!.city!.players.a, { omen: 'matinta', coffee: 5 })
   card(g, 'boat')
   assert.equal(a.pos, 5)
-  assert.equal(a.cash, 22)
+  assert.equal(a.cash, 20)
   assert.equal(g.circuit!.city!.players.a.omen, 'matinta')
   roll(g, 3)
-  assert.equal(a.cash, 20)
+  assert.equal(a.cash, 18)
   assert.equal(g.circuit!.city!.players.a.omen, undefined)
 })
 

@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { icons } from './place-art'
 import { circuitSteps, landmarks, type CircuitMove, type CircuitRoute } from '../../shared/circuit'
 import { specialStops } from '../../shared/specials'
-import type { City } from '../../shared/circuit-events'
+import { Connections } from './connections'
+import type { City, Table } from '../../shared/circuit-events'
 import { colors, type Player } from '../../shared/game'
 import { position, squareLayout, verticalLayout, type Layout } from './board-layout'
 import { isPortrait } from './compact'
@@ -16,6 +17,7 @@ type Props = {
   route: CircuitRoute
   previous: Player[]
   city?: City
+  links?: Table
   specials?: boolean
   blackout?: boolean
   focus?: Destination
@@ -438,7 +440,7 @@ function useCamera(vertical: boolean, square: boolean, move?: number) {
 }
 
 export default function CircuitBoard({ players, route, previous, city, current, selected, choose, moving, onArrive,
-  full, focus, options, inspect, inspected, specials, blackout }: Props) {
+  full, focus, options, inspect, inspected, links, specials, blackout }: Props) {
   const { gestures, board, layout } = useCamera(!!full, route.length === 24, moving?.n)
   const tiles = route.ids.map((id, index) => {
     const distance = current && (index - current.pos + route.length) % route.length
@@ -467,6 +469,7 @@ export default function CircuitBoard({ players, route, previous, city, current, 
         {layout && <rect x={layout.width / 2 - 3 * layout.column} y={layout.top + layout.row / 2}
           width={layout.column * 6} height={layout.row * (layout.rows - 1)} rx={layout.scale * 12}
           fill="none" stroke="#083d44" strokeWidth={layout.scale * 100} pointerEvents="none" />}
+        {links && <Connections table={links} layout={layout} inspected={inspected} />}
         {tiles.map(({ index, id, steps, occupants }) => (
           <Tile key={index} index={index} count={occupants.length} {...{ id, layout, steps, choose, selected, full, inspect, inspected, specials, blackout }}/>
         ))}

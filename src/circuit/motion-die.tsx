@@ -2,14 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 
 import { ArrowUp, CircleOff, CirclePlus, Copy, MinusCircle, Smartphone, Undo2 } from 'lucide-react'
 import { grip, normalize, turn, type Gesture, type Quaternion, type Vec } from '../../shared/die'
 import { instructions, sides, symbols, type Roll } from '../../shared/specials'
-import { drawDie, initialPose } from './die-model'
+import { dieTheme, drawDie, initialPose } from './die-model'
 import { useTable } from './dice-table'
 
 const marks = [Copy, Undo2, ArrowUp, CirclePlus, MinusCircle, CircleOff]
 export function Die({ kind, face }: { kind: Roll; face: number }) {
   const Mark = marks[face-1]
   const special = kind === 'special'
-  return <span className="rolled-face" data-four={sides(kind) === 4 || undefined} data-symbol={special || undefined}
+  return <span className="rolled-face" data-theme={dieTheme(kind)} data-four={sides(kind) === 4 || undefined} data-symbol={special || undefined}
     aria-label={instructions[kind] + ' · ' + (special ? instructions[symbols[face-1]] : face)} role="img">
     {special ? <Mark /> : face}
   </span>
@@ -183,7 +183,7 @@ export function MotionDie({ kind, disabled, orientation }: { kind: Roll; disable
     for (const point of events?.length ? events : [e]) record(h, point.clientX, point.clientY, point.timeStamp, point.pressure)
     if (h.length >= 6) draw(h)
   }
-  return <div className="shake-control" data-symbol={kind === 'special' || undefined}>
+  return <div className="shake-control" data-theme={dieTheme(kind)} data-symbol={kind === 'special' || undefined}>
     <button className="shake-die" aria-label={instructions[kind] + ' de ' + sides(kind) + ' faces'}
       aria-describedby="shake-hint" disabled={disabled} onPointerDown={e => {
         if (disabled || hold.current || e.button !== 0 || fired.current) return

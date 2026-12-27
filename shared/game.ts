@@ -6,7 +6,7 @@ import { changeDoor, chooseWork, performWork, quoteWork } from './venues'
 import type { CityAction, Manaus } from './manaus/model'
 import { legacyRank } from './manaus/projects'
 import { automaticSteps, circuitRanking, moveCircuit, startingCoins, type Circuit } from './circuit'
-import { privateCircuit, type SpecialAction } from './specials'
+import { drawCard, privateCircuit, type SpecialAction } from './specials'
 import { expireSpecial, specialTurn } from './special-turn'
 import type { Advance } from './circuit-events'
 import {
@@ -1198,13 +1198,13 @@ function applyAction(g: Game, id: string, action: Action, now: number, pick: (n:
     g.status = 'playing'
     const city = g.circuit?.city
     if (g.circuit?.specials && city) for (const p of g.players) {
-      g.circuit.specials.hands[p.id] = []
+      g.circuit.specials.hands[p.id] = [drawCard(g.round, pick)]
       city.players[p.id] = { hand: [] }
     }
     if (city?.die !== undefined) for (const p of g.players) city.players[p.id] = { hand: ['paddle'] }
     g.deadline = now + g.hours * HOUR
     const balance = g.circuit ? startingCoins + ' moedas' : money(g.players[0].cash)
-    log(g, 'Partida iniciada. Cada jogador recebeu ' + balance + '.')
+    log(g, 'Partida iniciada. Cada jogador recebeu ' + balance + (g.circuit?.specials ? ' e uma carta especial.' : '.'))
     if (g.manaus) startManaus(g)
     return
   }

@@ -15,6 +15,15 @@ export function useCompact() {
   return useContext(VerticalBoard) && narrow
 }
 
+const smallHand = window.matchMedia('(max-width: 859px), (max-height: 530px)')
+function subscribeHand(listener: () => void) {
+  smallHand.addEventListener('change', listener)
+  return () => smallHand.removeEventListener('change', listener)
+}
+export function useSmallHand() {
+  return useSyncExternalStore(subscribeHand, () => smallHand.matches)
+}
+
 export const faces = [Dice1, Dice2, Dice3, Dice4, Dice5, Dice6]
 
 export function Fold({ close, face }: { close: () => void; face?: number }) {
