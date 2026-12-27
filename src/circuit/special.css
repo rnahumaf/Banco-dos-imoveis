@@ -24,11 +24,11 @@
 .special-history p { margin: 5px 0; overflow-wrap: anywhere }
 .special-result { border-radius: 14px; background: #e7f6ef; padding: 7px 10px; font-size: 15px }
 .special-result div { max-height: 13dvh; overflow: auto }
-.special-result .motion-cube, .symbol-list .motion-cube { width: 39px; height: 39px; flex: none }
+
 .stop-value { background: #f3efe2; border-radius: 14px; padding: 10px }
 .stop-value strong { font: 22px/1 var(--display); color: #184c45 }
 .symbol-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px }
-.symbol-list span { display: flex; align-items: center; font-size: 14px; gap: 5px }
+.symbol-list > span { display: flex; align-items: center; font-size: 14px; gap: 5px }
 .shake-control {
   display: flex;
   align-items: center;
@@ -39,7 +39,7 @@
   color: #4f3511;
   box-shadow: inset 0 -3px #c068222d;
 }
-.shake-control:has([data-special]) { background: linear-gradient(120deg, #c39aff, #f3eaff); color: #482874 }
+.shake-control[data-symbol] { background: linear-gradient(120deg, #c39aff, #f3eaff); color: #482874 }
 .shake-control strong { display: block; font: 21px/1.06 var(--display) }
 .shake-control span { display: block; margin-top: 3px; font-size: 14px; line-height: 1.14 }
 .shake-control button.shake-die {
@@ -56,13 +56,6 @@
   box-shadow: none;
 }
 .shake-control .shake-die:active { cursor: grabbing }
-.shake-control .shake-die .motion-cube {
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  overflow: visible;
-  transition: transform .06s;
-}
 .shake-control .sensor {
   flex-direction: column;
   gap: 2px;
@@ -149,14 +142,9 @@
 @keyframes glow-card {
   to { box-shadow: 0 0 0 1px #9b65c9, 0 0 14px 2px #ffce4ad9, inset 0 -3px #491e728a }
 }
-@keyframes die-land {
-  from { transform: rotate(-125deg) scale(.6) }
-  65% { transform: rotate(12deg) scale(1.12) }
-}
 @media (prefers-reduced-motion: no-preference) {
   [data-space][data-blackout] { animation: lights-out 1.65s ease-in-out infinite }
   .special-hand button { animation: glow-card 1.45s ease-in-out infinite alternate }
-  .special-result .motion-cube { animation: die-land .45s ease-out }
 }
 @media (orientation: portrait) and (max-width: 859px) {
   .circuit-game[data-specials] .special-panel { margin: 4px 10px 12px; padding: 11px 12px 13px }

@@ -51,7 +51,25 @@ export function announce(g: Game, text: string) {
 }
 export function stops(g: Table, pos: number, seat = g.turn, steps?: number, normal = true) {
   if (specialStops.includes(pos)) return []
-  return cityOffer({ ...g, turn: seat }, pos, steps, normal)?.outcomes ?? circuitTiles[pos].outcomes
+  const options = cityOffer({ ...g, turn: seat }, pos, steps, normal)?.outcomes ?? circuitTiles[pos].outcomes
+  const omen = normal && statusOf(g, g.players[seat].id).omen
+  if (omen === 'owl' && options.length > 1) return [options.reduce((a, b) => a.coins >= b.coins ? a : b)]
+  if (omen === 'urutau') return options.map(o => o.coins < 0 ? { ...o, coins: 0 } : o)
+  return options
+}
+
+// A prévia mostra o destino e o custo. Só a chegada resolve sorteios e caronas.
+export function destinations(g: Table) {
+  const p = g.players[g.turn]
+  const face = g.circuit!.specials!.roll!.face
+  const size = circuitTiles.length
+  const remaining = circuitLaps * size - circuitProgress(p)
+  const alternatives = p.cash > 0 && face < remaining ? [-1, 0, 1] : [0]
+  return alternatives.filter(delta => face + delta > 0).map(delta => {
+    const steps = Math.min(remaining, face + delta)
+    const at = (p.pos + steps) % size
+    return { delta, steps, at, tile: circuitTiles[at], fee: Math.abs(delta), finish: steps === remaining }
+  })
 }
 
 function consequence(g: Game, p: Player, event: EventKey, pick: (n: number) => number) {
@@ -154,24 +172,23 @@ export function travel(g: Game, pick: (n: number) => number, automatic: boolean)
 
     const normal = first && s.roll?.kind === 'move'
     const state = statusOf(g, id)
+    const rolled = normal ? s.roll!.face : steps
     const omen = normal ? state.omen : undefined
     const options = stops(g, p.pos, seat, Math.abs(steps), normal)
     if (normal) {
       delete state.omen
       delete state.coffee
-      if (omen === 'rush' && steps >= 4) announce(g, p.name + ' · Djalma Batista ' + signed(credit(p, -2)))
-      if (omen === 'curupira' && (steps === 1 || steps === 5)) announce(g, p.name + ' · Curupira +' + credit(p, 2))
+      if (omen === 'rush' && rolled >= 4) announce(g, p.name + ' · Djalma Batista ' + signed(credit(p, -2)))
+      if (omen === 'curupira' && (rolled === 1 || rolled === 5)) announce(g, p.name + ' · Curupira +' + credit(p, 2))
     }
     const place = circuitTiles[p.pos].name
     if (!options.length) {
-      if (!s.blackout) s.pending = { kind: 'special', id }
+      if (!s.blackout) s.pending = { kind: 'special', id, orientation: pick(24) }
       announce(g, p.name + ' · ' + place + (s.blackout ? ' · Sem energia' : ''))
       continue
     }
-    const best = omen === 'owl' && options.length > 1
-    const result = best ? options.reduce((a, b) => a.coins >= b.coins ? a : b)
-      : options[options.length === 1 ? 0 : pick(options.length)]
-    const coins = credit(p, omen === 'urutau' ? Math.max(0, result.coins) : result.coins)
+    const result = options[options.length === 1 ? 0 : pick(options.length)]
+    const coins = credit(p, result.coins)
     if (first) animation.result = { text: '', coins }
     announce(g, p.name + ' · ' + place + ' ' + signed(coins))
     if (result.extra) s.rides.unshift({ id, steps: result.extra })

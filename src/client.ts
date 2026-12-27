@@ -155,11 +155,7 @@ export function playDemo(action?: Action, expectedVersion?: number, world?: Worl
 function botAction(demo: Game): Action {
   if (demo.manaus) return botManaus(demo)
   const player = demo.players[demo.turn]
-  if (demo.circuit?.specials) {
-    const action = autoAction(demo, true)
-    if (action.type === 'throw') action.motion = crypto.getRandomValues(new Uint32Array(1))[0] || 1
-    return action
-  }
+  if (demo.circuit?.specials) return autoAction(demo, true, crypto.getRandomValues(new Uint32Array(1))[0])
   if (demo.circuit?.city?.die === 0) return { type: 'rollDie' }
   if (demo.circuit) return planCircuit(demo, player.id === 'bot1' ? 'rápido' : 'ganho')
   let bot: Action = demo.stage === 'roll' ? { type: 'roll' } : { type: player.cash > 550 ? 'buy' : 'pass' }

@@ -6,10 +6,11 @@
 
 ## Na sua vez
 
-1. Você começa no Teatro Amazonas com **20 moedas** e sem cartas. Gire o dado com o dedo ou com o mouse e solte. No celular, você também pode tocar em **Chacoalhar**, permitir o acesso ao movimento e sacudir o aparelho. No teclado, alterne ← e → quatro vezes.
-2. Jogue o dado comum de 6 faces e use até uma carta especial, em qualquer ordem. Você pode usar uma carta que acabou de receber se ainda tiver essa ação disponível.
-3. Toda parada ativa a casa, inclusive em recuos e caronas. Toque em qualquer casa para consultar seu efeito. Os lançamentos extras não gastam ações.
-4. Quando aparecer uma história, toque em **Continuar** depois de ler. No treino, Bia e Caio esperam. Online, os demais jogadores podem seguir.
+1. Você começa no Teatro Amazonas com **20 moedas** e sem cartas. Chacoalhe o dado com o dedo ou com o mouse e solte. A direção e a velocidade do gesto influenciam o arremesso. Vale a face de cima do cubo ou o vértice mais alto da pirâmide. No celular, você também pode tocar em **Chacoalhar**, permitir o acesso ao movimento e sacudir o aparelho. No teclado, alterne ← e → quatro vezes.
+2. Jogue o dado comum de 6 faces e use até uma carta especial, em qualquer ordem. Você pode usar uma carta que acabou de receber se ainda tiver essa ação disponível. Para deixá-la na mão, toque em **Guardar**. As cartas com dado só são gastas quando você arremessa.
+3. Depois do dado comum, escolha onde parar. Siga o número que saiu ou pague **1 moeda** para andar uma casa a mais ou a menos. A escolha faz parte da jogada comum.
+4. Toda parada ativa a casa, inclusive em recuos e caronas. Toque em qualquer casa para consultar seu efeito. Os lançamentos extras não gastam ações.
+5. Quando aparecer uma história, toque em **Continuar** depois de ler. No treino, Bia e Caio esperam. Online, os demais jogadores podem seguir.
 
 Cada volta vale **8 moedas**. Ao voltar à anterior, você perde o bônus e pode ganhá-lo de novo. O saldo mínimo é zero. Se recuar além do início do percurso, você para no Teatro e ativa a casa. Ao completar a terceira volta, você recebe o bônus e a partida termina imediatamente.
 
@@ -280,7 +281,7 @@ Use `--inicio=N` para escolher o primeiro bloco de sorteios. O padrão é 100000
 
 ## Publicação nesta máquina
 
-O projeto usa o Cloudflare Pages, o D1 `bancodosimoveis-db` e o Worker agendado `bancodosimoveis-turnos`. O Worker procura turnos e desafios vencidos a cada cinco minutos. A API também resolve atrasos antes de aceitar ações e mantém o prazo original durante a exploração. A gravação verifica a versão da sala. O último recibo privado de cada jogador permite recuperar a resposta de uma ação sem repetir a transação. No circuito, o gesto do jogador entra no cálculo do dado junto com um sorteio privado do servidor. A sequência de sorteios é renovada conforme o uso e descartada ao fim do jogo.
+O projeto usa o Cloudflare Pages, o D1 `bancodosimoveis-db` e o Worker agendado `bancodosimoveis-turnos`. O Worker procura turnos e desafios vencidos a cada cinco minutos. A API também resolve atrasos antes de aceitar ações e mantém o prazo original durante a exploração. A gravação verifica a versão da sala. O último recibo privado de cada jogador permite recuperar a resposta de uma ação sem repetir a transação. No circuito, o movimento define a posição inicial do dado, sua orientação, velocidade e rotação. O servidor simula a queda, com pequenas variações no atrito e na elasticidade da mesa. O navegador reproduz a mesma trajetória. Os símbolos têm posições equiprováveis antes do lançamento. O servidor só escolhe cartas e eventos após resolver a chegada.
 
 O Git local usa `.githooks`. A publicação automática só roda na `master`. Tanto os ganchos quanto `npm run deploy` conferem a versão do `package.json` gravado no commit e bloqueiam versões anteriores à V10 antes de alterar a produção.
 

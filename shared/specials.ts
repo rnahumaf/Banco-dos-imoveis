@@ -1,4 +1,5 @@
 import { night, type EventKey, type Table } from './circuit-events'
+import type { Gesture, Launch } from './die'
 import type { Circuit } from './circuit'
 
 export const cards = {
@@ -22,8 +23,14 @@ export const instructions = {
 }
 export type Roll = Exclude<keyof typeof instructions, 'card' | 'nothing'>
 export const sides = (kind: Roll) => ['paddle', 'extra4', 'forward', 'back'].includes(kind) ? 4 : 6
+export function optionalDie(kind?: string): kind is 'extra4' | 'extra6' | 'paddle' {
+  return kind === 'extra4' || kind === 'extra6' || kind === 'paddle'
+}
+export type RollResult = { kind: Roll; face: number; id: string; launch: Launch; sequence: number }
 export type SpecialAction =
-  | { type: 'throw'; motion: number }
+  | { type: 'throw'; motion: Gesture }
+  | { type: 'destination'; delta: number }
+  | { type: 'keepCard' }
   | { type: 'playCard'; card: Card; target?: string }
   | { type: 'takeCard'; card: Card }
   | { type: 'endTurn' }
@@ -33,10 +40,12 @@ export type Specials = {
   jammed: string[]
   moved?: boolean
   played?: boolean
-  pending?: { kind: Exclude<Roll, 'move'> | 'steal'; id: string }
+  pending?: { kind: Exclude<Roll, 'move'> | 'steal'; id: string; orientation?: number }
   rides: { id: string; steps: number }[]
   blackout?: string
-  roll?: { kind: Roll; face: number; id: string }
+  roll?: RollResult
+  sequence?: number
+  deciding?: boolean
   notes: string[]
   event?: EventKey
 }
@@ -56,7 +65,7 @@ export function opponents(g: Table, key: Card) {
 }
 export function available(g: Table) {
   const s = g.circuit!.specials!
-  if (s.played || s.pending) return []
+  if (s.played || s.pending || s.deciding) return []
   const allowed = deck(g.round)
   return (s.hands[g.players[g.turn].id] ?? []).filter(key =>
     allowed.includes(key) && (!targeted(key) || opponents(g, key).length > 0))
@@ -79,14 +88,28 @@ export function privateCircuit(g: Table & { status: string }, id: string): Circu
       if (playable.length) hands[id] = playable
     }
   }
-  return { ...circuit, specials: { ...s, counts, hands } }
+  const specials = { ...s, counts, hands }
+  if (optionalDie(s.pending?.kind) && g.players[g.turn].id !== id) delete specials.pending
+  return { ...circuit, specials }
+}
+
+// O treino e o relógio também lançam um corpo com velocidade e rotação.
+export function simulatedGesture(seed: number): Gesture {
+  const random = (range: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed % (2 * range + 1) - range
+  }
+  return { aspect: 1000, x: random(800), z: random(800), rotation: [0, 0, 0, 10000],
+    velocity: [random(1200), 400 + random(200), random(1200)], spin: [1800 + random(1000), random(2400), random(2600)] }
 }
 
 // Bots e relógio concluem inclusive os dados encadeados e um roubo já iniciado.
-export function autoAction(g: Table, bot = false): SpecialAction {
+export function autoAction(g: Table, bot = false, seed = 1): SpecialAction {
   const s = g.circuit!.specials!
   if (s.pending?.kind === 'steal') return { type: 'takeCard', card: s.hands[s.pending.id][0] }
-  if (s.pending || canRoll(g)) return { type: 'throw', motion: 1 }
+  if (s.deciding) return { type: 'destination', delta: 0 }
+  if (!bot && optionalDie(s.pending?.kind)) return { type: 'keepCard' }
+  if (s.pending || canRoll(g)) return { type: 'throw', motion: simulatedGesture(seed) }
   const card = bot && available(g)[0]
   if (!card) return { type: 'endTurn' }
   const [target] = opponents(g, card).sort((a, b) => b.cash - a.cash)

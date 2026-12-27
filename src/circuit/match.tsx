@@ -4,6 +4,7 @@ import {
 } from 'lucide-react'
 import { circuitLaps, routeOf, circuitWinners } from '../../shared/circuit'
 import { clockHour, statusOf } from '../../shared/circuit-events'
+import { destinations } from '../../shared/special-journey'
 import type { Action, Room } from '../../shared/game'
 import { chime, soundtrack } from '../audio'
 import { CharacterPortrait } from '../characters'
@@ -14,6 +15,7 @@ import { Finish, Turn } from './turn'
 import { Day, powerIcon } from './city'
 import { Celebration } from './effects'
 import { CardCount, SpecialPanel, SpecialSpace, SpecialStory } from './special-panel'
+import { DiceTable } from './dice-table'
 import { DiceTurn } from './dice'
 import { VerticalBoard } from './compact'
 import { SpaceCard } from './space-card'
@@ -104,7 +106,14 @@ function Options({ room, show, rematch, close }: Pick<Props, 'room' | 'show' | '
   )
 }
 
-export default function CircuitMatch({ room, id, busy, act, exit, show, rematch, setReading }: Props) {
+export default function CircuitMatch(props: Props) {
+  if (!props.room.circuit?.specials) return <Match {...props} />
+  return <DiceTable room={props.room} act={props.act}>
+    {(room, rolling) => <Match {...props} room={room} rolling={rolling} busy={props.busy || rolling} />}
+  </DiceTable>
+}
+
+function Match({ room, id, busy, act, exit, show, rematch, setReading, rolling }: Props & { rolling?: boolean }) {
   const [menu, setMenu] = useState(false)
   const [choice, setChoice] = useState<{ steps: number; version: number }>()
   // Só animamos uma jogada nova. Ao voltar depois de vários turnos, a sala já abre na posição atual.
@@ -123,9 +132,12 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
   const dice = !!specials || visible.circuit?.city?.die !== undefined
   const round = story && !specials ? storyRound(story) : visible.round
   const current = visible.status === 'playing' ? visible.players[visible.turn] : undefined
-  const reading = !!story || inspected !== undefined
+  const reading = !!story || inspected !== undefined || !!rolling
   const canMove = current?.id === id && !moving && !busy && !menu && !reading
-  const selected = moving?.steps ?? (choice?.version === room.version ? choice.steps : undefined)
+  const options = specials?.deciding && !story && !moving && current?.id === id
+    ? destinations(visible).map(({ at, steps }) => ({ to: at, steps })) : undefined
+  const selected = options ? focus?.steps ?? specials?.roll?.face :
+    moving?.steps ?? (choice?.version === room.version ? choice.steps : undefined)
 
   useLayoutEffect(() => {
     if (!moving && !story && arrived !== room) setArrived(room)
@@ -161,6 +173,8 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
   return (
     <main
       className="circuit-game"
+      inert={rolling}
+      data-rolling={rolling || undefined}
       data-hour={visible.circuit?.city ? clockHour(round) : undefined}
       data-dice={dice || undefined}
       data-specials={!!specials || undefined}
@@ -193,6 +207,7 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
         blackout={!!specials?.blackout}
         inspect={!moving && !busy && !menu ? inspect : undefined}
         inspected={inspected}
+        options={options}
         focus={dice && !story && !moving ? focus : undefined}
         choose={canMove && !dice ? choose : undefined}
         {...{ selected, moving, onArrive }}
@@ -203,7 +218,7 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
           <SpecialSpace room={visible} at={inspected} close={closeCard} />
         ) : specials && story ? <SpecialStory room={story} dismiss={dismiss} />
           : specials && current ? (
-          <SpecialPanel key={room.version} room={room} id={id} moving={!!moving} disabled={!canMove}
+          <SpecialPanel key={room.version} room={room} id={id} moving={!!moving} disabled={!canMove} focus={setFocus}
             confirm={(action) => { if (canMove) void act(action) }} />
         ) : story ? <Story room={story} id={id} dismiss={dismiss} /> : current && dice ? (
           <DiceTurn key={visible.version} room={visible} disabled={!canMove} {...{ id, moving }}

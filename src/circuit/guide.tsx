@@ -10,7 +10,10 @@ export function CircuitGuide({ close, city, dice, extended, specials }: { specia
       Vence quem tiver mais moedas. Saldos iguais dão empate.</p>
     <h3>Seu turno</h3>
     <p>Jogue o dado comum e use até uma carta especial, em qualquer ordem. Você pode usar uma carta que acabou de receber.</p>
-    <p>Gire o dado e solte ou ative o movimento e chacoalhe o celular. No teclado, alterne ← e → quatro vezes.</p>
+    <p>Chacoalhe o dado e solte para arremessar. A força e a direção do gesto mudam o lançamento.
+      No celular, toque em Chacoalhar e sacuda o aparelho. No teclado, alterne ← e → quatro vezes.</p>
+    <p>Depois do dado comum, escolha onde parar. Por 1 moeda, você pode andar uma casa a mais ou a menos.</p>
+    <p>Uma carta com dado só sai da mão no arremesso. Para usá-la mais tarde, toque em Guardar.</p>
     <p>Cada parada ativa a casa. Nas casas roxas, lance o dado especial. Os lançamentos extras não gastam ações.</p>
     <p>Cada volta vale {lapBonus} moedas. Se voltar à anterior, perde o bônus. O saldo mínimo é zero.</p>
     <h3>Cartas especiais</h3>

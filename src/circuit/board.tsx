@@ -19,6 +19,7 @@ type Props = {
   specials?: boolean
   blackout?: boolean
   focus?: Destination
+  options?: Destination[]
   full?: boolean
   current?: Player
   selected?: number
@@ -36,6 +37,7 @@ const palettes = {
   beach: ['#ffe9a1', '#ffc35a', '#dc8830', '#864020'],
   garden: ['#a8ee85', '#6fd29b', '#299067', '#075442'],
   river: ['#81eef3', '#45c8e8', '#1984af', '#064e70'],
+  option: ['#ddfff0', '#9be6ce', '#3da288', '#074d47'],
   step: ['#ffe66c', '#ffb61f', '#d47a0e', '#61350d'],
   active: ['#167174', '#06434d', '#032f36', '#fff'],
 }
@@ -150,7 +152,8 @@ function Tile({ index, id, layout, count, steps, choose, selected, full, inspect
   const active = marked && steps === selected
   const special = specials && specialStops.includes(id)
   const chance = specials ? special : tile.kind === 'luck'
-  const theme = marked ? active ? 'active' : 'step' : corners[id] ?? (chance ? 'chance' : 'paper')
+  const highlight = specials ? (active ? 'step' : 'option') : (active ? 'active' : 'step')
+  const theme = marked ? highlight : corners[id] ?? (chance ? 'chance' : 'paper')
   const Icon = icons[id]
   const size = marked ? 49 : count ? 45 : corners[id] ? 86 : 73
   const iconX = marked ? 29 : count ? -33 : 0
@@ -161,7 +164,7 @@ function Tile({ index, id, layout, count, steps, choose, selected, full, inspect
   return <g transform={`translate(${x} ${y}) scale(${layout?.scale ?? 1})`} color={open ? '#07584f' : palettes[theme][3]}
     data-board-step={steps} data-space={index} data-special={special || undefined} data-blackout={(special && blackout) || undefined} data-inspected={open || undefined}
     role={pick || (marked && !full) ? 'button' : 'img'} tabIndex={pick ? 0 : undefined}
-    aria-label={inspect && !select ? 'Consultar ' + tile.name + (special ? blackout ? ', sem energia' : ', dado especial' : '') : label}
+    aria-label={inspect && !select ? 'Consultar ' + label + (special ? blackout ? ', sem energia' : ', dado especial' : '') : label}
     aria-pressed={select ? active : undefined} aria-expanded={pick && !select ? open : undefined}
     aria-disabled={marked && !full && !pick ? true : undefined}
     onClick={pick} onKeyDown={event => {
@@ -435,11 +438,11 @@ function useCamera(vertical: boolean, square: boolean, move?: number) {
 }
 
 export default function CircuitBoard({ players, route, previous, city, current, selected, choose, moving, onArrive,
-  full, focus, inspect, inspected, specials, blackout }: Props) {
+  full, focus, options, inspect, inspected, specials, blackout }: Props) {
   const { gestures, board, layout } = useCamera(!!full, route.length === 24, moving?.n)
   const tiles = route.ids.map((id, index) => {
     const distance = current && (index - current.pos + route.length) % route.length
-    const steps = full ? focus?.to === index ? focus.steps : undefined :
+    const steps = full ? focus?.to === index ? focus.steps : options?.find(option => option.to === index)?.steps :
       distance && circuitSteps.includes(distance) ? distance : undefined
     return { index, id, steps, occupants: players.filter(p => p.pos === index) }
   })

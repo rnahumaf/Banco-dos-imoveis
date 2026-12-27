@@ -314,7 +314,7 @@ async function specials(browser, options) {
     assert.deepEqual(await practice(page), state)
     for (const index of [1, 4]) {
       await press(page.locator('[data-space="' + index + '"]'), options.hasTouch)
-      assert.equal(await page.locator('.symbol-list span').count(), 6)
+      assert.equal(await page.locator('.symbol-list [data-symbol]').count(), 6)
       await press(button(page, 'Fechar casa'), options.hasTouch)
     }
     const hands = state.circuit.specials.hands
@@ -335,6 +335,11 @@ async function specials(browser, options) {
       await button(page, 'Ver mais cartas').tap()
     }
     await page.getByText('2 ações disponíveis').waitFor()
+    await press(page.locator('[data-card="paddle"]'), options.hasTouch)
+    await press(page.locator('.special-targets button').first(), options.hasTouch)
+    await button(page, 'Remo de 4 faces').waitFor()
+    assert.deepEqual((await practice(page)).circuit.specials.hands.treino, hands.treino)
+    await press(button(page, 'Guardar'), options.hasTouch)
     await press(page.locator('[data-card="paddle"]'), options.hasTouch)
     await press(page.locator('.special-targets button').first(), options.hasTouch)
     await button(page, 'Remo de 4 faces').waitFor()
@@ -383,10 +388,44 @@ async function specials(browser, options) {
       })
     } else await shake(page)
     await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).circuit.specials.roll, key)
+    const deciding = await practice(page)
+    assert.equal(deciding.circuit.specials.deciding, true)
+    assert.equal(deciding.players[0].pos, 0)
+    await page.locator('.destination-row').waitFor()
+    await layout(page)
+    await page.reload()
+    await page.getByText('Onde parar?').waitFor()
+    const distance = deciding.circuit.specials.roll.face
+    assert.equal(await page.locator('[data-board-step]').count(), distance === 1 ? 2 : 3)
+    await press(page.locator('[data-board-step="' + distance + '"]'), options.hasTouch)
+    await press(button(page, 'Fechar casa'), options.hasTouch)
+    assert.deepEqual(await practice(page), deciding)
+    await press(page.locator('[data-delta="0"]'), options.hasTouch)
+    await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).turn === 1, key)
     const moved = await practice(page)
     assert.equal(moved.players[0].pos, moved.circuit.specials.roll.face + (moved.circuit.last.result.extra ?? 0))
     assert.equal(moved.circuit.specials.roll.kind, 'move')
     assert.equal(moved.turn, 1)
+    state.round = 1
+    state.circuit.specials.hands.treino = ['extra4']
+    state.circuit.specials.moved = true
+    state.circuit.specials.notes = ['Você recebeu uma carta especial.']
+    await resume(page, state)
+    await press(page.locator('[data-card="extra4"]'), options.hasTouch)
+    await press(button(page, 'Preparar dado'), options.hasTouch)
+    await page.locator('.shake-die').waitFor()
+    await layout(page)
+    await press(button(page, 'Voltar às cartas'), options.hasTouch)
+    await press(page.locator('[data-card="extra4"]'), options.hasTouch)
+    await press(button(page, 'Preparar dado'), options.hasTouch)
+    await press(button(page, 'Guardar e encerrar'), options.hasTouch)
+    await turn(page, 1)
+    const kept = await practice(page)
+    assert.deepEqual(kept.circuit.specials.hands.treino, ['extra4'])
+    assert.equal(kept.circuit.specials.pending, undefined)
+    await page.reload()
+    await turn(page, 1)
+    assert.deepEqual((await practice(page)).circuit.specials.hands.treino, ['extra4'])
   } finally {
     await context.close()
   }
@@ -421,19 +460,28 @@ async function online(browser) {
       for (let n = 0; state.turn === i; n++) {
         assert.ok(n < 40)
         const next = button(actor, 'Continuar')
-        const pass = button(actor, 'Encerrar turno')
-        await next.or(actor.locator('.shake-die')).or(pass).first().waitFor()
+        const pass = button(actor, 'Guardar e encerrar')
+        const destination = actor.locator('[data-delta="0"]')
+        await actor.locator('.circuit-game:not([data-rolling])[data-moving="false"]').waitFor()
+        await next.or(actor.locator('.shake-die')).or(pass).or(destination).first().waitFor()
         if (await next.isVisible()) await next.click()
         const before = state
-        state = await response(actor, 'act', () => before.circuit.specials.moved && !before.circuit.specials.pending ?
-          pass.click() : shake(actor))
+        const s = before.circuit.specials
+        state = await response(actor, 'act', () => s.deciding ? destination.click() :
+          s.moved && !s.pending ? pass.click() : shake(actor))
+        if (s.deciding) {
+          assert.equal(state.circuit.last.steps, s.roll.face)
+          assert.equal(state.players[i].pos, s.roll.face)
+        }
         assert.equal(state.version, before.version + 1)
         if (n === 0) {
           const { face, kind } = state.circuit.specials.roll
           assert.equal(kind, 'move')
           assert.ok(face >= 1 && face <= 6)
-          assert.equal(state.circuit.last.steps, face)
-          assert.equal(state.players[i].pos, face)
+          assert.equal(state.circuit.specials.deciding, true)
+          assert.deepEqual(state.players, before.players)
+          await actor.locator('.dice-curtain[data-landed="' + face + '"]').waitFor()
+          await destination.waitFor()
           const resumed = await response(actor, 'join', () => actor.reload())
           assert.deepEqual(resumed.players, state.players)
           assert.deepEqual(resumed.circuit, state.circuit)

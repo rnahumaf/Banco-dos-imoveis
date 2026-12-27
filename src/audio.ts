@@ -122,6 +122,11 @@ function studio() {
     noise(side, t + 0.027, (wood ? 2200 : 2890) * f, 0.107, 0.064 * force, 0.016)
     if (wood) tone(side, t + 0.006, 314 * f, 0.163, 0.075, 'guitar')
   }
+  function impact(speed: number) {
+    const strength = Math.min(1, speed / 16)
+    noise(effects, ctx.currentTime, 1600 + 550*strength, .066, .22*strength, .001)
+    tone(effects, ctx.currentTime, 380 + 110*strength, .07, .14*strength, undefined, 146)
+  }
   function action(setting: Setting) {
     const source = {
       theater: 'switch',
@@ -233,7 +238,7 @@ function studio() {
     bank.dispose()
     void ctx.close().catch(() => {})
   }
-  return { ctx, sync, cue, step, melody, action, dispose }
+  return { ctx, sync, cue, step, impact, melody, action, dispose }
 }
 
 type Effect =
@@ -307,6 +312,9 @@ function audible() {
 }
 export function playNote(n: number) {
   if (audible()) player!.melody(n)
+}
+export function dieImpact(speed: number) {
+  if (audible()) player!.impact(speed)
 }
 export function footstep(wood: boolean, right: boolean) {
   if (audible()) player!.step(wood, right)

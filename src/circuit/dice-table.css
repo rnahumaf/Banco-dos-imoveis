@@ -1,0 +1,125 @@
+.dice-curtain {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: #041d24c4;
+  backdrop-filter: blur(5px);
+  touch-action: none;
+  user-select: none;
+}
+.dice-curtain[hidden] { display: none }
+.dice-felt {
+  position: relative;
+  border-radius: 24px;
+  box-shadow: inset 0 5px 20px #01282eee, inset 0 0 4px 2px #061e21, 0 0 0 2px #ffda82,
+    0 0 0 7px #89431c, 0 2px 0 9px #edaa4e, 0 8px 0 10px #472615, 0 26px 60px #00151bce;
+  background:
+    repeating-linear-gradient(47deg, #dfffe506 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(133deg, #051b2508 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 38% 32%, #22976f, #095d53 66%, #053837);
+}
+.dice-felt::before, .dice-felt::after {
+  content: '';
+  position: absolute;
+  inset: 11px;
+  border-radius: 14px;
+  border: 1px dashed #ffe39a70;
+}
+.dice-felt::after {
+  width: min(32vw, 33vh);
+  height: min(32vw, 33vh);
+  margin: auto;
+  border-radius: 50%;
+  border: 2px solid #f4d59724;
+  box-shadow: 0 0 0 6px #f4d59712;
+  background: repeating-conic-gradient(from 1deg, #f9dfa824 0deg 1deg, transparent 1deg 15deg);
+  mask-image: radial-gradient(transparent 46%, black 47%);
+}
+.dice-felt canvas { display: block; position: relative; z-index: 2 }
+.dice-felt output {
+  position: absolute;
+  top: max(17px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  font: 21px/1.12 var(--display);
+  color: #fff5c9;
+  text-shadow: 0 2px 1px #063537;
+  background: #04352f82;
+  border-radius: 13px;
+  padding: 8px 15px;
+  width: max-content;
+  max-width: 90%;
+}
+.dice-curtain[data-low="true"] output { top: auto; bottom: max(18px, env(safe-area-inset-bottom)) }
+.dice-curtain[data-landed] output {
+  background: #ffe291;
+  color: #473215;
+  font-size: 26px;
+  text-shadow: none;
+  box-shadow: 0 4px 0 #965a29;
+}
+.shake-control .sensor { flex: none; white-space: nowrap }
+.shake-control:has(.sensor) > div { min-width: 0 }
+@media (max-width: 375px) {
+  .shake-control .sensor { font-size: 12px; padding: 5px }
+  .shake-control strong { font-size: 16px }
+}
+.shake-die canvas { width: 100%; height: 100%; pointer-events: none }
+.rolled-face {
+  display: inline-grid;
+  height: 36px;
+  min-width: 36px;
+  place-items: center;
+  border-radius: 10px;
+  background: #ffe794;
+  color: #62350b;
+  font: 24px/1 var(--display);
+  box-shadow: inset 0 -3px #d78a2c;
+}
+.rolled-face[data-four] { clip-path: polygon(50% 0, 100% 100%, 0 100%); padding-top: 9px; font-size: 19px }
+.rolled-face:is([data-four],[data-symbol]) { background: #dfcafa; box-shadow: inset 0 -3px #9770d0; color: #482378 }
+.rolled-face svg { width: 21px; height: 21px; stroke-width: 3 }
+.destination-row {
+  display: flex;
+  gap: 7px;
+}
+.destination-row button {
+  border-radius: 14px;
+  background: #e1f4ed;
+  color: var(--deep);
+  flex: 1;
+  padding: 9px 3px;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.12;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 4px;
+  box-shadow: inset 0 -3px #91cbb6;
+}
+.destination-row button[data-delta="0"] { background: linear-gradient(#ffe882,#ffc948); color: #563907; box-shadow: inset 0 -3px #da8a14 }
+.destination-row b { font: 18px/1.1 var(--display) }
+.destination-row span { display: flex; align-items: center; gap: 3px }
+.destination-row .arrival { font-size: 13px; min-height: 17px }
+.destination-row .detour { white-space: nowrap; margin-top: auto; padding-top: 4px; font-size: 12px; border-top: 1px solid #1b28122e }
+.destination-row .circuit-coin { width: 14px; height: 14px }
+.destination-row button:focus-visible { outline: 3px solid #642b90; outline-offset: 1px }
+.special-heading .keep-card { background: #e4f2ea; color: #165046; font-weight: 950 }
+.special-heading .keep-card svg { width: 19px }
+.special-panel .card-options { display: flex; gap: 9px; align-items: stretch }
+.special-panel .card-options button { flex: 1; min-width: 0; margin: 0 }
+.special-panel .card-options .mint { font-weight: 950; padding: 6px }
+@media (max-width: 360px), (max-height: 530px) {
+  .destination-row { gap: 4px }
+  .destination-row .detour { gap: 1px; font-weight: 800 }
+  .destination-row .arrival { font-size: 12px }
+  .destination-row .circuit-coin { width: 12px; height: 12px; flex: none }
+  .destination-row b { font-size: 16px }
+  .destination-row button { font-size: 13px; padding: 6px 3px 9px }
+  .special-heading .keep-card { font-size: 14px; padding: 4px 7px }
+}

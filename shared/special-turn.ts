@@ -1,7 +1,8 @@
+import { isGesture, simulate } from './die'
 import { nextTurn } from './circuit'
 import { check, HOUR, type Action, type Game } from './game'
-import { announce, credit, signed, startSeat, travel } from './special-journey'
-import { autoAction, available, canRoll, cards, deck, instructions, opponents, sides, symbols, targeted, type Card } from './specials'
+import { announce, credit, destinations, signed, startSeat, travel } from './special-journey'
+import { autoAction, available, canRoll, cards, deck, instructions, opponents, optionalDie, sides, symbols, targeted, type Card } from './specials'
 
 function next(g: Game, now: number) {
   const s = g.circuit!.specials!
@@ -29,23 +30,45 @@ export function specialTurn(g: Game, action: Action, now: number, pick: (count: 
     delete s.roll
     delete s.pending
   }
-  if (action.type === 'throw') {
+  if (action.type === 'destination') {
+    check(only('delta') && s.deciding && s.roll?.kind === 'move', 'Destino indisponível.')
+    const option = destinations(g).find(item => item.delta === action.delta)
+    check(option, 'Escolha uma das casas disponíveis.')
+    delete s.deciding
+    s.notes = []
+    if (option.fee) {
+      credit(actor, -option.fee)
+      announce(g, actor.name + ' · Desvio −1')
+    }
+    s.rides.push({ id: actor.id, steps: option.steps })
+  } else if (action.type === 'keepCard') {
+    check(only() && optionalDie(pending?.kind), 'Conclua a jogada da casa.')
+    delete s.pending
+    return
+  } else if (action.type === 'throw') {
     const { motion } = action
-    check(only('motion') && Number.isInteger(motion) && motion > 0 && motion <= 0xffffffff, 'Chacoalhe o dado para jogar.')
+    check(only('motion') && isGesture(motion), 'Chacoalhe o dado para jogar.')
     check(pending?.kind !== 'steal' && (pending || canRoll(g)), 'O dado não está disponível.')
     const kind = pending?.kind ?? 'move'
-    const count = sides(kind)
-    // O dado de símbolos é sempre uniforme. Nos dados numéricos, um de oito
-    // intervalos preserva a fase do giro. Os outros sete usam um deslocamento
-    // privado uniforme. Mesmo repetindo o gesto, não há como fixar uma face.
-    const phase = motion % count
-    const uniform = automatic || kind === 'special'
-    const sample = pick(uniform ? count : 8 * count)
-    const offset = sample >= 7 * count ? 0 : sample % count
-    const face = 1 + (offset + (automatic ? 0 : phase)) % count
+    const launch = { motion, surface: pick(65536), orientation: pending?.orientation ?? 0 }
+    const face = simulate(sides(kind), launch)
+    check(face, 'O dado ficou na borda. Lance de novo.')
+    if (optionalDie(kind)) {
+      const slot = hand.indexOf(kind)
+      check(slot >= 0 && !s.played, 'Carta indisponível.')
+      hand.splice(slot, 1)
+      s.played = true
+    }
     reset()
-    s.roll = { kind, face, id: subject.id }
-    if (kind === 'special') {
+    s.sequence = (s.sequence ?? 0) + 1
+    s.roll = { kind, face, id: subject.id, launch, sequence: s.sequence }
+    if (kind === 'move') {
+      s.moved = true
+      s.deciding = true
+      if (destinations(g).length > 1) return
+      delete s.deciding
+      s.rides.push({ id: actor.id, steps: face })
+    } else if (kind === 'special') {
       const outcome = symbols[face - 1]
       if (outcome === 'card') {
         const pool = deck(g.round)
@@ -59,7 +82,6 @@ export function specialTurn(g: Game, action: Action, now: number, pick: (count: 
       const coins = credit(subject, kind === 'gain' ? face : -face)
       announce(g, subject.name + ' · ' + signed(coins) + (Math.abs(coins) === 1 ? ' moeda' : ' moedas'))
     } else {
-      if (kind === 'move') s.moved = true
       const steps = kind === 'paddle' || kind === 'back' ? -face : face
       s.rides.unshift({ id: subject.id, steps })
     }
@@ -69,12 +91,15 @@ export function specialTurn(g: Game, action: Action, now: number, pick: (count: 
     const other = opponents(g, card).find(q => q.id === target)
     check(targeted(card) ? other : target === undefined, 'Escolha um adversário válido.')
     reset()
+    if (optionalDie(card)) {
+      s.pending = { kind: card, id: other?.id ?? actor.id }
+      return
+    }
     s.played = true
     hand.splice(hand.indexOf(card), 1)
     if (card === 'boat') s.rides.push({ id: actor.id, steps: 2 })
-    else if (card === 'extra4' || card === 'extra6') s.pending = { kind: card, id: actor.id }
     else if (other) {
-      if (card === 'paddle' || card === 'steal') s.pending = { kind: card, id: other.id }
+      if (card === 'steal') s.pending = { kind: card, id: other.id }
       else if (card === 'jam') {
         s.jammed.push(other.id)
         announce(g, other.name + ' perdeu a próxima jogada comum.')
@@ -93,7 +118,7 @@ export function specialTurn(g: Game, action: Action, now: number, pick: (count: 
     hand.push(victim.splice(victim.indexOf(action.card), 1)[0])
     announce(g, actor.name + ' recebeu uma carta especial.')
   } else {
-    check(action.type === 'endTurn' && only() && !pending && !canRoll(g), 'Conclua a jogada.')
+    check(action.type === 'endTurn' && only() && !s.deciding && (!pending || optionalDie(pending.kind)) && !canRoll(g), 'Conclua a jogada.')
     reset()
     announce(g, actor.name + ' encerrou o turno.')
     return next(g, now)
@@ -107,6 +132,6 @@ export function specialTurn(g: Game, action: Action, now: number, pick: (count: 
 export function expireSpecial(g: Game, deadline: number, pick: (count: number) => number) {
   // O relógio pode retomar uma sequência longa em outro ciclo.
   for (let n = 0; n < 128 && g.deadline === deadline; n++)
-    specialTurn(g, autoAction(g), deadline, pick, true)
+    specialTurn(g, autoAction(g, false, pick(0x1000000)), deadline, pick, true)
   if (g.deadline === deadline) g.deadline = deadline + g.hours * HOUR
 }

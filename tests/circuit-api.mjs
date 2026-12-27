@@ -65,8 +65,12 @@ for (const extra of [{ power: 'boat' }, { power: 'jam', target: bia.id }, { targ
   await ana.post('act', request(initial, { ...advance(3), ...extra }), 400)
 assert.equal(await bia.post('room', known), null)
 
-const shake = motion => ({ type: 'throw', motion })
-for (const action of [shake(0), { type: 'rollDie' }, { ...shake(25), face: 6 }, { type: 'playCard', card: 'paddle', target: bia.id }])
+const shake = number => ({ type: 'throw', motion: {
+  aspect: 1000, x: number % 1000, z: 500, rotation: [0,0,0,10000],
+  velocity: [number % 1200, 240 + number % 520, -880], spin: [1350, 17 * number % 2300, -1500],
+} })
+const destination = delta => ({ type: 'destination', delta })
+for (const action of [{ type: 'throw', motion: 0 }, { type: 'throw', motion: 847 }, destination(1), { type: 'rollDie' }, { ...shake(25), face: 6 }, { type: 'playCard', card: 'paddle', target: bia.id }])
   await ana.post('act', request(initial, action), 400)
 const draw = { ...request(initial, shake(122)), draws: 'forjado' }
 const [first, duplicate] = await Promise.all([ana.post('act', draw), ana.post('act', draw)])
@@ -74,12 +78,15 @@ assert.deepEqual(duplicate, first)
 assert.equal(first.version, initial.version + 1)
 const face = first.circuit.specials.roll.face
 assert.ok(face >= 1 && face <= 6)
-assert.equal(first.players[0].pos, face)
-assert.equal(first.circuit.last.n, 1)
-assert.equal(first.players[0].cash, initial.players[0].cash + first.circuit.last.result.coins)
+assert.deepEqual(first.players, initial.players)
+assert.equal(first.circuit.specials.deciding, true)
+assert.equal(first.circuit.last, undefined)
+assert.deepEqual(first.circuit.specials.roll.launch.motion, draw.action.motion)
+assert.equal(first.deadline, initial.deadline)
+await ana.post('act', request(first, shake(123)), 400)
 assert.deepEqual((await bia.post('room', known)).circuit, first.circuit)
 for (const key of ['receipts', 'rules', 'blocked', 'seed', 'draws']) assert.ok(!(key in first))
-assert.deepEqual(Object.keys(first.circuit).sort(), ['city', 'last', 'specials'])
+assert.deepEqual(Object.keys(first.circuit).sort(), ['city', 'specials'])
 assert.deepEqual(first.circuit.city.players[ana.id].hand, [])
 assert.ok(!JSON.stringify(first).includes(draw.requestId))
 await ana.post('logout')
@@ -89,22 +96,19 @@ assert.deepEqual(await ana.post('join', room), first)
 assert.deepEqual(await ana.post('act', draw), first)
 await ana.post('act', { ...draw, action: shake(4) }, 409)
 
-const attempts = [3, 5].map(motion => request(first, shake(motion)))
+const attempts = [0, 1].map(delta => request(first, destination(delta)))
 const clients = [ana, bia]
 const actor = clients[first.turn]
 const statuses = await Promise.all(attempts.map(body => actor.post('act', body, 0)))
 assert.deepEqual([...statuses].sort(), [200, 409])
 const next = await actor.post('act', attempts[statuses.indexOf(200)])
 assert.equal(next.version, first.version + 1)
-if (first.turn === 1) {
-  assert.equal(next.circuit.last.n, 2)
-  assert.equal(next.players[1].pos, next.circuit.specials.roll.face)
-  assert.deepEqual(next.players[0], first.players[0])
-} else {
-  assert.equal(first.circuit.specials.pending.kind, 'special')
-  assert.equal(next.circuit.last.n, 1)
-  assert.deepEqual(next.players, first.players)
-}
+const fee = attempts[statuses.indexOf(200)].action.delta
+assert.equal(next.circuit.last.n, 1)
+assert.equal(next.players[0].pos, face + fee)
+assert.equal(next.players[0].cash, initial.players[0].cash - fee + next.circuit.last.result.coins)
+assert.deepEqual(next.players[1], first.players[1])
+assert.deepEqual(next.circuit.specials.roll, first.circuit.specials.roll)
 assert.deepEqual(await ana.post('room', { code: old.code }), classic)
 assert.deepEqual(await ana.post('room', { code: city.code }), city)
 const account = await ana.post('me')
@@ -125,9 +129,9 @@ async function finish(game) {
     const before = state
     const { turn, circuit } = before
     const actor = clients[turn]
-    const { pending, moved } = circuit.specials
-    const pass = !pending && moved
-    const command = request(before, pass ? { type: 'endTurn' } : shake(i + 100))
+    const { pending, moved, deciding } = circuit.specials
+    const pass = !pending && moved && !deciding
+    const command = request(before, deciding ? destination(0) : pass ? { type: 'endTurn' } : shake(i + 100))
     state = await actor.post('act', command)
     assert.equal(state.version, before.version + 1)
     assert.ok(!('draws' in state))
@@ -136,7 +140,13 @@ async function finish(game) {
       const kind = pending?.kind ?? 'move'
       assert.equal(roll.kind, kind)
       assert.ok(Number.isInteger(roll.face) && roll.face >= 1 && roll.face <= (['back', 'forward'].includes(kind) ? 4 : 6))
-      if (['move', 'back', 'forward'].includes(kind)) {
+      if (deciding) assert.deepEqual(roll, circuit.specials.roll)
+      else assert.deepEqual(roll.launch.motion, command.action.motion)
+      if (state.circuit.specials.deciding) {
+        assert.equal(roll.kind, 'move')
+        assert.deepEqual(state.players, before.players)
+        assert.deepEqual(state.circuit.last, before.circuit.last)
+      } else if (['move', 'back', 'forward'].includes(kind)) {
         const step = kind === 'back' ? -roll.face : roll.face
         const player = before.players[turn]
         const progress = 24 * player.laps + player.pos
@@ -151,7 +161,7 @@ async function finish(game) {
         assert.equal(state.players[turn].pos, before.players[turn].pos)
       }
     }
-    if (pending || Object.keys(hands).length) {
+    if (pending || state.circuit.specials.deciding || Object.keys(hands).length) {
       assert.deepEqual(await actor.post('room', { code }), state)
       assert.deepEqual(await actor.post('act', command), state)
       const other = await clients[1 - turn].post('room', { code })

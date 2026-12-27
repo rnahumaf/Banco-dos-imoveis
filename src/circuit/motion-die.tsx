@@ -1,161 +1,225 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { ArrowDown, ArrowUp, CircleOff, Coins, Copy, MinusCircle, Smartphone } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { ArrowUp, CircleOff, CirclePlus, Copy, MinusCircle, Smartphone, Undo2 } from 'lucide-react'
+import { grip, normalize, turn, type Gesture, type Quaternion, type Vec } from '../../shared/die'
 import { instructions, sides, symbols, type Roll } from '../../shared/specials'
+import { drawDie, initialPose } from './die-model'
+import { useTable } from './dice-table'
 
-const marks = [Copy, ArrowDown, ArrowUp, Coins, MinusCircle, CircleOff]
-const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
-
-export function Die({ kind, face }: { kind: Roll; face?: number }) {
-  const four = sides(kind) === 4
+const marks = [Copy, Undo2, ArrowUp, CirclePlus, MinusCircle, CircleOff]
+export function Die({ kind, face }: { kind: Roll; face: number }) {
+  const Mark = marks[face-1]
   const special = kind === 'special'
-  const n = face ?? (special ? 1 : four ? 4 : 5)
-  const Mark = marks[n - 1]
-  const label = special ? instructions[symbols[n - 1]] : n
-  return <svg className="motion-cube" data-special={special || undefined} viewBox="0 0 88 88"
-    role="img" aria-label={face ? instructions[kind] + ' · ' + label : instructions[kind]}>
-    <ellipse cx="44" cy="78" rx="34" ry="6" fill="#342349" opacity=".18" />
-    {four ? <>
-      <path d="M41 5Q44 1 47 5L84 64Q87 70 80 72L33 82Q28 83 23 80L6 69Q3 67 6 62Z" fill="#662ba1"/>
-      <path d="M41 6L26 77L7 65Z" fill="#a779f4" />
-      <path d="M44 6L81 67L29 78Z" fill="#eddcff" />
-      <path d="M44 7L31 74L79 66" fill="none" stroke="#fff" strokeWidth="3" />
-      <text x="50" y="64" fontSize="34" textAnchor="middle" fontFamily="var(--display)" fill="#592383">{n}</text>
-    </> : <>
-      <path d="M6 22Q6 13 14 11L47 4Q54 3 60 7L77 17Q82 20 82 28V61Q82 67 76 70L61 79Q57 82 48 81L15 76Q6 75 6 65Z"
-        fill={special ? '#622da6' : '#af4d08'} />
-      <path d="M59 27L79 22V60Q79 65 74 68L58 77Z" fill={special ? '#8d5be2' : '#ec8710'}/>
-      <path d="M11 16L48 7Q54 6 59 10L76 19L53 26Z" fill={special ? '#bf9aff' : '#ffcd42'}/>
-      <path d="M9 23Q9 15 17 17L49 23Q57 24 57 31V71Q57 80 48 78L16 73Q9 72 9 64Z"
-        fill={special ? '#eadbff' : '#fff3ae'} stroke="#fffdf4" strokeWidth="2.5"/>
-      <g fill={special ? '#4e218b' : '#733407'}>
-        <circle cx="69" cy="47" r="4"/>
-        <ellipse cx="44" cy="15" rx="5" ry="2.6" />
-        {special ? <Mark x="16" y="29" size={34} stroke="#582492" strokeWidth={2.6} /> :
-          pips[n - 1].map(pos => <circle key={pos} cx={19 + 14 * (pos % 3)} cy={30 + 15 * Math.floor(pos / 3) + 2 * (pos % 3)} r="4.7" />)}
-      </g>
-    </>}
-  </svg>
+  return <span className="rolled-face" data-four={sides(kind) === 4 || undefined} data-symbol={special || undefined}
+    aria-label={instructions[kind] + ' · ' + (special ? instructions[symbols[face-1]] : face)} role="img">
+    {special ? <Mark /> : face}
+  </span>
 }
 
 type MotionApi = typeof DeviceMotionEvent & { requestPermission?: () => Promise<string> }
 const sensor = window.DeviceMotionEvent as MotionApi | undefined
 let enabled = false
-function sample(value: number, ...data: number[]) {
-  for (const n of data) value = Math.imul(value ^ Math.round(n * 100), 16777619)
-  return (value >>> 0) || 1
+const clamp = (x: number, limit: number) => Math.max(-limit, Math.min(limit, x))
+const aspectRatio = () => Math.min(1800, Math.max(550, Math.round(innerWidth / innerHeight * 1000)))
+
+type Hold = {
+  id: number; x: number; y: number; time: number; angle?: number
+  dx: number; dz: number; length: number; turns: number; speed: number
+  twist: number; q: Quaternion; aspect: number; noise: number
+}
+function begin(id: number, x: number, y: number, time: number, kind: Roll): Hold {
+  return { id, x, y, time, dx: 0, dz: 0, length: 0, turns: 0, speed: 0, twist: 0, noise: 1,
+    q: initialPose(sides(kind)), aspect: aspectRatio() }
+}
+function record(h: Hold, x: number, y: number, time: number, pressure: number, tilt = 0) {
+  const dx = x - h.x, dz = y - h.y
+  const distance = Math.hypot(dx, dz)
+  if (distance < 1) return
+  const ms = Math.max(4, Math.min(90, time - h.time))
+  const angle = Math.atan2(dz, dx)
+  const change = angle - (h.angle ?? angle)
+  const bend = Math.atan2(Math.sin(change), Math.cos(change))
+  h.turns += Math.abs(bend)
+  h.twist = h.twist * .72 + Math.sin(bend/2)*.28
+  h.speed = .66*h.speed + .34*Math.min(3, distance/ms)
+  h.dx = .38*h.dx + .62*dx/ms
+  h.dz = .38*h.dz + .62*dz/ms
+  h.length += distance
+  for (const n of [time, dx, dz, pressure, tilt]) h.noise = Math.imul(h.noise ^ Math.round(n*100), 16777619)
+  const jitter = h.noise / 2147483648
+  h.q = turn(h.q, [dz / 41, -bend * .6 + tilt + jitter * .025, -dx / 41])
+  h.angle = angle
+  h.time = time
+  h.x = x
+  h.y = y
+}
+function position(h: Hold) {
+  const width = Math.min(innerWidth - 30, (innerHeight - 42) * h.aspect/1000, 920)
+  const height = width * 1000 / h.aspect
+  const margin = Math.min(width, height) * .145
+  return {
+    x: Math.round(clamp((h.x - innerWidth/2) * 1000 / (width/2 - margin), 1000)),
+    z: Math.round(clamp((h.y - innerHeight/2 - 30) * 1000 / (height/2 - margin), 1000)),
+  }
+}
+function release(h: Hold, time: number): Gesture {
+  const { x, z } = position(h)
+  const elapsed = Math.max(0, time - h.time)
+  const energy = Math.min(1, h.speed * .48 + h.length / 940)
+  const speed = (610 + 710*energy) * (.38 + .62*Math.exp(-elapsed / 140))
+  const dir = Math.atan2(h.dz, h.dx)
+  const vx = Math.cos(dir), vz = Math.sin(dir)
+  const spin = 1320 + 1820*energy
+  const variation = (Math.imul(h.noise ^ Math.round(time*100), 16777619) / 2147483648)
+  // Só enviamos a pose e o impulso no instante da soltura. A amostragem bruta fica no aparelho.
+  return {
+    aspect: h.aspect, x, z,
+    rotation: normalize(h.q).map(n => Math.round(n*10000)) as Quaternion,
+    velocity: [Math.round(vx*speed - x*.29), Math.round(240 + 430*energy + variation*36), Math.round(vz*speed - z*.37)],
+    spin: [vz*spin + h.twist*300, h.twist*2600 + variation*400, -vx*spin + variation*170].map(Math.round) as Vec,
+  }
 }
 
-// Um giro tem 12 setores, divisíveis tanto por 4 quanto por 6. A fase
-// depende do percurso, da intensidade e de uma pequena variação das amostras.
-function signal(seed: number, turns: number) {
-  const sector = Math.floor(turns * 12 + seed / 4294967296) % 12
-  return (1 + (seed % 357913939)) * 12 + sector
-}
-
-export function MotionDie({ kind, disabled, roll }: {
-  kind: Roll; disabled: boolean; roll: (motion: number) => void
-}) {
+export function MotionDie({ kind, disabled, orientation }: { kind: Roll; disabled: boolean; orientation: number }) {
+  const table = useTable()
+  const live = useRef(table)
+  live.current = table
   const [listening, listen] = useState(enabled)
   const [denied, deny] = useState(false)
   const [hint, setHint] = useState('')
+  const model = useRef<HTMLCanvasElement>(null)
+  const hold = useRef<Hold | undefined>(undefined)
+  const keyboard = useRef({ last: '', count: 0 })
   const fired = useRef(false)
-  const keyboard = useRef({ last: '', moves: 0, seed: 1, start: 0 })
-  const hold = useRef<{ id: number; x: number; y: number; seed: number; length: number; turns: number; angle?: number }>(undefined)
-
-  function send(seed: number) {
-    if (disabled || fired.current || document.hidden || document.querySelector('dialog[open]')) return
-    fired.current = true
-    roll(seed)
+  const ready = (h: Hold) => h.length >= 72 && (h.turns >= 1.9 || h.length >= 130)
+  const draw = (h: Hold) => {
+    const { x, z } = position(h)
+    live.current.hold(kind, grip(sides(kind), h.aspect, x, z, h.q), h.aspect, ready(h))
   }
+  function cancel() {
+    hold.current = undefined
+    keyboard.current = { last: '', count: 0 }
+    live.current.cancel()
+  }
+  function launch(h: Hold, time: number) {
+    if (disabled || fired.current || document.hidden || document.querySelector('dialog[open]')) return cancel()
+    fired.current = true
+    hold.current = undefined
+    keyboard.current = { last: '', count: 0 }
+    live.current.release(kind, release(h, time))
+  }
+  useLayoutEffect(() => {
+    if (model.current) drawDie(model.current, kind, { p: [0,0,0], q: initialPose(sides(kind)), hit: 0 }, orientation)
+  }, [kind, orientation])
+  useEffect(() => {
+    if (!disabled) fired.current = false
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') cancel() }
+    window.addEventListener('keydown', escape)
+    window.addEventListener('blur', cancel)
+    window.addEventListener('resize', cancel)
+    return () => {
+      window.removeEventListener('keydown', escape)
+      window.removeEventListener('blur', cancel)
+      window.removeEventListener('resize', cancel)
+      if (hold.current) cancel()
+    }
+  }, [disabled])
   async function allow() {
+    if (listening) {
+      enabled = false
+      listen(false)
+      return
+    }
     try {
       if (sensor?.requestPermission && await sensor.requestPermission() !== 'granted') throw new Error()
       enabled = true
       listen(true)
-    } catch { deny(true) }
+    } catch {
+      deny(true)
+      setHint('Movimento bloqueado. Arraste o dado.')
+    }
   }
   useEffect(() => {
-    if (!disabled) fired.current = false
     if (disabled || !listening) return
-    let previous: number[] | undefined
-    let start = 0, energy = 0, seed = 1, count = 0
+    let previous: Vec | undefined
+    let start = 0, energy = 0, count = 0, timer = 0
     function shake(e: DeviceMotionEvent) {
-      if (hold.current || document.hidden) return
+      if (fired.current || document.hidden || (hold.current && hold.current.id !== -2)) return
       const a = e.acceleration?.x != null ? e.acceleration : e.accelerationIncludingGravity
       if (!a || a.x == null || a.y == null || a.z == null) return
-      const point = [a.x, a.y, a.z]
-      const impulse = previous ? Math.hypot(...point.map((v, i) => v - previous![i])) : 0
+      const point: Vec = [a.x, a.y, a.z]
+      if (!point.every(Number.isFinite)) return
+      const [dx, dy, dz] = point.map((v,i) => v - (previous?.[i] ?? v))
+      const impulse = Math.hypot(dx, dy, dz)
       previous = point
-      if (impulse < 6) return
-      if (!start || e.timeStamp - start > 800) {
+      if (impulse < 5) return
+      if (!hold.current || e.timeStamp-start > 1100) {
         start = e.timeStamp
         count = energy = 0
+        hold.current = begin(-2, innerWidth/2, innerHeight/2, start, kind)
       }
-      seed = sample(seed, ...point, e.rotationRate?.alpha ?? 0, impulse, e.timeStamp)
+      const h = hold.current
       energy += impulse
-      if (++count >= 4 && energy > 60) send(signal(seed, energy / 90 + (e.timeStamp - start) / 700))
+      record(h, innerWidth/2 + clamp(dx*3.6 + dz*1.4, 115), innerHeight/2 + clamp(-dy*4 + dz*2.7, 120),
+        e.timeStamp, impulse, clamp((e.rotationRate?.alpha ?? 0)/350 + dz/48, 1))
+      if (++count >= 2) draw(h)
+      clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        if (hold.current !== h) return
+        if (count >= 4 && energy >= 60 && h.length > 48) launch(h, h.time + 32)
+        else cancel()
+      }, 145)
     }
     window.addEventListener('devicemotion', shake)
-    return () => window.removeEventListener('devicemotion', shake)
-  }, [disabled, listening, roll])
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('devicemotion', shake)
+    }
+  }, [disabled, listening, kind])
 
   function drag(e: PointerEvent<HTMLButtonElement>) {
     const h = hold.current
     if (!h || h.id !== e.pointerId) return
-    const dx = e.clientX - h.x, dy = e.clientY - h.y
-    const distance = Math.hypot(dx, dy)
-    if (distance < 2) return
-    const angle = Math.atan2(dy, dx)
-    if (h.angle !== undefined) h.turns += Math.acos(Math.cos(angle - h.angle))
-    h.angle = angle
-    h.length += distance
-    h.seed = sample(h.seed, dx, dy, e.pressure, e.timeStamp, angle, h.length)
-    h.x = e.clientX
-    h.y = e.clientY
-    const die = e.currentTarget.firstElementChild as SVGElement
-    die.style.transform = 'translate(' + Math.cos(angle) * 9 + 'px,' + Math.sin(angle) * 9 + 'px) rotate(' + h.length * 1.75 + 'deg)'
-    if (h.length >= 76 && h.turns >= 2) setHint('Solte para jogar')
+    const events = e.nativeEvent.getCoalescedEvents?.()
+    for (const point of events?.length ? events : [e]) record(h, point.clientX, point.clientY, point.timeStamp, point.pressure)
+    if (h.length >= 6) draw(h)
   }
-  function release(e: PointerEvent<HTMLButtonElement>) {
-    const h = hold.current
-    if (!h || e.pointerId !== h.id) return
-    hold.current = undefined
-    const die = e.currentTarget.firstElementChild as SVGElement
-    die.style.transform = ''
-    if (e.type !== 'pointerup') return setHint('')
-    if (h.length >= 76 && h.turns >= 2) {
-      send(signal(sample(h.seed, e.timeStamp, h.turns), h.length / 206 + h.turns / (2 * Math.PI)))
-    }
-    else setHint('Gire ou arraste de um lado para o outro')
-  }
-  return <div className="shake-control">
+  return <div className="shake-control" data-symbol={kind === 'special' || undefined}>
     <button className="shake-die" aria-label={instructions[kind] + ' de ' + sides(kind) + ' faces'}
       aria-describedby="shake-hint" disabled={disabled} onPointerDown={e => {
-        if (hold.current || e.button !== 0) return
+        if (disabled || hold.current || e.button !== 0 || fired.current) return
         e.currentTarget.setPointerCapture(e.pointerId)
-        hold.current = { id: e.pointerId, x: e.clientX, y: e.clientY, seed: sample(1, e.timeStamp), length: 0, turns: 0 }
-        setHint('Gire e solte')
-      }} onPointerMove={drag} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
+        hold.current = begin(e.pointerId, e.clientX, e.clientY, e.timeStamp, kind)
+      }} onPointerMove={drag} onPointerUp={e => {
+        const h = hold.current
+        if (!h || h.id !== e.pointerId) return
+        record(h, e.clientX, e.clientY, e.timeStamp, e.pressure)
+        if (ready(h)) launch(h, e.timeStamp)
+        else {
+          cancel()
+          setHint('Arraste de um lado para o outro e solte')
+        }
+      }} onPointerCancel={cancel} onLostPointerCapture={e => { if (hold.current?.id === e.pointerId) cancel() }}
       onContextMenu={e => e.preventDefault()} onKeyDown={e => {
         if (e.repeat) return
-        const k = keyboard.current
         if (['Enter', ' '].includes(e.key)) {
           e.preventDefault()
           setHint('Alterne ← e → quatro vezes')
         }
         if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return
         e.preventDefault()
-        if (k.last === e.key) return
-        if (!k.moves) k.start = e.timeStamp
+        const k = keyboard.current
+        if (k.last === e.key || (hold.current && hold.current.id !== -1)) return
         k.last = e.key
-        k.seed = sample(k.seed, e.timeStamp, e.key === 'ArrowLeft' ? -1 : 1)
-        setHint('Alterne ← e → · ' + ++k.moves + '/4')
-        if (k.moves >= 4) send(signal(k.seed, (e.timeStamp - k.start) / 1000))
-      }}><Die kind={kind} /></button>
+        const h = hold.current ??= begin(-1, innerWidth/2, innerHeight/2, e.timeStamp, kind)
+        record(h, innerWidth/2 + (e.key === 'ArrowLeft' ? -70 : 70), innerHeight/2 + (k.count%3)*14, e.timeStamp, .5)
+        draw(h)
+        if (++k.count === 4) launch(h, e.timeStamp)
+      }}><canvas ref={model} width="200" height="200" aria-hidden="true" /></button>
     <div><strong>{instructions[kind]}</strong>
-      <span id="shake-hint" aria-live="polite">{hint || (listening ? 'Chacoalhe o celular ou gire o dado' : 'Gire o dado e solte')}</span>
+      <span id="shake-hint" aria-live="polite">{hint || (listening ? 'Chacoalhe o celular ou gire o dado' : 'Chacoalhe e solte')}</span>
     </div>
-    {sensor && window.isSecureContext && !listening && !denied && 'ontouchstart' in window &&
-      <button className="sensor" aria-label="Ativar movimento do celular" disabled={disabled} onClick={allow}><Smartphone />Chacoalhar</button>}
+    {sensor && window.isSecureContext && !denied && 'ontouchstart' in window &&
+      <button className="sensor" aria-label={listening ? 'Desativar movimento do celular' : 'Ativar movimento do celular'}
+        aria-pressed={listening} disabled={disabled} onClick={allow}><Smartphone />{listening ? 'Ativo' : 'Chacoalhar'}</button>}
   </div>
 }

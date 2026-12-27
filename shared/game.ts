@@ -1150,7 +1150,7 @@ function applyAction(g: Game, id: string, action: Action, now: number, pick: (n:
       'Confira a jogada.')
     return moveCircuit(g, action, now, pick)
   }
-  check(action.type !== 'throw' && action.type !== 'playCard' && action.type !== 'takeCard' && action.type !== 'endTurn',
+  check(action.type !== 'destination' && action.type !== 'keepCard' && action.type !== 'throw' && action.type !== 'playCard' && action.type !== 'takeCard' && action.type !== 'endTurn',
     'Ação indisponível.')
   check(action.type !== 'rollDie', 'O dado não está disponível.')
   if (action.type === 'propose' || action.type === 'respond') return handleProposal(g, id, action, now)
