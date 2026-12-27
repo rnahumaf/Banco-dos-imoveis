@@ -1,5 +1,6 @@
 import { check, HOUR, log, type Game, type Player } from './game'
 import type { Advance, City, EventKey, Power, SideEffect } from './circuit-events'
+import type { Specials } from './specials'
 import { resolveCity } from './circuit-play'
 
 export const circuitSteps = [1, 2, 3, 4, 5]
@@ -35,7 +36,7 @@ export type CircuitMove = {
   notice?: string
 }
 // Ausente nas salas da V13, que continuam com as casas e os sorteios originais.
-export type Circuit = { last?: CircuitMove; city?: City; size?: 36 }
+export type Circuit = { specials?: Specials; last?: CircuitMove; city?: City; size?: 36 }
 
 function stop(name: string, short: string, action: string, coins: number, text: string): CircuitTile {
   return { name, short, action, kind: coins > 0 ? 'gain' : 'cost', outcomes: [{ text, coins }] }
@@ -171,13 +172,14 @@ function compare(a: Player, b: Player) {
   return b.cash - a.cash || (b.laps ?? 0) - (a.laps ?? 0) || b.pos - a.pos
 }
 export const circuitTie = (a: Player, b: Player) => compare(a, b) === 0
-export const circuitRanking = (g: Pick<Game, 'players'>) => [...g.players].sort(compare)
-export function circuitWinners(g: Pick<Game, 'players'>) {
+type Standings = Pick<Game, 'players' | 'circuit'>
+export const circuitRanking = (g: Standings) => [...g.players].sort(g.circuit?.specials ? (a, b) => b.cash - a.cash : compare)
+export function circuitWinners(g: Standings) {
   const order = circuitRanking(g)
-  return order.filter((p) => circuitTie(p, order[0]))
+  return order.filter((p) => g.circuit?.specials ? p.cash === order[0].cash : circuitTie(p, order[0]))
 }
 
-function finishCircuit(g: Game) {
+export function finishCircuit(g: Game) {
   g.status = 'finished'
   g.deadline = null
   g.turn = 0
@@ -188,7 +190,7 @@ function finishCircuit(g: Game) {
   log(g, title + ' com ' + coins + (Math.abs(coins) === 1 ? ' moeda!' : ' moedas!'))
 }
 
-function nextTurn(g: Game, index: number, now: number) {
+export function nextTurn(g: Game, index: number, now: number) {
   if (index >= g.players.length) g.round++
   g.turn = index % g.players.length
   g.deadline = now + g.hours * HOUR

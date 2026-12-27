@@ -6,6 +6,8 @@ import { changeDoor, chooseWork, performWork, quoteWork } from './venues'
 import type { CityAction, Manaus } from './manaus/model'
 import { legacyRank } from './manaus/projects'
 import { automaticSteps, circuitRanking, moveCircuit, startingCoins, type Circuit } from './circuit'
+import { privateCircuit, type SpecialAction } from './specials'
+import { expireSpecial, specialTurn } from './special-turn'
 import type { Advance } from './circuit-events'
 import {
   actManaus,
@@ -165,6 +167,7 @@ export type Game = {
 }
 export type Action =
   | Advance
+  | SpecialAction
   | { type: 'rollDie' }
   | CityAction
   | StreetAction
@@ -188,7 +191,11 @@ export function check(test: unknown, message: string): asserts test {
   if (!test) throw new RuleError(message)
 }
 function random(n: number) {
-  return Math.floor((crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * n)
+  const limit = 4294967296 - 4294967296 % n
+  let value
+  do value = crypto.getRandomValues(new Uint32Array(1))[0]
+  while (value >= limit)
+  return value % n
 }
 export function log(g: Pick<Game, 'log' | 'logSeq'>, note: string) {
   g.logSeq = (g.logSeq ?? g.log.length) + 1
@@ -198,6 +205,7 @@ export function log(g: Pick<Game, 'log' | 'logSeq'>, note: string) {
 export function view(game: Game, id: string, version: number): Room {
   const { blocked, rules, proposalSeq, proposalSends, turnSummaries, ...room } = game
   const { reserve, buy, way, upgrade } = rules[id]
+  if (game.circuit?.specials) room.circuit = privateCircuit(game, id)
   if (room.race && !room.race.closed) room.race = { ...room.race, serverTime: Date.now() }
   return {
     ...room,
@@ -231,8 +239,8 @@ export function create(code: string, admin: Person, options: Options): Game {
     lots: {},
     ...(options.world === 'circuit'
       ? { circuit: {
-          city: { players: {}, ...(options.dice === true && { die: 0 }) },
-          ...(options.dice === true && options.circuitSize === 36 && { size: 36 }),
+          city: { players: {} },
+          specials: { hands: {}, jammed: [], rides: [], notes: [] },
         } }
       : options.world === 'manaus'
         ? { manaus: newManaus() }
@@ -1129,6 +1137,7 @@ function applyAction(g: Game, id: string, action: Action, now: number, pick: (n:
   if (g.circuit && action.type !== 'start' && action.type !== 'kick') {
     check(g.status === 'playing' && g.players[g.turn].id === id, 'Aguarde a sua vez.')
     check(g.deadline !== null && now < g.deadline, 'O prazo deste turno terminou.')
+    if (g.circuit.specials) return specialTurn(g, action, now, pick)
     const city = g.circuit.city
     if (action.type === 'rollDie') {
       check(city?.die === 0 && Object.keys(action).length === 1, 'O dado não está disponível.')
@@ -1141,6 +1150,8 @@ function applyAction(g: Game, id: string, action: Action, now: number, pick: (n:
       'Confira a jogada.')
     return moveCircuit(g, action, now, pick)
   }
+  check(action.type !== 'throw' && action.type !== 'playCard' && action.type !== 'takeCard' && action.type !== 'endTurn',
+    'Ação indisponível.')
   check(action.type !== 'rollDie', 'O dado não está disponível.')
   if (action.type === 'propose' || action.type === 'respond') return handleProposal(g, id, action, now)
   if (action.type === 'rules') {
@@ -1186,6 +1197,10 @@ function applyAction(g: Game, id: string, action: Action, now: number, pick: (n:
     check(g.players.length >= 2, 'Convide pelo menos mais uma pessoa.')
     g.status = 'playing'
     const city = g.circuit?.city
+    if (g.circuit?.specials && city) for (const p of g.players) {
+      g.circuit.specials.hands[p.id] = []
+      city.players[p.id] = { hand: [] }
+    }
     if (city?.die !== undefined) for (const p of g.players) city.players[p.id] = { hand: ['paddle'] }
     g.deadline = now + g.hours * HOUR
     const balance = g.circuit ? startingCoins + ' moedas' : money(g.players[0].cash)
@@ -1300,6 +1315,11 @@ export function expire(g: Game, now: number, pick = random) {
   }
   while (g.status === 'playing' && g.deadline !== null && g.deadline <= now) {
     const deadline = g.deadline
+    if (g.circuit?.specials) {
+      expireSpecial(g, deadline, pick)
+      turns++
+      continue
+    }
     if (g.circuit) {
       const city = g.circuit.city
       if (city?.die === 0) city.die = 1 + pick(6)

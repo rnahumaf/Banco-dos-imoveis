@@ -7,6 +7,7 @@ import { copiedPrize, inspectSpace, paddleTargets, previewTurn, statusOf, type A
 const a = 'a', b = 'b'
 function play(pos = 0, other = 0, round = 1, circuitSize?: 36) {
   const g = create('DADOS', { id: a, name: 'Ana' }, { world: 'circuit', name: 'Manaus', hours: 1, rounds: 0, dice: true, circuitSize })
+  g.circuit = { city: { players: {}, die: 0 }, size: circuitSize } // Sala da V16.
   join(g, { id: b, name: 'Bia' })
   act(g, a, { type: 'start' }, 0)
   g.players[0].pos = pos

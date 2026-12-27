@@ -8,6 +8,7 @@ import {
 
 function table(round = 1, pos = 0, count = 2) {
   const g = create('SIM', { id: 'a', name: 'Ana' }, { world: 'circuit', name: 'Cidade', rounds: 0, hours: 1 })
+  g.circuit = { city: { players: {} } } // Reproduz uma sala da V14.
   for (const id of 'bcdef'.slice(0, count - 1)) join(g, { id, name: id.toUpperCase() })
   act(g, 'a', { type: 'start' }, 0)
   g.round = round

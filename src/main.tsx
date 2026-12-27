@@ -337,7 +337,7 @@ function App() {
     const schedule = () => {
       clearTimeout(handle)
       const delay = room.circuit
-        ? room.circuit.city?.die ? 1250 : room.circuit.last?.id === training ? 3600 : room.circuit.city ? 2650 : 1850
+        ? room.circuit.specials ? 2200 : room.circuit.city?.die ? 1250 : room.circuit.last?.id === training ? 3600 : room.circuit.city ? 2650 : 1850
         : room.manaus ? 580 : room.stage === 'route' ? 1550 : 1810
       if (!document.hidden) handle = window.setTimeout(play, delay)
     }
@@ -474,7 +474,7 @@ function App() {
   if (room && panel === 'recap') content = <Recap g={room} id={id} show={show} />
   if (panel === 'help')
     content = !room || room.circuit
-      ? <CircuitGuide extended={room?.circuit?.size === 36} city={!room || !!room.circuit?.city} dice={!room || room.circuit?.city?.die !== undefined} close={() => show(null)} />
+      ? <CircuitGuide specials={!room || !!room.circuit?.specials} extended={room?.circuit?.size === 36} city={!room || !!room.circuit?.city} dice={!room || room.circuit?.city?.die !== undefined} close={() => show(null)} />
       : room.manaus
         ? <ManausGuide close={() => show(null)} />
         : <Guide city={isCity(room)} close={() => show(null)} />
@@ -673,7 +673,7 @@ function App() {
         <Suspense fallback={<div className="opening" role="status">Preparando o tabuleiro…</div>}>
           <CircuitMatch
             key={demo ? practiceId : room.code}
-            {...{ room, id, busy, show, setReading }}
+            {...{ room, id, show, setReading }} busy={busy || !!panel}
             act={move}
             exit={() => exit(true)}
             rematch={() => rematch(room.players.filter((p) => p.id !== id).map((p) => p.id))}

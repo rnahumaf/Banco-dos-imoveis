@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { icons } from './place-art'
 import { circuitSteps, landmarks, type CircuitMove, type CircuitRoute } from '../../shared/circuit'
+import { specialStops } from '../../shared/specials'
 import type { City } from '../../shared/circuit-events'
 import { colors, type Player } from '../../shared/game'
 import { position, squareLayout, verticalLayout, type Layout } from './board-layout'
@@ -15,6 +16,8 @@ type Props = {
   route: CircuitRoute
   previous: Player[]
   city?: City
+  specials?: boolean
+  blackout?: boolean
   focus?: Destination
   full?: boolean
   current?: Player
@@ -81,8 +84,8 @@ function Manaus({ layout, lit }: { layout?: Layout; lit: boolean }) {
   </svg>
 }
 
-function BoardBase({ city, layout }: Pick<Props, 'city'> & { layout?: Layout }) {
-  const lit = !!city && city.active?.event !== 'blackout'
+function BoardBase({ city, layout, blackout }: Pick<Props, 'city' | 'blackout'> & { layout?: Layout }) {
+  const lit = !!city && !blackout && city.active?.event !== 'blackout'
   return <>
     <defs>
       <linearGradient id="bd-base" x2=".2" y2="1">
@@ -133,8 +136,8 @@ function BoardBase({ city, layout }: Pick<Props, 'city'> & { layout?: Layout }) 
   </>
 }
 
-function Tile({ index, id, layout, count, steps, choose, selected, full, inspect, inspected }:
-  Pick<Props, 'choose' | 'selected' | 'full' | 'inspect' | 'inspected'> & {
+function Tile({ index, id, layout, count, steps, choose, selected, full, inspect, inspected, specials, blackout }:
+  Pick<Props, 'choose' | 'selected' | 'full' | 'inspect' | 'inspected' | 'specials' | 'blackout'> & {
   index: number
   id: number
   layout?: Layout
@@ -145,7 +148,9 @@ function Tile({ index, id, layout, count, steps, choose, selected, full, inspect
   const { x, y } = position(index, layout)
   const marked = steps !== undefined
   const active = marked && steps === selected
-  const theme = marked ? active ? 'active' : 'step' : corners[id] ?? (tile.kind === 'luck' ? 'chance' : 'paper')
+  const special = specials && specialStops.includes(id)
+  const chance = specials ? special : tile.kind === 'luck'
+  const theme = marked ? active ? 'active' : 'step' : corners[id] ?? (chance ? 'chance' : 'paper')
   const Icon = icons[id]
   const size = marked ? 49 : count ? 45 : corners[id] ? 86 : 73
   const iconX = marked ? 29 : count ? -33 : 0
@@ -154,9 +159,9 @@ function Tile({ index, id, layout, count, steps, choose, selected, full, inspect
   const pick = select ? () => choose(steps) : inspect ? () => inspect(index) : undefined
   const open = inspected === index
   return <g transform={`translate(${x} ${y}) scale(${layout?.scale ?? 1})`} color={open ? '#07584f' : palettes[theme][3]}
-    data-board-step={steps} data-space={index} data-inspected={open || undefined}
+    data-board-step={steps} data-space={index} data-special={special || undefined} data-blackout={(special && blackout) || undefined} data-inspected={open || undefined}
     role={pick || (marked && !full) ? 'button' : 'img'} tabIndex={pick ? 0 : undefined}
-    aria-label={inspect && !select ? 'Consultar ' + tile.name : label}
+    aria-label={inspect && !select ? 'Consultar ' + tile.name + (special ? blackout ? ', sem energia' : ', dado especial' : '') : label}
     aria-pressed={select ? active : undefined} aria-expanded={pick && !select ? open : undefined}
     aria-disabled={marked && !full && !pick ? true : undefined}
     onClick={pick} onKeyDown={event => {
@@ -179,6 +184,10 @@ function Tile({ index, id, layout, count, steps, choose, selected, full, inspect
       fontFamily="var(--display)" fontSize={steps < 0 ? 54 : count > 2 ? 68 : 81} stroke="currentColor" strokeWidth="2">{steps}</text>}
     {(!count || (!marked && count === 1)) && <Icon x={iconX - size / 2} y={(count ? -17 : 0) - size / 2}
       size={size} style={{ width: size, height: size, strokeWidth: 2.2 }}/>}
+    {special && <g transform="translate(44 -39)" pointerEvents="none">
+      <rect x="-21" y="-20" width="41" height="41" rx="10" fill="#62369f" stroke="#ffefbc" strokeWidth="4" />
+      <path d="M0 -16L4 -5L15 0L4 4L0 15L-4 4L-15 0L-4 -5Z" fill="#fff291" />
+    </g>}
   </g>
 }
 
@@ -245,7 +254,7 @@ function Pawn({ player, seat, spot, moving, onArrive, previous, route, layout }:
     }
     let from = placement(start, count, slot, false, layout)
     const frames: Keyframe[] = [{ transform: transformFor(from) }]
-    if (!actor) for (let k = 0; k < landing * 8 + 8; k++) frames.push(frames[0])
+    if (!actor) for (let k = 0; k < Math.abs(landing) * 8 + 8; k++) frames.push(frames[0])
     const path: number[] = []
     let index = start
     for (const segment of [actor ? landing : 0, shift, extra]) {
@@ -273,7 +282,7 @@ function Pawn({ player, seat, spot, moving, onArrive, previous, route, layout }:
       }
       from = to
     }
-    const animation = ref.current.animate(frames, Math.min(2100, landing * 170 + (span ? 210 + span * 150 : 0)))
+    const animation = ref.current.animate(frames, Math.min(2100, Math.abs(landing) * 170 + (span ? 210 + span * 150 : 0)))
     if (actor) animation.onfinish = () => arrive.current()
     return () => animation.cancel()
   }, [start, shift, extra, sequence, slot, count, x, y, scale, actor, landing, span])
@@ -426,7 +435,7 @@ function useCamera(vertical: boolean, square: boolean, move?: number) {
 }
 
 export default function CircuitBoard({ players, route, previous, city, current, selected, choose, moving, onArrive,
-  full, focus, inspect, inspected }: Props) {
+  full, focus, inspect, inspected, specials, blackout }: Props) {
   const { gestures, board, layout } = useCamera(!!full, route.length === 24, moving?.n)
   const tiles = route.ids.map((id, index) => {
     const distance = current && (index - current.pos + route.length) % route.length
@@ -450,13 +459,13 @@ export default function CircuitBoard({ players, route, previous, city, current, 
   return <div className="circuit-board" {...gestures}>
     <svg ref={board} viewBox={layout ? '0 0 ' + layout.width + ' ' + layout.height : '0 0 1060 1000'}
       role="group" aria-label="Tabuleiro de Manaus">
-      <BoardBase city={city} layout={layout}/>
+      <BoardBase city={city} layout={layout} blackout={blackout}/>
       <g transform={'translate(0 ' + lift + ')'}>
         {layout && <rect x={layout.width / 2 - 3 * layout.column} y={layout.top + layout.row / 2}
           width={layout.column * 6} height={layout.row * (layout.rows - 1)} rx={layout.scale * 12}
           fill="none" stroke="#083d44" strokeWidth={layout.scale * 100} pointerEvents="none" />}
         {tiles.map(({ index, id, steps, occupants }) => (
-          <Tile key={index} index={index} count={occupants.length} {...{ id, layout, steps, choose, selected, full, inspect, inspected }}/>
+          <Tile key={index} index={index} count={occupants.length} {...{ id, layout, steps, choose, selected, full, inspect, inspected, specials, blackout }}/>
         ))}
         {other && <rect transform={`translate(${other.x} ${other.y}) scale(${layout?.scale ?? 1})`} x="-65" y="-58"
           width="130" height="116" rx="18" fill="#d6b4ff66" stroke="#7924ae" strokeWidth="9" pointerEvents="none"/>}

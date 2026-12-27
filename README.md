@@ -2,61 +2,52 @@
 
 [Jogue com amigos](https://bancodosimoveis.pages.dev) ou [treine sem conta](https://bancodosimoveis.pages.dev/treino) com Bia e Caio.
 
-**Quem tiver mais moedas quando alguém completar três voltas vence.** Em caso de empate, ganha quem mais avançou no percurso inteiro. Se a distância também for igual, a vitória fica empatada.
+**Vence quem tiver mais moedas quando alguém completar 3 voltas.** Saldos iguais dão empate.
 
 ## Na sua vez
 
-1. Você começa no Teatro Amazonas com **20 moedas** e um **Remo**. Toque em **Jogar dado**. O número que sair, de 1 a 6, mostra quantas casas seu peão vai andar.
-2. Confira os resultados da casa destacada. As opções de cada sorteio têm a mesma chance. Você pode usar uma ação guardada ou deixar para depois.
-3. Confirme a jogada. Seu peão anda no sentido horário pelo número sorteado. Só a parada final ativa um evento. O placar mostra o novo saldo.
-4. Quando aparecer uma história, leia no seu ritmo e toque em **Continuar**. No treino, Bia e Caio esperam. Nas salas online, os outros jogadores podem seguir enquanto você lê.
+1. Você começa no Teatro Amazonas com **20 moedas** e sem cartas. Gire o dado com o dedo ou com o mouse e solte. No celular, você também pode tocar em **Chacoalhar**, permitir o acesso ao movimento e sacudir o aparelho. No teclado, alterne ← e → quatro vezes.
+2. Jogue o dado comum de 6 faces e use até uma carta especial, em qualquer ordem. Você pode usar uma carta que acabou de receber se ainda tiver essa ação disponível.
+3. Toda parada ativa a casa, inclusive em recuos e caronas. Toque em qualquer casa para consultar seu efeito. Os lançamentos extras não gastam ações.
+4. Quando aparecer uma história, toque em **Continuar** depois de ler. No treino, Bia e Caio esperam. Online, os demais jogadores podem seguir.
 
-Cada volta vale **8 moedas**, mesmo se você passar direto pelo Teatro. Quem fecha a terceira volta recebe o bônus e o resultado da casa antes da contagem final. A partida acaba ali, sem completar a rodada.
+Cada volta vale **8 moedas**. Ao voltar à anterior, você perde o bônus e pode ganhá-lo de novo. O saldo mínimo é zero. Se recuar além do início do percurso, você para no Teatro e ativa a casa. Ao completar a terceira volta, você recebe o bônus e a partida termina imediatamente.
 
-O circuito quadrado tem **24 casas**. Toque em qualquer uma delas, inclusive na vez de um amigo. O cartão mostra os prêmios, os custos e os eventos daquele horário. Se a casa der uma carta, você também vê o que ela faz, mesmo sem ter a carta na mão. Depois de jogar o dado, confira se dá para chegar ali com o Remo. Consultar a casa mantém o dado e não gasta a vez.
+## Dado especial
 
-No celular em pé, toque na seta para baixo para recolher o cartão e ver o percurso inteiro. Toque em **Ver detalhes** para abrir o cartão de novo. Afaste dois dedos para ver de perto. Arraste o mapa para explorar e junte os dedos para voltar.
+Oito das 24 casas são roxas. Nelas, lance o dado especial. Os seis símbolos têm a mesma chance.
+
+| Resultado | O que acontece |
+| --- | --- |
+| Carta | Receba uma carta aleatória. |
+| Avanço ou recuo | Jogue o dado de 4 faces e mova o peão na direção indicada. |
+| Ganho ou perda | Jogue o dado comum para saber quantas moedas ganhar ou pagar. |
+| Nada | Nenhum efeito. |
+
+## Cartas especiais
+
+Guarde quantas quiser, inclusive repetidas. As cartas ao lado do personagem indicam a quantidade. Só as que você pode usar aparecem na sua vez. Todas as cartas disponíveis no horário têm a mesma chance de sair.
+
+- **Remo** — Escolha um adversário. Jogue o dado de 4 faces para fazê-lo recuar. Você lança os próximos dados dessa jogada, e o adversário recebe os efeitos.
+- **Lancha** — Avance 2 casas.
+- **Movimento extra 🎲 4** — Jogue o dado de 4 faces e avance.
+- **Movimento extra 🎲 6** — Jogue o dado de 6 faces e avance.
+- **Trânsito** — Um adversário perde a jogada comum do próximo turno. Ele ainda pode usar uma carta especial.
+- **Roubo** — Veja a mão de um adversário e escolha uma carta para você. Só você vê essa mão.
+- **Descarte** — Um adversário perde metade das cartas, arredondando para cima. O descarte é aleatório e todos veem as cartas descartadas.
 
 ## O dia em Manaus
 
-O jogo começa às **6h**. Depois que todos jogam, o relógio avança para **12h**, depois **18h**, **0h** e de novo **6h**. Vale o horário da partida, mesmo que você volte outro dia.
+O relógio avança 6 horas por rodada. Trânsito só sai e pode ser usado de dia, às 6h e às 12h. Roubo só à noite, às 18h e à meia-noite. As outras cartas valem a qualquer hora.
 
-De dia, o Mapinguari pode fazer os peões correrem na mata. Se a tempestade destelhar a Feira, as barracas vão para o Quiosque. Quem parar na Feira pode ajudar a reconstruir o telhado. No Bosque da Ciência, a pesquisa do INPA às vezes depende da ajuda de outro jogador.
-
-A noite começa às 18h. O céu escurece e as luzes da cidade se acendem. O Teatro pode receber uma visagem e o Porto pode receber um navio encantado. Ao ouvir o canto místico, o Urutau pode proteger você, a Matinta pode oferecer uma carona em troca de café ou a coruja pode revelar um resultado da próxima vez. Caronas contam para completar voltas e não ativam outra casa.
-
-Quando a **Cidade submersa** aparece, seis casas mudam de prêmio até as 6h. No Porto da Ceasa, por exemplo, você ganha as mesmas 2 moedas do Quiosque de sucos. No Encontro das Águas, ganha as 3 moedas da Ponta Negra. Seu peão fica na casa onde parou.
-
-## Ações guardadas
-
-Além de andar, você pode usar **uma ação extra por turno**. Dá para guardar duas cartas diferentes. Usar uma carta não custa moedas. Ela sai da sua mão quando você confirma a jogada e não volta sozinha. Se preferir, jogue sem usar nenhuma e guarde as duas.
-
-Antes de jogar o dado, toque em uma carta para ver como funciona. Depois do dado, toque nela para preparar o uso. Toque de novo para desistir.
-
-- Com o **Remo**, escolha um peão e toque em **Avançar 2** ou **Recuar 2**. Se mover seu peão, você troca de destino e pode cair em uma casa que cobra moedas. Se mover outro peão, ele não ativa a casa. Se completar uma volta, ele ganha 8 moedas e pode até encerrar a partida. O Remo preserva as voltas já completas.
-- O **Escudo** evita perdas na chegada, anula o trânsito e impede novos ataques até sua próxima vez.
-- A **Lancha** leva você mais duas casas depois do evento.
-- Com **Trânsito**, escolha outro jogador. Na próxima jogada dele, um prêmio de 5 moedas cai para 3 e um de 1 cai para zero. Você não recebe a diferença. Se a casa cobrar moedas, o preço fica igual. O bônus de volta continua inteiro.
-
-Para ganhar uma carta, pare em uma destas casas com espaço na mão.
-
-| Carta | Onde ganhar |
-| --- | --- |
-| Remo | Mercado Adolpho Lisboa, Feira de artesanato, Parque do Mindu, Pomar de cupuaçu, Porto da Ceasa ou Passeio de canoa |
-| Trânsito | Lanchonete ou Feira da Banana |
-| Escudo | Quiosque de sucos ou Horta comunitária |
-| Lancha | Torre de observação ou Banca de lembranças |
-
-Se usar o **Remo**, você não recebe outro na mesma jogada. Com as outras cartas, é possível gastar uma e ganhar outra igual na chegada. No **Aeroporto** e na **Arena**, você pode enviar Trânsito mesmo sem ter a carta. Isso conta como a ação extra do turno e preserva as cartas que você guardou.
-
-Quem já está no trânsito não recebe outro. O Escudo também impede que os outros movam seu peão com o Remo.
+De dia, o Festival no Teatro dá 3 moedas a cada jogador no Centro. À noite, o Apagão pode deixar as oito casas especiais piscando e sem efeito até a próxima vez de quem o causou.
 
 ## Jogar com amigos
 
 1. Selecione **Criar sala**. Escolha o prazo de cada turno, de uma hora a sete dias.
 2. Copie o link ou use **Convidar**. Para mandar convites por e-mail, confirme seu endereço no perfil. Quem abrir o link pode entrar com uma conta existente ou criar uma.
 3. Escolha seu personagem na sala de espera. Antes da partida, quem criou a sala pode remover um participante e impedir seu retorno. Com duas a seis pessoas, já pode iniciar o jogo.
-4. Você pode fechar a página e voltar na sua vez. O dado mantém o resultado e o prazo continua o mesmo. Se o prazo acabar, o servidor usa o número que saiu ou joga o dado por você. Suas ações continuam guardadas.
+4. Você pode fechar a página e voltar na sua vez. O jogo guarda a etapa e mantém o prazo do turno. Se o prazo acabar, o servidor conclui a jogada e guarda as cartas que você ainda não usou.
 5. Abra **Minhas salas** para retomar o jogo. O perfil guarda os resultados, as pessoas com quem você jogou e os amigos que marcou com estrela.
 
 Em **Seu personagem**, toque na capivara, na arara, na onça, na tartaruga, no macaco ou no boto. Você pode trocar de ideia até a partida começar. Duas pessoas podem escolher o mesmo animal e se distinguir pela cor do lenço. A escolha mantém as mesmas regras para todos.
@@ -264,7 +255,7 @@ Os comandos a seguir verificam a compatibilidade com as partidas anteriores.
 
 ## Simulação de estratégias
 
-Use `npx tsx scripts/simulate-dice.ts 1000 10000` para simular 15.000 partidas de 2 a 6 pessoas. O perfil rápido dá mais peso à distância. O perfil de ganho prioriza moedas. O terceiro perfil usa só o dado. Os perfis alternam os assentos com os mesmos sorteios. Na amostra com 24 casas, quem fechou a terceira volta venceu ou empatou em 7.824 partidas.
+Para reproduzir a versão 16, use `npx tsx scripts/simulate-dice.ts 1000 10000` para simular 15.000 partidas de 2 a 6 pessoas. O perfil rápido dá mais peso à distância. O perfil de ganho prioriza moedas. O terceiro perfil usa só o dado. Os perfis alternam os assentos com os mesmos sorteios. Na amostra com 24 casas, quem fechou a terceira volta venceu ou empatou em 7.824 partidas.
 
 Na versão 14, use `npm run simulate:circuit` para comparar quem anda sempre cinco casas, quem escolhe entre quatro e cinco e quem compara os ganhos das cinco opções. Outros perfis buscam o melhor resultado garantido, arriscam pelo maior prêmio ou mudam de estratégia conforme o placar. Os perfis só conhecem as possibilidades públicas de cada casa. As partidas alternam os assentos e dividem a vitória em caso de empate.
 
@@ -289,7 +280,7 @@ Use `--inicio=N` para escolher o primeiro bloco de sorteios. O padrão é 100000
 
 ## Publicação nesta máquina
 
-O projeto usa o Cloudflare Pages, o D1 `bancodosimoveis-db` e o Worker agendado `bancodosimoveis-turnos`. O Worker procura turnos e desafios vencidos a cada cinco minutos. A API também resolve atrasos antes de aceitar ações e mantém o prazo original durante a exploração. A gravação verifica a versão da sala. O último recibo privado de cada jogador permite recuperar a resposta de uma ação sem repetir a transação. No circuito, o servidor prepara a sorte de cada turno no início da partida. A sequência fica fora da resposta da API e é descartada ao fim do jogo.
+O projeto usa o Cloudflare Pages, o D1 `bancodosimoveis-db` e o Worker agendado `bancodosimoveis-turnos`. O Worker procura turnos e desafios vencidos a cada cinco minutos. A API também resolve atrasos antes de aceitar ações e mantém o prazo original durante a exploração. A gravação verifica a versão da sala. O último recibo privado de cada jogador permite recuperar a resposta de uma ação sem repetir a transação. No circuito, o gesto do jogador entra no cálculo do dado junto com um sorteio privado do servidor. A sequência de sorteios é renovada conforme o uso e descartada ao fim do jogo.
 
 O Git local usa `.githooks`. A publicação automática só roda na `master`. Tanto os ganchos quanto `npm run deploy` conferem a versão do `package.json` gravado no commit e bloqueiam versões anteriores à V10 antes de alterar a produção.
 

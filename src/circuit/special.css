@@ -1,0 +1,179 @@
+.circuit-game[data-specials] .special-panel {
+  padding: 14px 16px;
+  border-radius: 21px;
+  border: 1px solid #ffffffa6;
+  box-shadow: 0 6px 22px #04263538, inset 0 -3px #19434f13;
+}
+.special-panel .turn-label { font: 19px/1.1 var(--display); color: var(--deep) }
+.special-heading, .special-targets, .special-result, .stop-value, .stop-value strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.special-heading { justify-content: space-between }
+.special-heading h2 { flex: 1 }
+.special-heading button, .special-targets button {
+  padding: 5px 12px;
+  min-height: 44px;
+  min-width: 44px;
+  font-weight: 950;
+}
+.special-targets { flex-wrap: wrap }
+.special-targets .avatar { width: 30px; height: 30px }
+.special-history summary { color: var(--deep); cursor: pointer; padding: 10px 0 }
+.special-history p { margin: 5px 0; overflow-wrap: anywhere }
+.special-result { border-radius: 14px; background: #e7f6ef; padding: 7px 10px; font-size: 15px }
+.special-result div { max-height: 13dvh; overflow: auto }
+.special-result .motion-cube, .symbol-list .motion-cube { width: 39px; height: 39px; flex: none }
+.stop-value { background: #f3efe2; border-radius: 14px; padding: 10px }
+.stop-value strong { font: 22px/1 var(--display); color: #184c45 }
+.symbol-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px }
+.symbol-list span { display: flex; align-items: center; font-size: 14px; gap: 5px }
+.shake-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px 4px 5px;
+  border-radius: 17px;
+  background: linear-gradient(120deg, #ffde6b, #fff1bc);
+  color: #4f3511;
+  box-shadow: inset 0 -3px #c068222d;
+}
+.shake-control:has([data-special]) { background: linear-gradient(120deg, #c39aff, #f3eaff); color: #482874 }
+.shake-control strong { display: block; font: 21px/1.06 var(--display) }
+.shake-control span { display: block; margin-top: 3px; font-size: 14px; line-height: 1.14 }
+.shake-control button.shake-die {
+  padding: 0;
+  width: 82px;
+  height: 82px;
+  flex: none;
+  background: transparent;
+  color: inherit;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  box-shadow: none;
+}
+.shake-control .shake-die:active { cursor: grabbing }
+.shake-control .shake-die .motion-cube {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  transition: transform .06s;
+}
+.shake-control .sensor {
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 7px;
+  margin-left: auto;
+  background: #fffbedbd;
+  color: inherit;
+  min-height: 50px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 950;
+}
+.special-hand {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(121px, 100%), 1fr));
+  gap: 8px;
+  padding: 3px;
+}
+.special-hand button {
+  color: #fff;
+  background: radial-gradient(ellipse at 38% -18%, #9e68e7, #612699 85%);
+  border: 2px solid #ffeb9c;
+  border-radius: 13px;
+  min-height: 51px;
+  padding: 6px;
+  box-shadow: 0 0 0 1px #a268ab, 0 0 11px #eaba3ec9, inset 0 -3px #491e728a;
+  font: 17px/1.12 var(--display);
+  gap: 5px;
+}
+.special-hand [hidden] { display: none }
+.special-hand[data-paged] { grid-template-columns: repeat(2, minmax(0, 1fr)) 44px }
+.special-hand[data-paged] button { min-width: 0; padding: 4px; font-size: 15px }
+.special-hand[data-paged] .next-cards {
+  grid-column: 3;
+  flex-direction: column;
+  gap: 0;
+  font: 950 13px/1.1 Nunito, sans-serif;
+  background: #efe7ff;
+  color: #59318d;
+  box-shadow: none;
+  border-color: transparent;
+  animation: none;
+}
+.special-hand[data-paged] .next-cards svg { color: inherit }
+.special-hand button svg { flex: none; color: #ffeab0 }
+.special-hand b { color: #ffec93; font-size: 15px }
+.hand-count {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  margin: 0 6px 0 1px;
+  height: 19px;
+  vertical-align: middle;
+  filter: drop-shadow(0 0 2px #ffcc44);
+}
+.hand-count i {
+  flex: none;
+  display: block;
+  width: 12px;
+  height: 16px;
+  background: linear-gradient(130deg, #b886f4, #6931ae 62%);
+  border: 1.5px solid #ffe89b;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #7032b5;
+  transform: rotate(-7deg);
+}
+.hand-count i::before { content: '✦'; display: block; text-align: center; color: #fff3aa; font: 11px/14px var(--display) }
+.hand-count i + i { margin-left: -7px; transform: rotate(3deg) }
+.hand-count i + i + i { transform: rotate(13deg) }
+.hand-count em {
+  position: absolute;
+  inset: auto -4px 0 auto;
+  background: #4e1f81;
+  color: #fff;
+  border-radius: 5px;
+  font: 12px/1.12 var(--display);
+  padding: 0 2px;
+}
+[data-space][data-blackout] { opacity: .63; filter: grayscale(.9) }
+@keyframes lights-out {
+  0%, 45%, 88%, 100% { opacity: .52 }
+  56%, 81% { opacity: .96 }
+}
+@keyframes glow-card {
+  to { box-shadow: 0 0 0 1px #9b65c9, 0 0 14px 2px #ffce4ad9, inset 0 -3px #491e728a }
+}
+@keyframes die-land {
+  from { transform: rotate(-125deg) scale(.6) }
+  65% { transform: rotate(12deg) scale(1.12) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-space][data-blackout] { animation: lights-out 1.65s ease-in-out infinite }
+  .special-hand button { animation: glow-card 1.45s ease-in-out infinite alternate }
+  .special-result .motion-cube { animation: die-land .45s ease-out }
+}
+@media (orientation: portrait) and (max-width: 859px) {
+  .circuit-game[data-specials] .special-panel { margin: 4px 10px 12px; padding: 11px 12px 13px }
+  .special-panel .turn-label { font-size: 17px }
+  .shake-control button.shake-die { width: 69px; height: 69px }
+  .shake-control strong { font-size: 19px }
+  .special-hand { padding: 2px; gap: 6px }
+  .special-hand button svg { width: 18px; height: 18px }
+}
+@media (max-width: 360px), (max-height: 620px) {
+  .circuit-game[data-specials] .special-panel { padding: 9px; margin: 3px 6px 8px }
+  .shake-control { gap: 5px; padding: 4px }
+  .shake-control button.shake-die { width: 57px; height: 57px }
+  .shake-control strong { font-size: 17px }
+  .shake-control span, .special-result { font-size: 13px }
+  .special-hand button { font-size: 15px; min-height: 44px }
+  .special-hand[data-paged] button { font-size: 14px; gap: 3px }
+  .hand-count i { width: 10px; height: 13px }
+  .hand-count i::before { font-size: 8px; line-height: 11px }
+}

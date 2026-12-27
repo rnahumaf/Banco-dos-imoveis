@@ -53,6 +53,8 @@ const tales: Record<EventKey, [Landscape, string]> = {
   rush: ['traffic', 'A fila de carros dobrou a esquina. Na próxima vez, andar 4 ou 5 casas custa 2 moedas.'],
 }
 
+export const landscape = (key: EventKey) => tales[key][0]
+
 const actions: Record<Power, Landscape> = { shield: 'shield', jam: 'traffic', boat: 'ship', paddle: 'paddle' }
 
 export function storyRound(room: Room) {
@@ -71,7 +73,7 @@ export function useStory(room: Room, id: string, moving: boolean) {
   const key = gameKey('historia:' + room.code + ':' + id)
   useLayoutEffect(() => {
     const last = room.circuit?.last
-    if (moving || story || !last || !(last.result.event || last.power || last.target || last.granted)) return
+    if (moving || story || !last || !(room.circuit?.specials?.event || last.result.event || last.power || last.target || last.granted)) return
     if (seen.current === storyKey(room)) return
     try {
       if (localStorage.getItem(key) === storyKey(room)) return

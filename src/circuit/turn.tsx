@@ -163,7 +163,7 @@ export function Finish({ room, id, rematch }: Pick<Props, 'room' | 'id'> & { rem
       <Trophy />
       <h2 title={names}>{draw ? 'Empate entre ' + tied : id === winners[0].id ? 'Você venceu!' : names + ' venceu!'}</h2>
       <b>{winners[0].cash} {Math.abs(winners[0].cash) === 1 ? 'moeda' : 'moedas'}{tiedCoins && ' · Desempate pela distância'}</b>
-      {room.circuit?.last && <Result room={room} last={room.circuit.last} me={id} />}
+      {room.circuit?.last && !room.circuit.specials && <Result room={room} last={room.circuit.last} me={id} />}
       <button className="gold" onClick={rematch}>
         {room.code === training ? 'Jogar de novo' : 'Convidar para outra partida'}
       </button>

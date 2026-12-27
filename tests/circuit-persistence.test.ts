@@ -21,7 +21,7 @@ async function database(t: TestContext, setup?: (game: Game) => void, city = fal
   t.after(() => sql.close())
   sql.exec(readFileSync(new URL('../migrations/0001_banco.sql', import.meta.url), 'utf8'))
   const g = create(code, ana, { name: 'Circuito', hours: 1, rounds: 0, world: 'circuit' })
-  if (!city) g.circuit = {} // Persistência das partidas da V13.
+  g.circuit = city ? { city: { players: {} } } : {} // Salas históricas V13 a V16.
   for (const p of [ana, bia, caio]) {
     sql.prepare("INSERT INTO users(id,email,name,password,created) VALUES(?,?,?,'',0)").run(p.id, p.email, p.name)
   }

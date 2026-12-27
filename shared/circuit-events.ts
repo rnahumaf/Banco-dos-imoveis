@@ -172,6 +172,7 @@ function affected(g: Table, at: number, active: Active): Offer | undefined {
       return offer(copy.short, ...copy.outcomes.map((o) => event(key, prizeChange(key, pos), o.coins)))
     }
     case 'song':
+      if (g.circuit?.specials && isForest(pos)) return single('calm', 'O canto do Uirapuru rende 3 moedas.', 3)
       if (isForest(pos) && base.kind === 'cost') return single('calm', 'O Uirapuru protege você do custo.')
       break
     case 'flock':
@@ -194,13 +195,14 @@ function affected(g: Table, at: number, active: Active): Offer | undefined {
   return undefined
 }
 
-function cityOffer(g: Table, pos: number, steps?: number): Offer | undefined {
+export function cityOffer(g: Table, pos: number, steps?: number, normal = true): Offer | undefined {
   const p = g.players[g.turn]
   const state = statusOf(g, p.id)
+  const modern = !!g.circuit?.specials
   const active = g.circuit?.city?.active
   const hour = clockHour(g.round)
   const dark = night(g.round)
-  if (state.omen === 'matinta' && pos === state.coffee)
+  if (normal && state.omen === 'matinta' && pos === state.coffee)
     return single('coffee', 'Sirva o café e avance mais 3 casas.', 2, 3)
   if (active) {
     const change = affected(g, pos, active)
@@ -210,6 +212,12 @@ function cityOffer(g: Table, pos: number, steps?: number): Offer | undefined {
   const base = route.tiles[pos].outcomes[0]
   switch (route.ids[pos]) {
     case 0:
+      if (modern) {
+        if (!dark) return offer('Teatro', event('festival', 'Todos no Centro ganham 3 moedas.', 3), base)
+        const ghost = event('ghost', 'Repita o movimento para a frente.', 1, steps)
+        if (g.circuit?.specials?.blackout) return offer('Teatro', ghost, base)
+        return offer('Teatro', ghost, event('blackout', 'As oito casas especiais ficam sem energia.', 3), base)
+      }
       if (dark) return offer('Visagem', event('ghost', steps === undefined
         ? 'A visagem repete o número de passos do dado.'
         : 'A visagem repete seus ' + steps + (steps === 1 ? ' passo.' : ' passos.'), 1, steps), base)

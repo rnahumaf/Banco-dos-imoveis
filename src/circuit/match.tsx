@@ -13,6 +13,7 @@ import CircuitBoard, { type Destination } from './board'
 import { Finish, Turn } from './turn'
 import { Day, powerIcon } from './city'
 import { Celebration } from './effects'
+import { CardCount, SpecialPanel, SpecialSpace, SpecialStory } from './special-panel'
 import { DiceTurn } from './dice'
 import { VerticalBoard } from './compact'
 import { SpaceCard } from './space-card'
@@ -21,6 +22,7 @@ import './match.css'
 import './city.css'
 import './play.css'
 import './vertical.css'
+import './special.css'
 
 type Props = {
   room: Room
@@ -42,10 +44,13 @@ function Scores({ room, id }: Pick<Props, 'room' | 'id'>) {
         const active = room.status === 'playing' && room.turn === index
         const place = routeOf(room).tiles[p.pos]
         const state = statusOf(room, p.id)
-        const Badge = state.jam ? powerIcon.jam : state.shield ? powerIcon.shield : undefined
+        const count = room.circuit?.specials?.counts?.[p.id] ?? 0
+        const jam = state.jam || room.circuit?.specials?.jammed.includes(p.id)
+        const Badge = jam ? powerIcon.jam : state.shield ? powerIcon.shield : undefined
         const name = p.name + (p.id === id && id !== training ? ' (você)' : '')
         const info = (index + 1) + '. ' + name + ' · ' + place.name + ' · ' + p.cash +
-          ' moedas · ' + laps + ' de ' + circuitLaps + ' voltas'
+          ' moedas · ' + laps + ' de ' + circuitLaps + ' voltas' +
+          (count ? ' · ' + (count > 3 ? '3+' : count) + (count === 1 ? ' carta' : ' cartas') : '') + (jam ? ' · Trânsito' : '')
         return (
           <li
             key={p.id}
@@ -60,9 +65,9 @@ function Scores({ room, id }: Pick<Props, 'room' | 'id'>) {
             <span className="circuit-portrait">
               <CharacterPortrait player={p} />
               <b>{index + 1}</b>
-              {Badge && <Badge className="city-badge" aria-label={state.jam ? 'Trânsito' : 'Escudo'} />}
+              {Badge && <Badge className="city-badge" aria-label={jam ? 'Trânsito' : 'Escudo'} />}
             </span>
-            <span className="circuit-who">{p.name}</span>
+            <span className="circuit-who"><CardCount count={count} />{p.name}</span>
             <span className="circuit-balance">
               <i className="circuit-coin" aria-hidden="true" />{p.cash}
               <Flag /><span>{laps}/{circuitLaps}</span>
@@ -89,6 +94,10 @@ function Options({ room, show, rematch, close }: Pick<Props, 'room' | 'show' | '
         )}
         <button className="mint" onClick={() => { close(); show('help') }}><BookOpen />Como jogar</button>
         <button className="mint" onClick={() => { close(); show('audio') }}><Volume2 />Som e música</button>
+        {room.circuit?.specials && <details className="special-history">
+          <summary>Últimas jogadas</summary>
+          {room.log.map((line, i) => <p key={i}>{line}</p>)}
+        </details>}
         {demo && <button className="text" onClick={() => { close(); rematch() }}><RotateCcw />Reiniciar treino</button>}
       </div>
     </Modal>
@@ -110,8 +119,9 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
   const { story, dismiss } = useStory(room, id, !!incoming || inspected !== undefined)
   const moving = story ? undefined : incoming
   const visible = story ?? (moving ? arrived : room)
-  const dice = visible.circuit?.city?.die !== undefined
-  const round = story ? storyRound(story) : visible.round
+  const specials = visible.circuit?.specials
+  const dice = !!specials || visible.circuit?.city?.die !== undefined
+  const round = story && !specials ? storyRound(story) : visible.round
   const current = visible.status === 'playing' ? visible.players[visible.turn] : undefined
   const reading = !!story || inspected !== undefined
   const canMove = current?.id === id && !moving && !busy && !menu && !reading
@@ -132,7 +142,7 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
 
   function onArrive() {
     setArrived(room)
-    if (moving && room.circuit?.city) setAnimated(moving.n)
+    if (moving && room.circuit?.city && !specials) setAnimated(moving.n)
     if (room.status === 'finished') chime('win')
     else if (moving) chime(moving.result.coins + moving.bonus < 0 ? 'loss' : 'bonus')
   }
@@ -153,6 +163,7 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
       className="circuit-game"
       data-hour={visible.circuit?.city ? clockHour(round) : undefined}
       data-dice={dice || undefined}
+      data-specials={!!specials || undefined}
       data-vertical={dice || undefined}
       data-square={dice && visible.circuit?.size !== 36 || undefined}
       data-reading={!!story || undefined}
@@ -178,6 +189,8 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
         city={visible.circuit?.city}
         current={moving || story ? undefined : current}
         full={dice}
+        specials={!!specials}
+        blackout={!!specials?.blackout}
         inspect={!moving && !busy && !menu ? inspect : undefined}
         inspected={inspected}
         focus={dice && !story && !moving ? focus : undefined}
@@ -186,7 +199,13 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
       />
       {last && animated === last.n && !moving && <Celebration key={last.n} room={room} last={last} id={id} />}
       <VerticalBoard.Provider value={dice}>
-        {story ? <Story room={story} id={id} dismiss={dismiss} /> : current && dice ? (
+        {specials && inspected !== undefined ? (
+          <SpecialSpace room={visible} at={inspected} close={closeCard} />
+        ) : specials && story ? <SpecialStory room={story} dismiss={dismiss} />
+          : specials && current ? (
+          <SpecialPanel key={room.version} room={room} id={id} moving={!!moving} disabled={!canMove}
+            confirm={(action) => { if (canMove) void act(action) }} />
+        ) : story ? <Story room={story} id={id} dismiss={dismiss} /> : current && dice ? (
           <DiceTurn key={visible.version} room={visible} disabled={!canMove} {...{ id, moving }}
             inspected={inspected} closeCard={closeCard}
             rolled={arrived.circuit?.city?.die === 0 && !!visible.circuit?.city?.die}
@@ -201,7 +220,7 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
             confirm={(action) => { if (canMove) void act(action) }}
           />
         ) : <Finish {...{ room, id, rematch }} />}
-        {inspected !== undefined && (story || !current || !dice) &&
+        {!specials && inspected !== undefined && (story || !current || !dice) &&
           <SpaceCard key={inspected} at={inspected} room={visible} id={id} close={closeCard} reading={!!story} />}
       </VerticalBoard.Provider>
       {menu && <Options {...{ room, show, rematch }} close={() => setMenu(false)} />}

@@ -16,6 +16,7 @@ const stats = kinds.map(() => ({ games: 0, wins: 0 }))
 
 function match(order: Plan[], seed: number) {
   const g = create('SIM', { id: '0', name: 'Ana' }, { name: 'Manaus', world: 'circuit', dice: true, hours: 1, rounds: 0 })
+  g.circuit = { city: { players: {}, die: 0 } } // Simulação histórica da V16.
   for (let i = 1; i < order.length; i++) join(g, { id: String(i), name: 'Colega ' + i })
   act(g, '0', { type: 'start' }, 0)
   const pick = (n: number) => {

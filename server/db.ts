@@ -20,9 +20,25 @@ type Receipts = Record<string, Receipt>
 export type Entry = { game: Game; version: number; updated: number; receipts: Receipts; draws?: string }
 export const changed = 'A sala mudou. Confira a jogada mais recente.'
 
-function picker({ game, draws }: Entry) {
+// Cada palavra é privada e persiste com a sala. Descartamos apenas o sufixo que
+// não se divide igualmente entre as faces ou entre as cartas de uma mão.
+function refill(entry: Entry) {
+  const words = crypto.getRandomValues(new Uint32Array(128))
+  entry.draws = (entry.draws ?? '') + Array.from(words, n => n.toString(16).padStart(8, '0')).join('')
+}
+function picker(entry: Entry) {
+  const { game, draws } = entry
   const { circuit } = game
   if (!circuit) return undefined
+  if (circuit.specials) return (count: number) => {
+    const limit = 4294967296 - 4294967296 % count
+    for (;;) {
+      if (!entry.draws) refill(entry)
+      const value = parseInt(entry.draws!.slice(0, 8), 16)
+      entry.draws = entry.draws!.slice(8)
+      if (value < limit) return value % count
+    }
+  }
   return (count: number) => {
     // O índice muda a cada avanço, inclusive quando o relógio recupera vários prazos.
     const size = circuit.city ? 6 : 2
@@ -37,7 +53,9 @@ function picker({ game, draws }: Entry) {
 
 async function write(db: D1Database, entry: Entry, now: number) {
   const { game, version, receipts } = entry
-  if (game.circuit && game.status === 'playing') {
+  if (game.circuit?.specials && game.status === 'playing') {
+    if (!entry.draws || entry.draws.length < 128) refill(entry)
+  } else if (game.circuit && game.status === 'playing') {
     const slots = game.circuit.city?.die === undefined ? 1 : 2
     const used = (game.circuit.last?.n ?? 0) * slots
     const reserve = routeOf(game).length * circuitLaps * game.players.length * slots

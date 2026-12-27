@@ -25,6 +25,7 @@ const seen = new Set<EventKey>()
 
 function play(order: Plan[], seed: number) {
   const g = create('SIM', { id: '0', name: label(order[0]) }, { name: 'Circuito', hours: 1, rounds: 0, world: 'circuit' })
+  g.circuit = { city: { players: {} } } // Simulação histórica da V14.
   for (let i = 1; i < order.length; i++) join(g, { id: String(i), name: label(order[i]) })
   const roll = random(seed)
   act(g, '0', { type: 'start' }, 0, roll)

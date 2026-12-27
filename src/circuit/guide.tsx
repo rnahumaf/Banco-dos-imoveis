@@ -1,9 +1,29 @@
 import { automaticSteps, circuitLaps, lapBonus, startingCoins } from '../../shared/circuit'
+import { cardKeys, cards } from '../../shared/specials'
 import { powers, type Power } from '../../shared/circuit-events'
 import { cardEffect, refill } from './explain'
 
-export function CircuitGuide({ close, city, dice, extended }: { close: () => void; city: boolean; dice: boolean; extended: boolean }) {
-  const cards: Power[] = dice ? ['paddle', 'jam', 'shield', 'boat'] : ['jam', 'shield', 'boat']
+export function CircuitGuide({ close, city, dice, extended, specials }: { specials: boolean; close: () => void; city: boolean; dice: boolean; extended: boolean }) {
+  if (specials) return <div className="stack">
+    <h3>Como ganhar</h3>
+    <p>Cada jogador começa com {startingCoins} moedas. A partida termina assim que alguém completa {circuitLaps} voltas.
+      Vence quem tiver mais moedas. Saldos iguais dão empate.</p>
+    <h3>Seu turno</h3>
+    <p>Jogue o dado comum e use até uma carta especial, em qualquer ordem. Você pode usar uma carta que acabou de receber.</p>
+    <p>Gire o dado e solte ou ative o movimento e chacoalhe o celular. No teclado, alterne ← e → quatro vezes.</p>
+    <p>Cada parada ativa a casa. Nas casas roxas, lance o dado especial. Os lançamentos extras não gastam ações.</p>
+    <p>Cada volta vale {lapBonus} moedas. Se voltar à anterior, perde o bônus. O saldo mínimo é zero.</p>
+    <h3>Cartas especiais</h3>
+    <p>Você começa sem cartas e poderá recebê-las durante o jogo. Guarde quantas quiser. Só aparecem as que você pode usar.</p>
+    {cardKeys.map(key => <p key={key}><b>{cards[key].name}</b> · {cards[key].text}
+      {key === 'paddle' && ' Você lança todos os dados dessa jogada.'}
+      {key === 'jam' && ' Só de dia. Ainda é possível usar uma carta.'}
+      {key === 'steal' && ' Só à noite.'}
+      {key === 'discard' && ' Todos veem as cartas descartadas.'}</p>)}
+    <p>O relógio avança 6 horas por rodada. Se o prazo acabar, o jogo conclui a jogada por você.</p>
+    <button className="green" onClick={close}>Entendi</button>
+  </div>
+  const legacyCards: Power[] = dice ? ['paddle', 'jam', 'shield', 'boat'] : ['jam', 'shield', 'boat']
   return (
     <div className="stack">
       <h3>Como ganhar</h3>
@@ -22,7 +42,7 @@ export function CircuitGuide({ close, city, dice, extended }: { close: () => voi
         <h3>Quando gastar uma carta</h3>
         <p>Você pode guardar duas cartas diferentes. Além de andar, você pode usar uma só ação extra por turno.
           Usar uma carta não custa moedas. Quando você confirma, ela sai da sua mão e não volta sozinha.</p>
-        {cards.map(key => <div key={key}>
+        {legacyCards.map(key => <div key={key}>
           <h3>{powers[key].name}</h3>
           <p>{cardEffect(key, dice)} {key === 'paddle' && 'Se mover outro peão, ele não ativa a casa, mas pode completar uma volta e ganhar ' + lapBonus + ' moedas. '}
             {key === 'jam' && 'O Trânsito não aumenta custos nem reduz o bônus de volta. No Aeroporto e na Arena, você pode enviá-lo sem gastar carta. Isso conta como sua ação extra. '}

@@ -10,7 +10,7 @@ function subscribe(listener: () => void) {
   return () => portrait.removeEventListener('change', listener)
 }
 
-function useCompact() {
+export function useCompact() {
   const narrow = useSyncExternalStore(subscribe, isPortrait)
   return useContext(VerticalBoard) && narrow
 }

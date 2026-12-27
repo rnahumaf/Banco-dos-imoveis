@@ -433,7 +433,7 @@ export function Create({
         </select>
       </label>
       <p>Quando alguém completar {circuitLaps} voltas, vence quem tiver mais moedas.</p>
-      <p>Se o prazo acabar, o jogo usa o dado por você e guarda suas ações.</p>
+      <p>Se o prazo acabar, o jogo conclui a jogada por você.</p>
       <p>
         Somente quem tiver o convite ou o código poderá entrar. Você administra a sala e inicia a partida com
         2 a 6 jogadores.

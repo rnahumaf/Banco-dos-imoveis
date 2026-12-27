@@ -1,0 +1,94 @@
+import { night, type EventKey, type Table } from './circuit-events'
+import type { Circuit } from './circuit'
+
+export const cards = {
+  paddle: { name: 'Remo', text: 'Escolha um adversário. Jogue o dado de 4 faces para fazê-lo recuar.' },
+  boat: { name: 'Lancha', text: 'Avance 2 casas.' },
+  extra4: { name: 'Movimento extra 🎲 4', text: 'Jogue o dado de 4 faces e avance.' },
+  extra6: { name: 'Movimento extra 🎲 6', text: 'Jogue o dado de 6 faces e avance.' },
+  jam: { name: 'Trânsito', text: 'Um adversário perde a jogada comum do próximo turno.' },
+  steal: { name: 'Roubo', text: 'Veja a mão de um adversário e escolha uma carta para você.' },
+  discard: { name: 'Descarte', text: 'Um adversário perde metade das cartas, arredondando para cima. O descarte é aleatório.' },
+}
+export type Card = keyof typeof cards
+export const cardKeys = Object.keys(cards) as Card[]
+export const specialStops = [1, 4, 7, 10, 13, 16, 19, 22]
+export const symbols = ['card', 'back', 'forward', 'gain', 'loss', 'nothing'] as const
+export const instructions = {
+  move: 'Dado comum', special: 'Dado especial', paddle: 'Remo',
+  extra4: cards.extra4.name, extra6: cards.extra6.name,
+  back: 'Recue', forward: 'Avance', gain: 'Ganhe moedas', loss: 'Pague moedas',
+  card: 'Carta especial', nothing: 'Nada acontece',
+}
+export type Roll = Exclude<keyof typeof instructions, 'card' | 'nothing'>
+export const sides = (kind: Roll) => ['paddle', 'extra4', 'forward', 'back'].includes(kind) ? 4 : 6
+export type SpecialAction =
+  | { type: 'throw'; motion: number }
+  | { type: 'playCard'; card: Card; target?: string }
+  | { type: 'takeCard'; card: Card }
+  | { type: 'endTurn' }
+export type Specials = {
+  hands: Record<string, Card[]>
+  counts?: Record<string, number>
+  jammed: string[]
+  moved?: boolean
+  played?: boolean
+  pending?: { kind: Exclude<Roll, 'move'> | 'steal'; id: string }
+  rides: { id: string; steps: number }[]
+  blackout?: string
+  roll?: { kind: Roll; face: number; id: string }
+  notes: string[]
+  event?: EventKey
+}
+export function deck(round: number) {
+  return cardKeys.filter(key => key !== (night(round) ? 'jam' : 'steal'))
+}
+export const targeted = (key: Card) => ['paddle', 'jam', 'steal', 'discard'].includes(key)
+
+export function opponents(g: Table, key: Card) {
+  const s = g.circuit!.specials!
+  return g.players.filter(({ id }, seat) => {
+    if (seat === g.turn) return false
+    if (key === 'jam') return !s.jammed.includes(id)
+    if (key === 'steal' || key === 'discard') return (s.counts?.[id] ?? s.hands[id]?.length) > 0
+    return key === 'paddle'
+  })
+}
+export function available(g: Table) {
+  const s = g.circuit!.specials!
+  if (s.played || s.pending) return []
+  const allowed = deck(g.round)
+  return (s.hands[g.players[g.turn].id] ?? []).filter(key =>
+    allowed.includes(key) && (!targeted(key) || opponents(g, key).length > 0))
+}
+export function canRoll(g: Table) {
+  const s = g.circuit!.specials!
+  return !s.moved && !s.jammed.includes(g.players[g.turn].id)
+}
+
+// Não serialize uma mão inteira para depois escondê-la no cliente.
+export function privateCircuit(g: Table & { status: string }, id: string): Circuit {
+  const circuit = g.circuit!
+  const s = circuit.specials!
+  const counts = Object.fromEntries(g.players.map(p => [p.id, Math.min(4, s.hands[p.id]?.length ?? 0)]))
+  const hands: Specials['hands'] = {}
+  if (g.status === 'playing' && g.players[g.turn].id === id) {
+    if (s.pending?.kind === 'steal') hands[s.pending.id] = [...s.hands[s.pending.id]]
+    else {
+      const playable = available(g)
+      if (playable.length) hands[id] = playable
+    }
+  }
+  return { ...circuit, specials: { ...s, counts, hands } }
+}
+
+// Bots e relógio concluem inclusive os dados encadeados e um roubo já iniciado.
+export function autoAction(g: Table, bot = false): SpecialAction {
+  const s = g.circuit!.specials!
+  if (s.pending?.kind === 'steal') return { type: 'takeCard', card: s.hands[s.pending.id][0] }
+  if (s.pending || canRoll(g)) return { type: 'throw', motion: 1 }
+  const card = bot && available(g)[0]
+  if (!card) return { type: 'endTurn' }
+  const [target] = opponents(g, card).sort((a, b) => b.cash - a.cash)
+  return { type: 'playCard', card, ...(target && { target: target.id }) }
+}
