@@ -47,9 +47,8 @@ export function resolveCity(g: Game, action: Advance, pick: (count: number) => n
   if (grant) notes.push(p.name + ' ganhou ' + (grant === spent ? 'outra' : 'a') + ' carta ' + powers[grant].name + ' para usar depois.')
   if (previous.jam) {
     const cut = trip.discounts[index]
-    notes.push(power === 'shield' || previous.omen === 'urutau' ? 'A proteção bloqueou o Trânsito.' :
-      cut > 0 ? 'O Trânsito reduziu o prêmio em ' + cut + (cut === 1 ? ' moeda.' : ' moedas.') :
-        'O Trânsito acabou sem desconto porque não havia prêmio.')
+    if (cut > 0 && power !== 'shield' && previous.omen !== 'urutau')
+      notes.push('Trânsito · −' + cut + (cut === 1 ? ' moeda' : ' moedas') + ' no prêmio.')
   }
   if (trip.fee) notes.push('O saldo já inclui a taxa de ' + trip.fee + ' moedas da Djalma Batista.')
   if (swap) notes.push('O Curupira trocou o efeito de ' + tile.short + ' pelo de ' + route.tiles[trip.source].short + '.')

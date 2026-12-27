@@ -15,7 +15,7 @@ let games = 0, turns = 0, longest = 0, paddle = 0, ends = 0, ties = 0
 const stats = kinds.map(() => ({ games: 0, wins: 0 }))
 
 function match(order: Plan[], seed: number) {
-  const g = create('SIM', { id: '0', name: 'Ana' }, { name: 'Manaus', world: 'circuit', dice: true, circuitSize: 36, hours: 1, rounds: 0 })
+  const g = create('SIM', { id: '0', name: 'Ana' }, { name: 'Manaus', world: 'circuit', dice: true, hours: 1, rounds: 0 })
   for (let i = 1; i < order.length; i++) join(g, { id: String(i), name: 'Colega ' + i })
   act(g, '0', { type: 'start' }, 0)
   const pick = (n: number) => {

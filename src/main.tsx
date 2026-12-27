@@ -375,7 +375,7 @@ function App() {
   }
   async function createRoom(options: Options) {
     const n = serial.current
-    const g = await api<Room>('create', { ...options, world: 'circuit', dice: true, circuitSize: 36, avatar: preferredAvatar(id) })
+    const g = await api<Room>('create', { ...options, world: 'circuit', dice: true, avatar: preferredAvatar(id) })
     if (n !== serial.current) return
     enter(g)
     const targets = invitees
@@ -473,7 +473,7 @@ function App() {
   if (room && panel === 'recap') content = <Recap g={room} id={id} show={show} />
   if (panel === 'help')
     content = !room || room.circuit
-      ? <CircuitGuide extended={!room || room.circuit?.size === 36} city={!room || !!room.circuit?.city} dice={!room || room.circuit?.city?.die !== undefined} close={() => show(null)} />
+      ? <CircuitGuide extended={room?.circuit?.size === 36} city={!room || !!room.circuit?.city} dice={!room || room.circuit?.city?.die !== undefined} close={() => show(null)} />
       : room.manaus
         ? <ManausGuide close={() => show(null)} />
         : <Guide city={isCity(room)} close={() => show(null)} />

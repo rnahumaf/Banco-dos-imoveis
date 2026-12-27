@@ -8,10 +8,9 @@ import type { Action, Player, Room } from '../../shared/game'
 import { chime } from '../audio'
 import type { Destination } from './board'
 import { condition, PowerBar } from './city'
-import { faces, Fold, Reopen } from './compact'
+import { faces, Reopen } from './compact'
 import { cardEffect, cardUse, handChange, nextBalance, place, signed, stepsText, type Trip } from './explain'
-import { Odds, SpaceCard } from './space-card'
-import { Result } from './turn'
+import { SpaceCard, StopSummary } from './space-card'
 
 type Selection = { power?: Power; target?: string; shift?: -2 | 2 }
 type Picker = { kind: Power; player?: Player }
@@ -120,7 +119,6 @@ export function DiceTurn({ room, id, disabled, moving, confirm, focus, rolled, i
   const Face = faces[face - 1]
   const { power, target, shift } = choice
   const trip = face ? previewTurn(room, face, power, target, shift) : undefined
-  const last = room.circuit?.last
   const who = room.players.find(q => q.id === target)
   const moved = shift && who && who !== current ? paddleStop(room, who, shift) : undefined
   const to = trip?.to
@@ -145,9 +143,6 @@ export function DiceTurn({ room, id, disabled, moving, confirm, focus, rolled, i
   const free = !!trip && (shift && who === current ? previewTurn(room, face).freeJam : trip.freeJam) && targets(room).length > 0
   const ready = mine && !face && !picker
   const action = trip && decision(room, trip, choice, who)
-  const hint = free ? 'Trânsito grátis não gasta carta. Só cabe uma ação extra por turno.' :
-    hand.length > 1 ? 'Você pode gastar uma carta por turno ou guardar as duas. Usar uma carta não custa moedas.' :
-    'Você pode gastar a carta sem pagar moedas ou guardá-la para depois.'
   return <>
     <section className="play-card die-panel" aria-live="polite" data-die={face} inert={inspected !== undefined}
       data-ready={ready || undefined} data-folded={folded || undefined}
@@ -155,28 +150,14 @@ export function DiceTurn({ room, id, disabled, moving, confirm, focus, rolled, i
       {folded && <Reopen title={trip?.tile.short ?? 'Vez de ' + current.name} face={face || undefined} open={() => fold(false)} />}
       {picker ? <PickPlayer {...{ room, picker, open, arm }} free={picker.kind === 'jam' && free} /> : <>
         <div className="die-info" key={power ?? 'plain'}>
-          <div className="die-title">
-            {face > 0 && <span className="die-face" data-rolled={tumble} aria-label={'Dado ' + face} role="img"><Face /></span>}
-            <div>
-              {face > 0 && <small>{mine ? 'Seu destino · Dado ' : current.name + ' tirou '}{face}</small>}
-              <h2>{trip ? <><span>{trip.tile.name}</span><span>{trip.tile.short}</span></> :
-                mine ? 'Sua vez' : 'Vez de ' + current.name}</h2>
-            </div>
-            {!ready && <Fold close={() => fold(true)} />}
-          </div>
-          {!trip && last && <Result room={room} last={last} me={id} />}
-          {!trip && !last && <p>Toque em qualquer casa para ver o que acontece ali. O dado decide quantas casas você anda.</p>}
+          <StopSummary {...{ room, trip, id, power }} fold={() => fold(true)} />
           {note && <small>{note}</small>}
           {mine && action && <small>{action}</small>}
-          {trip && <Odds {...{ room, id, trip, power }} />}
           {mine && (power === 'shield' || power === 'boat') && trip?.grant !== power &&
             <p className="space-detail">{cardUse(power, room)}</p>}
-          {mine && !action && (hand.length > 0 || free) && <p className="space-detail">
-            {face ? hint : 'Toque numa carta para conhecê-la. Depois do dado, você pode usar uma e ainda andar.'}
-          </p>}
         </div>
-        {mine && <>
-          {ready && note && <small className="ready-note">{note}</small>}
+        {ready && note && <small className="ready-note">{note}</small>}
+        {mine && <div className="turn-controls">
           {(hand.length > 0 || free) && <div className="die-actions">
             {hand.length > 0 && <PowerBar room={room} id={id} disabled={disabled} selected={power} use={select} free={free} />}
             {free && !hand.includes('jam') && <button className="city-target" disabled={disabled}
@@ -185,10 +166,11 @@ export function DiceTurn({ room, id, disabled, moving, confirm, focus, rolled, i
           <button className="gold" data-confirm={face || undefined} disabled={disabled}
             onClick={() => confirm(face ? { type: 'advance', steps: face,
               ...(free && power === 'jam' ? { target } : choice) } : { type: 'rollDie' })}>
+            {!!face && <span className="die-face" data-rolled={tumble} aria-label={'Dado ' + face} role="img"><Face /></span>}
             {moving ? 'A caminho…' : !face ? <><Dices />Jogar dado</> :
               shift && who === current ? 'Ir para ' + trip!.tile.short : 'Ir ' + stepsText(face)}
           </button>
-        </>}
+        </div>}
       </>}
     </section>
     {inspected !== undefined && <SpaceCard key={inspected} at={inspected} {...{ room, id, trip, power }} close={closeCard} />}

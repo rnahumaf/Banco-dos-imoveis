@@ -9,9 +9,7 @@
 [data-vertical] [data-space] > rect:nth-of-type(2) { stroke: #083d44; stroke-width: 9 }
 [data-vertical] [data-space] > rect:nth-of-type(3) { stroke: #083d44; stroke-width: 6 }
 [data-vertical] [data-space]:focus-visible { outline: 6px solid white }
-[data-vertical][data-hour='0'] .circuit-board image { filter: brightness(.53) hue-rotate(26deg) saturate(.9) }
 [data-vertical][data-hour='6'] .circuit-board image { filter: none }
-[data-vertical][data-hour='18'] .circuit-board image { filter: sepia(.32) saturate(1.4) brightness(.85) }
 [data-vertical][data-inspecting] :is(.die-panel, .story-card, .story-scene, .circuit-dock) { display: none }
 
 @media (orientation: portrait) and (max-width: 859px) {
@@ -40,12 +38,11 @@
     --avatar: 24px;
   }
   .circuit-game[data-vertical] .circuit-scores .circuit-balance { font-size: 15px }
-  .circuit-game[data-vertical] .circuit-coin { width: 13px; height: 13px }
+  .circuit-game[data-vertical] .circuit-scores .circuit-coin { width: 13px; height: 13px }
   .circuit-game[data-vertical] .circuit-scores :is(.circuit-who, .circuit-where) { grid-column: 2 }
   [data-vertical] .play-card { box-shadow: 0 6px 26px #072d3d59 }
   [data-vertical][data-moving='true'] .die-panel,
   [data-vertical] .die-panel[data-ready] .die-info,
-  [data-vertical] .die-actions .uses,
   [data-vertical] .desk-face,
   [data-vertical] .play-card[data-folded] > :not(.card-reopen),
   [data-vertical]:has(.story-card[data-folded]) .story-scene { display: none }
@@ -55,18 +52,10 @@
     border-radius: 20px;
     min-height: 64px;
   }
-  [data-vertical] .die-panel[data-ready] {
-    flex-direction: row;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  [data-vertical] .die-panel[data-ready] .ready-note { display: block; flex: 0 0 100%; padding: 4px 5px }
-  [data-vertical] .die-panel[data-ready] .die-actions { display: contents }
-  [data-vertical] .die-panel[data-ready] button { margin: 0; min-height: 48px; flex: 1 1 0 }
-  [data-vertical] .die-panel[data-ready] .gold { width: auto; flex: 1.65 1 0; padding-inline: 4px }
+  [data-vertical] .die-panel[data-ready] .ready-note { display: block; padding: 4px 5px }
+  [data-vertical] .die-panel[data-ready] .die-info + .turn-controls { margin: 0 }
+  [data-vertical] .die-panel[data-ready] button { min-height: 48px }
   [data-vertical] .die-panel[data-ready] .gold svg { width: 26px; height: 26px }
-  [data-vertical] .space-header { display: flex; align-items: center; gap: 4px; min-height: 44px }
   [data-vertical] .play-card .card-fold {
     display: flex;
     flex: none;
@@ -82,7 +71,7 @@
     color: var(--deep);
     gap: 10px;
   }
-  [data-vertical] .die-title .card-fold { margin-right: 0 }
+  [data-vertical] .stop-summary .card-fold { margin: 0 0 0 -6px; padding: 0; gap: 3px; min-width: 44px }
   [data-vertical] .card-fold span, [data-vertical] .card-reopen span {
     display: flex;
     gap: 5px;

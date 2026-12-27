@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import {
-  ArrowLeft, BookOpen, Ellipsis, Flag, Maximize, Minus, Plus, RotateCcw, Volume2,
+  ArrowLeft, BookOpen, Ellipsis, Flag, RotateCcw, Volume2,
 } from 'lucide-react'
 import { circuitLaps, routeOf, circuitWinners } from '../../shared/circuit'
 import { clockHour, statusOf } from '../../shared/circuit-events'
@@ -9,7 +9,7 @@ import { chime, soundtrack } from '../audio'
 import { CharacterPortrait } from '../characters'
 import { training } from '../client'
 import { Modal, type Show } from '../common'
-import CircuitBoard, { type BoardCamera, type Destination } from './board'
+import CircuitBoard, { type Destination } from './board'
 import { Finish, Turn } from './turn'
 import { Day, powerIcon } from './city'
 import { Celebration } from './effects'
@@ -96,7 +96,6 @@ function Options({ room, show, rematch, close }: Pick<Props, 'room' | 'show' | '
 }
 
 export default function CircuitMatch({ room, id, busy, act, exit, show, rematch, setReading }: Props) {
-  const camera = useRef<BoardCamera>(null)
   const [menu, setMenu] = useState(false)
   const [choice, setChoice] = useState<{ steps: number; version: number }>()
   // Só animamos uma jogada nova. Ao voltar depois de vários turnos, a sala já abre na posição atual.
@@ -112,7 +111,6 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
   const moving = story ? undefined : incoming
   const visible = story ?? (moving ? arrived : room)
   const dice = visible.circuit?.city?.die !== undefined
-  const vertical = visible.circuit?.size === 36
   const round = story ? storyRound(story) : visible.round
   const current = visible.status === 'playing' ? visible.players[visible.turn] : undefined
   const reading = !!story || inspected !== undefined
@@ -155,7 +153,8 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
       className="circuit-game"
       data-hour={visible.circuit?.city ? clockHour(round) : undefined}
       data-dice={dice || undefined}
-      data-vertical={vertical || undefined}
+      data-vertical={dice || undefined}
+      data-square={dice && visible.circuit?.size !== 36 || undefined}
       data-reading={!!story || undefined}
       data-inspecting={inspected !== undefined || undefined}
       data-moving={!!moving}
@@ -168,9 +167,6 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
       <header className="circuit-header">
         <button aria-label={room.code === training ? 'Início' : 'Minhas salas'} onClick={exit}><ArrowLeft /></button>
         <h1>{visible.circuit?.city ? <><em>Manaus</em><Day round={round} /></> : 'Manaus'}</h1>
-        <button aria-label="Afastar" onClick={() => camera.current?.zoom(-1)}><Minus /></button>
-        <button aria-label="Ver tudo" onClick={() => camera.current?.zoom(0)}><Maximize /></button>
-        <button aria-label="Aproximar" onClick={() => camera.current?.zoom(1)}><Plus /></button>
         <button aria-label="Opções da partida" onClick={() => setMenu(true)}><Ellipsis /></button>
       </header>
       <Scores room={visible} id={id} />
@@ -186,10 +182,10 @@ export default function CircuitMatch({ room, id, busy, act, exit, show, rematch,
         inspected={inspected}
         focus={dice && !story && !moving ? focus : undefined}
         choose={canMove && !dice ? choose : undefined}
-        {...{ camera, selected, moving, onArrive }}
+        {...{ selected, moving, onArrive }}
       />
       {last && animated === last.n && !moving && <Celebration key={last.n} room={room} last={last} id={id} />}
-      <VerticalBoard.Provider value={vertical}>
+      <VerticalBoard.Provider value={dice}>
         {story ? <Story room={story} id={id} dismiss={dismiss} /> : current && dice ? (
           <DiceTurn key={visible.version} room={visible} disabled={!canMove} {...{ id, moving }}
             inspected={inspected} closeCard={closeCard}

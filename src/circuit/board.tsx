@@ -1,18 +1,13 @@
-import { useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
-import {
-  Anchor, Bird, Bike, BookOpen, Church, Coffee, FlaskConical, IceCreamCone, Shell, Sun, Turtle,
-  Banana, Binoculars, Bus, Camera, Citrus, CupSoda, Fish, Flower2, Gem, Kayak, Landmark, Music,
-  Plane, Sailboat, Sandwich, Ship, ShoppingBasket, Sprout, Store, TreePalm, Trees, Trophy, Utensils, Waves,
-} from 'lucide-react'
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { icons } from './place-art'
 import { circuitSteps, landmarks, type CircuitMove, type CircuitRoute } from '../../shared/circuit'
 import type { City } from '../../shared/circuit-events'
 import { colors, type Player } from '../../shared/game'
-import { position, verticalLayout, type Layout } from './board-layout'
+import { position, squareLayout, verticalLayout, type Layout } from './board-layout'
 import { isPortrait } from './compact'
 import art from './manaus.svg'
 import './board.css'
 
-export type BoardCamera = { zoom: (delta: number) => void }
 export type Destination = { to: number; steps: number; other?: number }
 
 type Props = {
@@ -29,16 +24,8 @@ type Props = {
   inspected?: number
   moving?: CircuitMove
   onArrive: () => void
-  camera: RefObject<BoardCamera | null>
 }
 
-const icons = [
-  Landmark, ShoppingBasket, Bus, Sailboat, Gem, CupSoda,
-  TreePalm, Plane, Sandwich, Trees, Trophy, Fish,
-  Flower2, Binoculars, Citrus, Camera, Sprout, Ship,
-  Waves, Kayak, Utensils, Banana, Music, Store,
-  Church, BookOpen, Shell, Coffee, IceCreamCone, Bike, Bird, FlaskConical, Turtle, TreePalm, Sun, Anchor,
-]
 const palettes = {
   paper: ['#fffef4', '#fff4d8', '#dbbd80', '#164c50'],
   chance: ['#e9defc', '#d0b6fc', '#9775c6', '#523980'],
@@ -60,7 +47,6 @@ function Lights() {
       <radialGradient id="lamp"><stop stopColor="#fffddd"/><stop offset=".23" stopColor="#ffdb60" stopOpacity=".86"/>
         <stop offset="1" stopColor="#ffba22" stopOpacity="0"/></radialGradient>
     </defs>
-    <rect width="600" height="600" fill="#0f195b" opacity=".27"/>
     <g fill="#ffe590" stroke="#fff0b5" strokeLinecap="round">
       <g transform="translate(297 204) skewY(13)" strokeWidth="8">
         {[-94,-76,-59,4,21,38].map((x) => <path key={x} d={`M${x} 103v15m0 29v11`}/>)}
@@ -82,13 +68,15 @@ function Lights() {
 
 // As margens ficam fora do quadrado original. No celular ele cabe entre as duas colunas.
 function Manaus({ layout, lit }: { layout?: Layout; lit: boolean }) {
-  const side = layout && Math.min(5 * layout.column, layout.height - 2 * (layout.top + layout.row))
+  const side = layout && 5 * layout.column
+  const center = layout?.rows === 7 ? layout.top + layout.row * 3.5 : (layout?.height ?? 0) / 2
   const frame = layout && side
-    ? { x: (layout.width - side) / 2, y: (layout.height - side) / 2, width: side, height: side }
+    ? { x: (layout.width - side) / 2, y: center - side / 2, width: side, height: side }
     : { x: 177, y: 165, width: 706, height: 640 }
-  return <svg {...frame} viewBox="0 0 600 600" preserveAspectRatio="none" overflow={layout ? 'visible' : 'hidden'}
+  return <svg {...frame} viewBox="0 0 600 600" preserveAspectRatio="none" overflow={layout?.rows === 13 ? 'visible' : 'hidden'}
     pointerEvents="none">
     <image href={art} y="-900" width="600" height="2400" preserveAspectRatio="none"/>
+    <rect className="night-blue" width="600" height="2400" y="-900" fill="#0a205e" />
     {lit && <Lights />}
   </svg>
 }
@@ -113,7 +101,18 @@ function BoardBase({ city, layout }: Pick<Props, 'city'> & { layout?: Layout }) 
         <stop stopColor="#075d58"/><stop offset=".25" stopColor="#1d935c"/><stop offset=".5" stopColor="#48b88a"/>
         <stop offset=".75" stopColor="#0a7887"/><stop offset="1" stopColor="#068a95"/>
       </linearGradient>
-      <rect width={layout.width} height={layout.height} fill="url(#bd-margin)"/>
+      <linearGradient id="bd-night" x2="0" y2="1">
+        <stop stopColor="#071733"/><stop offset=".14" stopColor="#102044"/>
+        <stop offset=".24" stopColor="#142a55" stopOpacity=".12"/>
+        <stop offset=".69" stopColor="#212c61" stopOpacity="0"/>
+        <stop offset=".86" stopColor="#102044"/><stop offset="1" stopColor="#06132d"/>
+      </linearGradient>
+      <rect className="map-edge" width={layout.width} height={layout.height} fill="url(#bd-margin)"/>
+      <g className="night-sky" pointerEvents="none">
+        <rect width={layout.width} height={layout.height} fill="url(#bd-night)"/>
+        {Array.from({ length: 60 }, (_, i) => <circle key={i} cx={i * 71 % 101 + '%'} cy={i * 57 % 103 + '%'}
+          r={.45 + i % 3 * .35} fill="#c5faff" opacity={.25 + i % 5 * .12}/>)}
+      </g>
       <Manaus layout={layout} lit={lit}/>
     </> : <>
       <use href="#bd-frame" y="36" fill="#0a3637" opacity=".16"/>
@@ -311,10 +310,10 @@ function Pawn({ player, seat, spot, moving, onArrive, previous, route, layout }:
 type Point = { x: number, y: number }
 const home = { x: 0, y: 0, scale: 1 }
 
-function useCamera(camera: Props['camera'], vertical: boolean, move?: number) {
+function useCamera(vertical: boolean, square: boolean, move?: number) {
   const host = useRef<HTMLDivElement>(null)
   const board = useRef<SVGSVGElement>(null)
-  const [layout, setLayout] = useState<Layout | undefined>(vertical ? verticalLayout(390, 844, 116, 85, 759) : undefined)
+  const [layout, setLayout] = useState<Layout | undefined>(vertical ? square ? squareLayout(390, 844, 116, 759) : verticalLayout(390, 844, 116, 85, 759) : undefined)
   const view = useRef(home)
   const touches = useRef(new Map<number, Point>())
   const dragged = useRef(false)
@@ -334,14 +333,6 @@ function useCamera(camera: Props['camera'], vertical: boolean, move?: number) {
     host.current.dataset.zoomed = String(scale > 1)
   }
 
-  useImperativeHandle(camera, () => ({
-    zoom(delta) {
-      const { x, y, scale } = view.current
-      const next = delta ? Math.max(1, Math.min(4, scale + delta * 0.5)) : 1
-      apply({ x: x * next / scale, y: y * next / scale, scale: next })
-    },
-  }), [vertical])
-
   useLayoutEffect(() => {
     const anchor = host.current!.parentElement?.querySelector<HTMLElement>('.play-window')
     const scores = host.current!.parentElement?.querySelector<HTMLElement>('.circuit-scores')
@@ -351,8 +342,8 @@ function useCamera(camera: Props['camera'], vertical: boolean, move?: number) {
         const rect = anchor.getBoundingClientRect()
         const portrait = vertical && isPortrait()
         const area = portrait ? parent : rect
-        const w = portrait ? area.width : Math.min(area.width, area.height * (vertical ? .61 : 1.06))
-        const h = vertical ? area.height : w / 1.06
+        const w = portrait ? area.width : Math.min(area.width, area.height * (square ? 1 : .61))
+        const h = portrait || !square ? area.height : w
         const root = board.current
         root.style.width = w + 'px'
         root.style.height = h + 'px'
@@ -366,7 +357,7 @@ function useCamera(camera: Props['camera'], vertical: boolean, move?: number) {
           const ready = game.querySelector('.die-panel[data-ready]:not([inert])')
           const safe = portrait ? parseFloat(getComputedStyle(game).paddingBottom) : 0
           const bottom = portrait ? Math.max(85 + safe, ready ? h - clearance : 0) : 8
-          setLayout(verticalLayout(w, h, top, bottom, clearance))
+          setLayout(square ? squareLayout(w, h, top, clearance) : verticalLayout(w, h, top, bottom, clearance))
         }
       }
       apply(view.current)
@@ -377,7 +368,7 @@ function useCamera(camera: Props['camera'], vertical: boolean, move?: number) {
     if (vertical && scores) observer.observe(scores)
     resize()
     return () => observer.disconnect()
-  }, [vertical])
+  }, [vertical, square])
   useLayoutEffect(() => {
     touches.current.clear()
     apply(home)
@@ -434,9 +425,9 @@ function useCamera(camera: Props['camera'], vertical: boolean, move?: number) {
   }
 }
 
-export default function CircuitBoard({ players, route, previous, city, current, selected, choose, moving, onArrive, camera,
+export default function CircuitBoard({ players, route, previous, city, current, selected, choose, moving, onArrive,
   full, focus, inspect, inspected }: Props) {
-  const { gestures, board, layout } = useCamera(camera, route.length === 36, moving?.n)
+  const { gestures, board, layout } = useCamera(!!full, route.length === 24, moving?.n)
   const tiles = route.ids.map((id, index) => {
     const distance = current && (index - current.pos + route.length) % route.length
     const steps = full ? focus?.to === index ? focus.steps : undefined :
@@ -462,7 +453,7 @@ export default function CircuitBoard({ players, route, previous, city, current, 
       <BoardBase city={city} layout={layout}/>
       <g transform={'translate(0 ' + lift + ')'}>
         {layout && <rect x={layout.width / 2 - 3 * layout.column} y={layout.top + layout.row / 2}
-          width={layout.column * 6} height={layout.row * 12} rx={layout.scale * 12}
+          width={layout.column * 6} height={layout.row * (layout.rows - 1)} rx={layout.scale * 12}
           fill="none" stroke="#083d44" strokeWidth={layout.scale * 100} pointerEvents="none" />}
         {tiles.map(({ index, id, steps, occupants }) => (
           <Tile key={index} index={index} count={occupants.length} {...{ id, layout, steps, choose, selected, full, inspect, inspected }}/>

@@ -93,9 +93,8 @@ export function modifiers(room: Room, trip: Trip, power?: Power) {
   if (state.omen === 'urutau') info.push('O urutau impede perdas nesta jogada.')
   if (state.jam) {
     const cut = Math.max(...trip.discounts)
-    info.push(protectedNow ? 'A proteção bloqueia o Trânsito.' : !cut ? 'Sem prêmio, o Trânsito não tira moedas.' :
-      'O valor já inclui o desconto de ' + (trip.discounts.some(n => n !== cut) ? 'até ' : '') +
-      coins(cut) + ' do Trânsito de ' + state.jam + '. O bônus de volta fica inteiro.')
+    if (cut && !protectedNow) info.push('Trânsito de ' + state.jam + ' · ' +
+      (trip.discounts.some(n => n !== cut) ? 'até ' : '') + '−' + coins(cut) + ' no prêmio. Desconto já incluído.')
   }
   if (trip.fee) info.push('O valor já inclui a taxa de 2 moedas da Djalma Batista.')
   if (trip.limited) info.push('Você só paga o que tem. O saldo não fica abaixo de zero.')

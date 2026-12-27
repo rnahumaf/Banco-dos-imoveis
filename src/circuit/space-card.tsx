@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { routeOf, lapBonus, type CircuitRoute, type CircuitTile, type Outcome } from '../../shared/circuit'
 import { inspectSpace, powers, previewTurn, statusOf, type Power } from '../../shared/circuit-events'
 import type { Room } from '../../shared/game'
-import { powerIcon } from './city'
+import { eventIcon, powerIcon } from './city'
+import { PlaceArt } from './place-art'
 import { Fold, Reopen } from './compact'
 import {
   coins, eventName, eventRule, modifiers, nextBalance, pickup, place, reasons, signed, stepsText, trafficRule, type Trip,
@@ -39,8 +40,84 @@ function Amount({ value }: { value: number }) {
   </strong>
 }
 
-export function Odds({ room, trip, id, power, inspecting }: {
-  room: Room; trip: Trip; id: string; power?: Power; inspecting?: boolean
+function Balance({ value, before, after }: { value: number; before?: number; after?: number }) {
+  return <div className="stop-balance">
+    <strong className={value < 0 ? 'circuit-loss' : 'circuit-gain'} aria-label={coins(value)}>
+      <i className="circuit-coin" aria-hidden="true"/>{signed(value)}
+    </strong>
+    {before !== undefined && <span aria-label={'Saldo de ' + before + ' para ' + after}>
+      {before} → <b>{after}</b>
+    </span>}
+  </div>
+}
+
+// O destino mostra o efeito líquido. A consulta de uma casa também mostra como chegar lá.
+export function StopSummary({ room, trip, id, power, fold }: {
+  room: Room; trip?: Trip; id: string; power?: Power; fold: () => void
+}) {
+  const actor = room.players[room.turn]
+  const mine = actor.id === id
+  const map = routeOf(room)
+  const last = room.circuit?.last
+  if (!trip) return <div className="stop-summary" data-result={last?.n}>
+    {last && <PlaceArt id={map.ids[last.to]} event={last.result.event}/>}
+    <div className="stop-name">
+      <h2>{mine ? 'Sua vez' : 'Vez de ' + actor.name}</h2>
+      {last && <span>{last.id === id ? 'Você' : last.name} · {last.result.event ?
+        eventName(last.result.event) : map.tiles[last.to].short}</span>}
+    </div>
+    {last && <Balance value={last.result.coins + last.bonus}/>}
+    {!mine && <Fold close={fold}/>}
+  </div>
+
+  const { tile, source } = trip
+  const single = tile.outcomes.length === 1 ? tile.outcomes[0] : undefined
+  const results = tile.outcomes.map(o => nextBalance(room, trip, o))
+  const change = results.every(r => r.cash === results[0].cash && r.lap === results[0].lap) ? results[0] : undefined
+  const note = mine && modifiers(room, trip, power)
+  const gift = mine && trip.grant
+  const Gift = gift && powerIcon[gift]
+  return <>
+    <div className="stop-summary">
+      <PlaceArt id={map.ids[trip.to]} event={tile.outcomes[0].event}/>
+      <div className="stop-name">
+        <h2>{tile.name}</h2>
+        {!mine && <span>{actor.name} · <span role="img" aria-label={'Dado ' + room.circuit!.city!.die}>Dado {room.circuit!.city!.die}</span></span>}
+        {single && <span>{single.event ? eventName(single.event) : reason(map, source, single)}</span>}
+        {!single && <span>{tile.outcomes.length} resultados possíveis</span>}
+      </div>
+      {change && <Balance value={change.cash - actor.cash} before={actor.cash} after={change.cash}/>}
+      <Fold close={fold}/>
+    </div>
+    {!single && <div className="stop-options">
+      {tile.outcomes.map((o, i) => {
+        const Icon = o.event && eventIcon[o.event]
+        const { cash, end, lap, stop } = results[i]
+        const copy = o.event === 'echo' || o.event === 'swap'
+        return <div key={i}>
+          {Icon && !copy && <Icon aria-hidden="true"/>}
+          <span>
+            {copy ? (i ? '2ª opção' : '1ª opção') : reason(map, source, o, trip, power)}
+            {!!o.extra && ' → ' + map.tiles[stop].short}
+            {!change && !!lap && ' · Volta +' + lap}
+            {!change && end && ' · Fim da partida'}
+          </span>
+          {!change && <Balance value={cash - actor.cash} before={actor.cash} after={cash}/>}
+        </div>
+      })}
+      {tile.outcomes[0].event === 'echo' && <p>{eventRule('echo', source, undefined, undefined, false, map)}</p>}
+    </div>}
+    {single?.event && <p className="stop-rule">{eventRule(single.event, source, single, trip, power === 'boat', map)}</p>}
+    {change && !!single?.extra && <p className="stop-rule">+{stepsText(single.extra)} → {map.tiles[change.stop].short}</p>}
+    {change?.lap ? <small>Casa {signed(tile.outcomes[0].coins)} · Volta +{change.lap}{change.end && ' · Fim da partida'}</small> : null}
+    {note && <small>{note}</small>}
+    {gift && Gift && <small className="stop-gift"><Gift />{pickup(room, source, trip) ||
+      'Você recebe outra carta ' + powers[gift].name + '.'}</small>}
+  </>
+}
+
+function Odds({ room, trip, id, power }: {
+  room: Room; trip: Trip; id: string; power?: Power
 }) {
   const map = routeOf(room)
   const actor = room.players[room.turn]
@@ -48,7 +125,6 @@ export function Odds({ room, trip, id, power, inspecting }: {
   const { tile, source } = trip
   const note = own && modifiers(room, trip, power)
   const one = tile.outcomes.length === 1
-  const gift = !inspecting && own && pickup(room, source, trip)
   const echo = tile.outcomes[0].event === 'echo'
   return <div className="die-odds">
     {tile.outcomes.map((o, i) => {
@@ -66,7 +142,6 @@ export function Odds({ room, trip, id, power, inspecting }: {
     })}
     {echo && trip.title !== 'Previsão' && <p>{eventRule('echo', source, undefined, undefined, false, map)}</p>}
     {note && <small>{note}</small>}
-    {gift && <small>{gift}</small>}
   </div>
 }
 
@@ -147,7 +222,7 @@ export function SpaceCard({ room, at, id, close, trip, power, reading }: CardPro
       route = 'Sem o Remo, você para aqui. Toque de novo no Remo para guardá-lo.'
     } else if (distance && distance < trip.steps) {
       route = 'Nesta jogada você só passa por aqui. Não ganha nem paga nada.'
-    } else route = 'Nesta jogada você para ' + place(trip.to, map) + '. Consultar esta casa não muda seu destino.'
+    } else route = 'Seu destino fica ' + place(trip.to, map) + '.'
   }
   const offer = inspectSpace(room, current?.source ?? at)
   const present = room.players.filter(q => q.pos === at && q !== me).map(q => q.name)
@@ -155,13 +230,16 @@ export function SpaceCard({ room, at, id, close, trip, power, reading }: CardPro
     aria-labelledby="space-name" data-inspection={at} data-folded={folded || undefined}>
     {folded && <Reopen title={map.tiles[at].short} face={face || undefined} open={() => fold(false)} />}
     <div className="space-info">
-      <div className="space-header">
-        <small>{header}{destination && <span className="desk-face"> · Dado {face}</span>}</small>
+      <div className="space-header stop-summary">
+        <PlaceArt id={map.ids[at]}/>
+        <div className="stop-name">
+          <small>{header}{destination && <span className="desk-face"> · Dado {face}</span>}</small>
+          <h2 id="space-name">{map.tiles[at].name}</h2>
+        </div>
         <Fold close={() => fold(true)} face={reading || room.status === 'finished' ? undefined : face} />
       </div>
-      <h2 id="space-name">{map.tiles[at].name}</h2>
       {route && <p className="space-route">{route}</p>}
-      {current ? <Odds room={room} trip={current} id={id} power={using} inspecting /> : <Possibilities map={map} tile={offer.tile} source={at} />}
+      {current ? <Odds room={room} trip={current} id={id} power={using}/> : <Possibilities map={map} tile={offer.tile} source={at} />}
       <CardReward {...{ room, offer, mine, using }} trip={current} />
       {at === 0 && !current && <p className="space-detail">Completar a volta dá {coins(lapBonus)}, mesmo se passar direto.</p>}
       {present.length > 0 && <p className="space-detail">Peões nesta casa · {present.join(', ')}</p>}

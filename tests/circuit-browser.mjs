@@ -221,9 +221,19 @@ async function closeGame(browser) {
     await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key, state })
     await page.reload()
     await board(page, state)
-    await button(page, 'Aproximar').tap()
+    assert.equal(await page.locator('.circuit-header button').count(), 2)
+    const session = await context.newCDPSession(page)
+    const box = await page.locator('.circuit-board').boundingBox()
+    const pinch = (type, gap) => session.send('Input.dispatchTouchEvent', {
+      type, touchPoints: gap ? [-1, 1].map((sign, id) => ({
+        id, x: box.x + box.width / 2 + sign * gap, y: box.y + box.height / 2,
+      })) : [],
+    })
+    await pinch('touchStart', 30)
+    await pinch('touchMove', 68)
     await page.locator('.circuit-board[data-zoomed="true"]').waitFor()
-    await button(page, 'Ver tudo').tap()
+    await pinch('touchMove', 22)
+    await pinch('touchEnd')
     await page.locator('.circuit-board[data-zoomed="false"]').waitFor()
     await page.locator('[data-board-step="3"]').press('Enter')
     await page.locator('[data-confirm]').waitFor()
@@ -254,7 +264,7 @@ async function closeGame(browser) {
     assert.equal(next.version, end.version + 1)
     assert.equal(next.players[0].cash, 20)
     assert.equal(next.players[0].laps, 0)
-    assert.deepEqual(next.circuit, { size: 36, city: { die: 0, players: {
+    assert.deepEqual(next.circuit, { city: { die: 0, players: {
       treino: { hand: ['paddle'] }, bot1: { hand: ['paddle'] }, bot2: { hand: ['paddle'] },
     } } })
   } finally {
@@ -279,7 +289,7 @@ async function online(browser, dice = false) {
     const form = ana.getByRole('dialog', { name: 'Criar sala' })
     await form.getByLabel('Nome da sala').fill('Passeio')
     const created = await response(ana, 'create', () => button(form, 'Criar sala privada').click())
-    assert.deepEqual(created.circuit, { ...(dice && { size: 36 }), city: { players: {}, ...(dice && { die: 0 }) } })
+    assert.deepEqual(created.circuit, { city: { players: {}, ...(dice && { die: 0 }) } })
     const url = base + '/sala/' + created.code
     await bia.goto(url)
     await button(bia, 'Não tem conta? Cadastre-se').tap()
@@ -289,16 +299,16 @@ async function online(browser, dice = false) {
     await board(bia, started)
     if (dice) {
       assert.equal(await button(bia, 'Jogar dado').count(), 0)
-      await bia.locator('[data-space="14"]').tap()
-      const snack = bia.locator('[data-inspection="14"] [data-card="jam"]')
+      await bia.locator('[data-space="8"]').tap()
+      const snack = bia.locator('[data-inspection="8"] [data-card="jam"]')
       assert.match(await snack.innerText(), /prêmio cai em até 2 moedas/)
       const roll = await response(ana, 'act', () => button(ana, 'Jogar dado').click())
       const face = roll.circuit.city.die
       assert.ok(face >= 1 && face <= 6)
       await bia.locator('[data-die="' + face + '"]').waitFor({ state: 'attached' })
       assert.ok(await snack.isVisible())
-      await bia.locator('[data-space="19"]').tap()
-      assert.match(await bia.locator('[data-inspection="19"] [data-card="boat"]').innerText(), /avance mais 2 casas/)
+      await bia.locator('[data-space="13"]').tap()
+      assert.match(await bia.locator('[data-inspection="13"] [data-card="boat"]').innerText(), /avance mais 2 casas/)
       await button(bia, 'Voltar à jogada').tap()
       assert.ok(await bia.getByRole('img', { name: 'Dado ' + face }).isVisible())
       assert.equal(roll.turn, started.turn)
@@ -453,7 +463,7 @@ async function diceTraining(browser, options) {
 
     // Situação fictícia com canto noturno garantido e dois alvos além do próprio jogador.
     state.round = 4
-    state.players[0].pos = 6 // Três casas até o Igarapé.
+    state.players[0].pos = 0 // Três casas até o Igarapé.
     state.players[1].pos = 7
     state.circuit.city.die = 3
     state.circuit.city.players.treino.hand.push('jam')
@@ -466,13 +476,13 @@ async function diceTraining(browser, options) {
       await press(page.locator('[data-shift="' + amount + '"]'), touch)
     }
     await shift(0, -2)
-    assert.equal(await page.locator('[data-board-step]').getAttribute('data-space'), '7')
+    assert.equal(await page.locator('[data-board-step]').getAttribute('data-space'), '1')
     await press(paddle, touch)
     await shift(2, 2)
     await press(paddle, touch)
     await shift(1, -2)
     assert.deepEqual(await practice(page), state)
-    assert.equal(await page.locator('[data-board-step]').getAttribute('data-space'), '9')
+    assert.equal(await page.locator('[data-board-step]').getAttribute('data-space'), '3')
     await layout(page)
     await page.evaluate(measureMotion)
     await press(page.locator('[data-confirm]'), touch)
@@ -481,7 +491,7 @@ async function diceTraining(browser, options) {
     const end = await practice(page)
     assert.equal(end.players[1].pos, 5)
     assert.equal(end.players[1].cash, 20)
-    assert.equal(end.players[0].pos, 9)
+    assert.equal(end.players[0].pos, 3)
     assert.deepEqual(end.circuit.city.players.treino.hand, ['jam'])
     assert.equal(end.circuit.last.shift, -2)
     assert.equal(await page.locator('.story-scene').getAttribute('data-scene'), 'bird')
@@ -517,6 +527,67 @@ async function diceTraining(browser, options) {
   }
 }
 
+async function squareAtNight(browser, options) {
+  const context = await browser.newContext({ ...options, viewport: { width: 393, height: 650 }, reducedMotion: 'reduce' })
+  try {
+    const page = await open(context)
+    await page.goto(base + '/treino')
+    await button(page, 'Iniciar treino').tap()
+    await turn(page, 0)
+    const state = await practice(page)
+    assert.equal(state.circuit.size, undefined)
+    assert.equal(await page.locator('.circuit-header button').count(), 2)
+    state.players.pop()
+    state.players[0].cash = 48
+    state.players[0].pos = 15
+    state.players[1].pos = 20
+    state.circuit.city.players.treino.jam = 'Bia'
+    state.circuit.city.die = 5
+    for (const [round, hour, lights] of [[1, 6, '0'], [2, 12, '0'], [4, 0, '1'], [3, 18, '1']]) {
+      state.round = round
+      await resume(page, state)
+      await layout(page)
+      assert.equal(await page.locator('.circuit-game').getAttribute('data-hour'), String(hour))
+      for (const selector of ['.city-lights', '.night-sky']) {
+        assert.equal(await page.locator(selector).evaluate(el => getComputedStyle(el).opacity), lights)
+      }
+      const centered = await page.locator('.circuit-board').evaluate(board => {
+        const matrix = board.querySelector('image').getScreenCTM()
+        const middle = new DOMPoint(300, 300).matrixTransform(matrix)
+        const stops = Array.from(board.querySelectorAll('[data-space]'))
+        const boxes = stops.map(el => el.getBoundingClientRect())
+        const x = (Math.min(...boxes.map(r => r.left)) + Math.max(...boxes.map(r => r.right))) / 2
+        const y = (Math.min(...boxes.map(r => r.top)) + Math.max(...boxes.map(r => r.bottom))) / 2
+        return Math.abs(middle.x - x) < 1 && Math.abs(middle.y - y) < 1 &&
+          Math.abs(matrix.a - matrix.d) < .001 && stops.length === 24 &&
+          boxes.every((r, i) => stops[i].contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
+      })
+      assert.ok(centered)
+    }
+    const panel = page.locator('.die-panel')
+    assert.ok((await panel.boundingBox()).height < 165)
+    assert.equal(await panel.locator('.stop-balance span').innerText(), '48 → 46')
+    assert.equal(await panel.locator('.stop-balance strong').innerText(), '−2')
+    assert.doesNotMatch(await panel.innerText(), /Trânsito|sem pagar moedas/)
+    assert.ok(await panel.locator('.place-art').isVisible())
+    await page.locator('[data-confirm]').tap()
+    await turn(page, 1)
+    const played = await practice(page)
+    assert.equal(played.players[0].cash, 46)
+    assert.equal(played.circuit.last.notice, undefined)
+    assert.equal(await panel.locator('h2').innerText(), 'Vez de Bia')
+    assert.equal(await panel.locator('.stop-balance strong').innerText(), '−2')
+    state.players[0].pos = 0
+    state.circuit.city.die = 1
+    await resume(page, state)
+    assert.match(await panel.innerText(), /Trânsito de Bia · −2 moedas/)
+    assert.equal(await panel.locator('.stop-balance span').innerText(), '48 → 48')
+    assert.deepEqual(await practice(page), state)
+  } finally {
+    await context.close()
+  }
+}
+
 async function verticalTraining(browser, options) {
   const context = await browser.newContext({ ...options, reducedMotion: 'reduce' })
   const touch = options.hasTouch
@@ -533,7 +604,9 @@ async function verticalTraining(browser, options) {
     await press(button(page, 'Iniciar treino'), touch)
     await turn(page, 0)
     const state = await practice(page)
-    assert.equal(state.circuit.size, 36)
+    state.circuit.size = 36 // Retomar a configuração persistida de um treino da V16.0.
+    await resume(page, state)
+    assert.equal((await practice(page)).circuit.size, 36)
     assert.equal(await page.locator('[data-space][role="button"]').count(), 36)
     assert.ok(await button(page, 'Jogar dado').isEnabled())
     if (touch) {
@@ -632,8 +705,7 @@ async function inspectCards(browser, options) {
     await press(button(page, 'Iniciar treino'), touch)
     await turn(page, 0)
     const state = await practice(page)
-    delete state.circuit.size // Treino salvo na versão com dado e 24 casas.
-    await resume(page, state)
+    assert.equal(state.circuit.size, undefined)
     assert.equal(await page.locator('[data-space][role="button"]').count(), 24)
     await tap('button[data-power="paddle"]')
     const info = page.locator('.picker-info')
@@ -657,10 +729,10 @@ async function inspectCards(browser, options) {
     const details = page.locator('.die-info')
     await tap('button[data-power="shield"]')
     assert.match(await details.innerText(), /Quiosque de sucos ou na Horta comunitária/)
-    assert.match(await details.innerText(), /Saldo continua em 20/)
+    assert.equal(await details.locator('.stop-balance span').innerText(), '20 → 20')
     await tap('button[data-power="boat"]')
     assert.match(await details.innerText(), /Torre de observação ou na Banca de lembranças/)
-    assert.match(await details.innerText(), /20 para 18/)
+    assert.equal(await details.locator('.stop-balance span').innerText(), '20 → 18')
     assert.match(await details.innerText(), /→ Arena/)
     assert.deepEqual(await practice(page), state)
 
@@ -715,7 +787,7 @@ async function airport(browser) {
     await button(page, 'Iniciar treino').tap()
     await turn(page, 0)
     const state = await practice(page)
-    state.players[0].pos = 7 // Seis casas até o Aeroporto.
+    state.players[0].pos = 1 // Seis casas até o Aeroporto.
     state.circuit.city.die = 6
     state.circuit.city.players.treino.hand = ['boat', 'shield']
     for (let i = 3; i < 6; i++) state.players.push({
@@ -749,6 +821,7 @@ async function run() {
   const metrics = {}
   const chrome = await chromium.launch({ channel: 'chrome', chromiumSandbox: true })
   try {
+    await squareAtNight(chrome, mobile)
     await verticalTraining(chrome, desktop)
     await verticalTraining(chrome, mobile)
     await inspectCards(chrome, desktop)
@@ -767,6 +840,7 @@ async function run() {
   }
   const safari = await webkit.launch()
   try {
+    await squareAtNight(safari, phone)
     await verticalTraining(safari, phone)
     await inspectCards(safari, phone)
     metrics.diceWebkit = await diceTraining(safari, phone)

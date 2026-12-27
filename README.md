@@ -13,9 +13,9 @@
 
 Cada volta vale **8 moedas**, mesmo se você passar direto pelo Teatro. Quem fecha a terceira volta recebe o bônus e o resultado da casa antes da contagem final. A partida acaba ali, sem completar a rodada.
 
-Toque em qualquer uma das **36 casas**, inclusive na vez de um amigo. O cartão mostra os prêmios, os custos e os eventos daquele horário. Se a casa der uma carta, você também vê o que ela faz, mesmo sem ter a carta na mão. Depois de jogar o dado, confira se dá para chegar ali com o Remo. Consultar a casa mantém o dado e não gasta a vez.
+O circuito quadrado tem **24 casas**. Toque em qualquer uma delas, inclusive na vez de um amigo. O cartão mostra os prêmios, os custos e os eventos daquele horário. Se a casa der uma carta, você também vê o que ela faz, mesmo sem ter a carta na mão. Depois de jogar o dado, confira se dá para chegar ali com o Remo. Consultar a casa mantém o dado e não gasta a vez.
 
-No celular em pé, toque na seta para baixo para recolher o cartão e ver o percurso inteiro. Toque em **Ver detalhes** para abrir o cartão de novo. Para ver de perto, afaste dois dedos ou use **Aproximar**. Arraste o mapa e toque em **Ver tudo** para voltar.
+No celular em pé, toque na seta para baixo para recolher o cartão e ver o percurso inteiro. Toque em **Ver detalhes** para abrir o cartão de novo. Afaste dois dedos para ver de perto. Arraste o mapa para explorar e junte os dedos para voltar.
 
 ## O dia em Manaus
 
@@ -23,7 +23,7 @@ O jogo começa às **6h**. Depois que todos jogam, o relógio avança para **12h
 
 De dia, o Mapinguari pode fazer os peões correrem na mata. Se a tempestade destelhar a Feira, as barracas vão para o Quiosque. Quem parar na Feira pode ajudar a reconstruir o telhado. No Bosque da Ciência, a pesquisa do INPA às vezes depende da ajuda de outro jogador.
 
-A partir das 18h, o Teatro pode receber uma visagem e o Porto pode receber um navio encantado. Ao ouvir o canto místico, o Urutau pode proteger você, a Matinta pode oferecer uma carona em troca de café ou a coruja pode revelar um resultado da próxima vez. Caronas contam para completar voltas e não ativam outra casa.
+A noite começa às 18h. O céu escurece e as luzes da cidade se acendem. O Teatro pode receber uma visagem e o Porto pode receber um navio encantado. Ao ouvir o canto místico, o Urutau pode proteger você, a Matinta pode oferecer uma carona em troca de café ou a coruja pode revelar um resultado da próxima vez. Caronas contam para completar voltas e não ativam outra casa.
 
 Quando a **Cidade submersa** aparece, seis casas mudam de prêmio até as 6h. No Porto da Ceasa, por exemplo, você ganha as mesmas 2 moedas do Quiosque de sucos. No Encontro das Águas, ganha as 3 moedas da Ponta Negra. Seu peão fica na casa onde parou.
 
@@ -42,10 +42,12 @@ Para ganhar uma carta, pare em uma destas casas com espaço na mão.
 
 | Carta | Onde ganhar |
 | --- | --- |
-| Remo | Mercado Adolpho Lisboa, Café regional, Feira de artesanato, Parque do Mindu, Pomar de cupuaçu, Laboratório do INPA, Porto da Ceasa ou Passeio de canoa |
-| Trânsito | Sorveteria, Lanchonete ou Feira da Banana |
-| Escudo | Quiosque de sucos, Viveiro de araras ou Horta comunitária |
-| Lancha | Torre de observação, Cais das lanchas ou Banca de lembranças |
+| Remo | Mercado Adolpho Lisboa, Feira de artesanato, Parque do Mindu, Pomar de cupuaçu, Porto da Ceasa ou Passeio de canoa |
+| Trânsito | Lanchonete ou Feira da Banana |
+| Escudo | Quiosque de sucos ou Horta comunitária |
+| Lancha | Torre de observação ou Banca de lembranças |
+
+Se a sua partida tem 36 casas, há mais cinco paradas com cartas. O Café regional e o Laboratório do INPA dão Remo, a Sorveteria dá Trânsito, o Viveiro de araras dá Escudo e o Cais das lanchas dá Lancha.
 
 Se usar o **Remo**, você não recebe outro na mesma jogada. Com as outras cartas, é possível gastar uma e ganhar outra igual na chegada. No **Aeroporto** e na **Arena**, você pode enviar Trânsito mesmo sem ter a carta. Isso conta como a ação extra do turno e preserva as cartas que você guardou.
 
@@ -67,7 +69,7 @@ Cada link contém o código de acesso de uma sala privada. Compartilhe-o apenas 
 
 ## Partidas anteriores
 
-As partidas salvas com 24 casas continuam no mesmo circuito. As versões 13 e 14 mantêm a escolha de 1 a 5 casas. A versão 15 mantém o dado e o Remo. Para jogar com 36 casas, crie uma sala ou comece um treino novo. Para substituir o treino salvo, abra **Opções da partida** e escolha **Reiniciar treino**.
+As salas e os treinos novos usam o quadrado de 24 casas, o dado e o Remo. As partidas já salvas mantêm o próprio percurso, inclusive as de 36 casas da versão 16.0. As versões 13 e 14 mantêm a escolha de 1 a 5 casas. Para substituir o treino salvo, abra **Opções da partida** e escolha **Reiniciar treino**.
 
 Os treinos do circuito, do [Legado de Manaus](https://bancodosimoveis.pages.dev/treino/legado) e do [tabuleiro clássico](https://bancodosimoveis.pages.dev/treino/classico) têm salvamentos separados. A tela inicial oferece a retomada dos treinos antigos já salvos no navegador.
 
@@ -262,7 +264,7 @@ Os comandos a seguir verificam a compatibilidade com as partidas anteriores.
 
 ## Simulação de estratégias
 
-Use `npx tsx scripts/simulate-dice.ts 1000 10000` para simular 15.000 partidas de 2 a 6 pessoas. O perfil rápido dá mais peso à distância. O perfil de ganho prioriza moedas. O terceiro perfil usa só o dado. Os perfis alternam os assentos com os mesmos sorteios. Na amostra com 36 casas, quem fechou a terceira volta venceu ou empatou em 7.815 partidas.
+Use `npx tsx scripts/simulate-dice.ts 1000 10000` para simular 15.000 partidas de 2 a 6 pessoas. O perfil rápido dá mais peso à distância. O perfil de ganho prioriza moedas. O terceiro perfil usa só o dado. Os perfis alternam os assentos com os mesmos sorteios. Na amostra com 24 casas, quem fechou a terceira volta venceu ou empatou em 7.824 partidas.
 
 Na versão 14, use `npm run simulate:circuit` para comparar quem anda sempre cinco casas, quem escolhe entre quatro e cinco e quem compara os ganhos das cinco opções. Outros perfis buscam o melhor resultado garantido, arriscam pelo maior prêmio ou mudam de estratégia conforme o placar. Os perfis só conhecem as possibilidades públicas de cada casa. As partidas alternam os assentos e dividem a vitória em caso de empate.
 

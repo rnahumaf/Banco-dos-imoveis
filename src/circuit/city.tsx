@@ -1,7 +1,7 @@
 import {
   ArrowLeftRight, Bird, Bus, CircleHelp, CloudLightning, CloudRainWind, Coffee, Eye, Fish, Flower2, Footprints, Ghost,
   Handshake, Hammer, Leaf, LightbulbOff, Microscope, MoonStar, Music, PawPrint, Sailboat, Shield,
-  Ship, Sparkles, Store, Sun, Sunrise, Sunset, TrafficCone, Waves, type LucideIcon,
+  Ship, Sparkles, Store, Sun, Sunrise, TrafficCone, Waves, type LucideIcon,
 } from 'lucide-react'
 import { routeOf, lapBonus, type CircuitMove } from '../../shared/circuit'
 import {
@@ -24,7 +24,7 @@ export const eventIcon: Record<EventKey, LucideIcon> = {
 
 export function Day({ round }: { round: number }) {
   const hour = clockHour(round)
-  const Icon = { 6: Sunrise, 12: Sun, 18: Sunset, 0: MoonStar }[hour]
+  const Icon = { 6: Sunrise, 12: Sun, 18: MoonStar, 0: MoonStar }[hour]
   return <small className="city-clock" key={hour}><Icon />{hour}h
     <em> · {({ 6: 'Manhã', 12: 'Dia', 18: 'Noite', 0: 'Noite' })[hour]}</em>
   </small>
