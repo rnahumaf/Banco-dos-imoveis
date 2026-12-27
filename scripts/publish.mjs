@@ -29,7 +29,7 @@ const run = (bin, ...args) =>
   execFileSync(process.execPath, [join(root, 'node_modules', bin), ...args], {
     cwd,
     stdio: ['ignore', 'inherit', 'inherit'],
-    env: { ...process.env, WRANGLER_HIDE_BANNER: 'true' },
+    env: { ...process.env, BDI_REVISION: rev, WRANGLER_HIDE_BANNER: 'true' },
   })
 const wrangler = (...args) => run('wrangler/bin/wrangler.js', ...args)
 try {
@@ -45,6 +45,11 @@ try {
   console.log('Publicando ' + rev.slice(0, 9) + ' no Banco dos Imóveis…')
   run('typescript/bin/tsc')
   run('vite/bin/vite.js', 'build')
+  const manifest = JSON.parse(readFileSync(join(cwd, 'dist', 'version.json'), 'utf8'))
+  if (manifest.build !== rev) {
+    console.error('A versão compilada difere do commit. Publicação cancelada antes de alterar o banco.')
+    throw new Error('Versão inválida')
+  }
   wrangler('d1', 'migrations', 'apply', 'DB', '--remote')
   wrangler('deploy', '--config', 'wrangler.clock.jsonc')
   wrangler(
@@ -59,6 +64,8 @@ try {
     rev,
     '--commit-dirty=false',
   )
+  // O Pages já aceitou o cliente novo. Reenviar o mesmo commit preserva suas salas.
+  wrangler('d1', 'execute', 'DB', '--remote', '--command', `UPDATE alpha SET build='${rev}' WHERE id=1`)
   writeFileSync(marker, rev + '\n')
   console.log('Versão enviada a https://bancodosimoveis.pages.dev')
 } catch (e) {

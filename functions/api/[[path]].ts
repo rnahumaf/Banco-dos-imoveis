@@ -1,6 +1,6 @@
-import { codePattern, type ActionRequest } from '../../shared/api'
+import { buildHeader, codePattern, type ActionRequest } from '../../shared/api'
 import { HOUR, RuleError, create, view, join, type Options } from '../../shared/game'
-import { home, read, save, submit, requireThat, sharedGame, Failure, changed } from '../../server/db'
+import { home, read, save, submit, requireThat, requireContact, Failure, changed } from '../../server/db'
 import { authenticate, identify, logout, limit, confirm, requestProof, emailOf } from '../../server/auth'
 import { type Env, send } from '../../server/mail'
 
@@ -66,19 +66,26 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
     }
     if (endpoint === 'friend') {
       requireThat(typeof data.target === 'string', 400, 'Escolha um jogador.')
-      await sharedGame(db, user.id, data.target)
+      await requireContact(db, user.id, data.target)
       const statement = data.add
         ? 'INSERT OR IGNORE INTO friends(user,other) VALUES(?,?)'
         : 'DELETE FROM friends WHERE user=? AND other=?'
       await db.prepare(statement).bind(user.id, data.target).run()
       return response({ ok: true })
     }
+    // O D1 decide qual versão pode jogar, inclusive se a aba usa uma URL de publicação antiga.
+    const active = await db.prepare('SELECT build FROM alpha WHERE id=?').bind(1).first<{ build: string }>()
+    requireThat(active, 503, 'Não foi possível conferir a versão do jogo.')
+    const client = request.headers.get(buildHeader)
+    // As abas abertas antes da primeira limpeza só saem da sala quando recebem 404.
+    requireThat(client || endpoint !== 'room', 404, 'Esta partida terminou com a atualização da alpha.')
+    requireThat(client === active.build, 412, 'Atualize a página para continuar jogando.')
     if (endpoint === 'create') {
       await limit(db, 'create:' + user.id, 12, HOUR, now)
       const game = create(newCode(), user, data as unknown as Options)
       await db
-        .prepare('INSERT INTO rooms(code,state,updated) VALUES(?,?,?)')
-        .bind(game.code, JSON.stringify(game), now)
+        .prepare('INSERT INTO rooms(code,state,updated,build) VALUES(?,?,?,?)')
+        .bind(game.code, JSON.stringify(game), now, active.build)
         .run()
       return response(view(game, user.id, 1))
     }
@@ -137,7 +144,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
             400,
             'Escolha outro jogador.',
           )
-          await sharedGame(db, user.id, target)
+          await requireContact(db, user.id, target)
           const result = await db
             .prepare(
               `INSERT INTO invitations(user,code,sender,created)

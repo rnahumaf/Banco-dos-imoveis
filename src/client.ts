@@ -22,6 +22,8 @@ import {
 import { botResponse } from '../shared/proposals'
 import { botManaus } from '../shared/manaus/economy'
 import { planCircuit } from '../shared/circuit-bots'
+import { buildHeader } from '../shared/api'
+import { build, checkRelease, gameKey } from './release'
 
 export class ApiError extends Error {
   constructor(
@@ -42,7 +44,7 @@ async function request<T>(endpoint: string, body: string, retry: boolean): Promi
   try {
     response = await fetch('/api/' + endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', [buildHeader]: build },
       body,
     })
     value = await response.json()
@@ -53,6 +55,7 @@ async function request<T>(endpoint: string, body: string, retry: boolean): Promi
     throw new Error('Sem conexão. Verifique sua internet e tente de novo.')
   }
   if (retry && response.status >= 500) return request<T>(endpoint, body, false)
+  if (response.status === 412) void checkRelease()
   if (!response.ok) throw new ApiError(response.status, (value as { error: string }).error)
   return value as T
 }
@@ -61,7 +64,7 @@ type World = Options['world']
 export const worldOf = (game: Pick<Game, 'circuit' | 'manaus'>): World =>
   game.circuit ? 'circuit' : game.manaus ? 'manaus' : undefined
 const practiceKey = (world: World) =>
-  world === 'circuit' ? 'bdi:treino:circuit:v1' : world === 'manaus' ? 'bdi:treino:manaus:v2' : 'bdi:treino:v3'
+  gameKey(world === 'circuit' ? 'treino:circuit:v1' : world === 'manaus' ? 'treino:manaus:v2' : 'treino:v3')
 export const hasPractice = (world?: World) => localStorage.getItem(practiceKey(world)) !== null
 const lastVersion = new Map<string, number>()
 type Practice = { game: Game; version: number }

@@ -14,7 +14,7 @@ function client(i) {
   async function post(endpoint, body = {}, status = 200) {
     const res = await fetch(base + endpoint, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', cookie },
+      headers: { 'content-type': 'application/json', 'X-BDI-Build': 'local', cookie },
       body: JSON.stringify(body),
     })
     if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0]

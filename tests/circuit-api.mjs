@@ -8,7 +8,7 @@ async function client(name) {
   async function post(endpoint, body = {}, expected = 200) {
     const response = await fetch('http://127.0.0.1:8788/api/' + endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', cookie },
+      headers: { 'Content-Type': 'application/json', 'X-BDI-Build': 'local', cookie },
       body: JSON.stringify(body),
       redirect: 'error',
     })

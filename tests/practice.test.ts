@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { act, create, HOUR, isCity, join, rent, type Room } from '../shared/game'
+import { cleanGames } from '../src/release'
 
-const key = 'bdi:treino:v3'
+const key = 'bdi:jogo:local:treino:v3'
 // Cada aba carrega seu próprio módulo, mas lê a mesma chave no navegador.
 function tab(name: string): Promise<typeof import('../src/client')> {
   return import(`../src/client.ts?tab=${name}`)
@@ -23,6 +24,30 @@ function storage(t: TestContext) {
   })
   return values
 }
+
+test('A limpeza do navegador só remove partidas e leituras de versões anteriores', () => {
+  const keep = {
+    [key]: 'clássico',
+    'bdi:jogo:local:treino:circuit:v1': 'treino atual',
+    'bdi:jogo:local:historia:treino': 'lida',
+    'bdi:avatar:treino': '3',
+    'bdi:music': '20',
+    'bdi:silent': '1',
+    'outro:treino': 'intacto',
+  }
+  const stored: Record<string, string> = {
+    ...keep,
+    'bdi:treino:v3': 'antigo',
+    'bdi:treino:manaus:v2': 'antigo',
+    'bdi:treino:circuit:v1': 'antigo',
+    'bdi:leitura:exemplo': 'lida',
+    'bdi:historia:treino': 'lida',
+    'bdi:jogo:anterior:treino:circuit:v1': 'antigo',
+  }
+  Object.defineProperty(stored, 'removeItem', { value: (name: string) => delete stored[name] })
+  cleanGames(stored as unknown as Storage)
+  assert.deepEqual(stored, keep)
+})
 
 test('O treino antigo retoma a negociação e o bot responde antes de lançar os dados', async (t) => {
   const values = storage(t)

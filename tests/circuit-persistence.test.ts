@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import clock from '../server/clock'
-import { home, read, resume, submit, type Row } from '../server/db'
+import { home, read, requireContact, resume, submit, type Row } from '../server/db'
 import { automaticSteps, circuitLaps, circuitTiles, lapBonus } from '../shared/circuit'
 import { create, HOUR, join, view, type Game } from '../shared/game'
 
@@ -55,6 +55,43 @@ async function database(t: TestContext, setup?: (game: Game) => void, city = fal
   assert.equal(playing.draws?.length, g.circuit?.city?.die === 0 ? 4 * reserve : reserve)
   return { db, row, sql }
 }
+
+test('A alpha limpa salas e convites uma vez por versão, mantendo sessão e amigos', async (t) => {
+  const { db, sql, row } = await database(t)
+  const { state } = row()
+  sql.exec(`
+    INSERT INTO sessions VALUES ('teste','a',100);
+    INSERT INTO friends VALUES ('a','b');
+    INSERT INTO rooms(code,state,updated) SELECT 'antiga',json_set(state,'$.status','finished'),0 FROM rooms;
+    INSERT INTO rooms(code,state,updated) SELECT 'espera',json_set(state,'$.status','lobby'),0 FROM rooms LIMIT 1;
+    INSERT INTO invitations VALUES ('c','espera','a',0);
+  `)
+  const empty = async () => {
+    for (const table of ['rooms', 'members', 'invitations'])
+      assert.equal(sql.prepare('SELECT count(*) AS n FROM ' + table).get()?.n, 0)
+    assert.equal(sql.prepare('SELECT count(*) AS n FROM users').get()?.n, 3)
+    assert.equal(sql.prepare('SELECT user FROM sessions').get()?.user, ana.id)
+    const account = await home(db, ana, 2)
+    assert.deepEqual(account.contacts, [{ id: bia.id, name: bia.name, games: 0, friend: true }])
+    await requireContact(db, ana.id, bia.id)
+    await assert.rejects(requireContact(db, ana.id, caio.id), { status: 403 })
+  }
+  sql.exec(readFileSync(new URL('../migrations/0002_alpha.sql', import.meta.url), 'utf8'))
+  await empty()
+  const insert = sql.prepare('INSERT INTO rooms(code,state,updated,build) VALUES(?,?,0,?)')
+  const publish = sql.prepare('UPDATE alpha SET build=? WHERE id=1')
+  publish.run('primeira')
+  insert.run(code, state, 'primeira')
+  sql.prepare("INSERT INTO invitations VALUES ('c',?,'a',0)").run(code)
+  publish.run('primeira')
+  assert.equal(row().state, state)
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM invitations').get()?.n, 1)
+  publish.run('segunda')
+  await empty()
+  assert.throws(() => insert.run(code, state, 'primeira'), /FOREIGN KEY/)
+  insert.run(code, state, 'segunda')
+  assert.equal(row().state, state)
+})
 
 test('Lançar, reabrir e confirmar em duas abas usa um único dado e um sorteio independente na chegada', async (t) => {
   const { db, row, sql } = await database(t, (g) => {

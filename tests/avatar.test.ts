@@ -60,6 +60,7 @@ test('A API salva a preferência na criação e na entrada e preserva a escolha 
   const sql = new DatabaseSync(':memory:')
   t.after(() => sql.close())
   sql.exec(readFileSync(new URL('../migrations/0001_banco.sql', import.meta.url), 'utf8'))
+  sql.exec(readFileSync(new URL('../migrations/0002_alpha.sql', import.meta.url), 'utf8'))
   const DB = {
     prepare(query: string) {
       const statement = sql.prepare(query)
@@ -73,10 +74,10 @@ test('A API salva a preferência na criação e na entrada e preserva a escolha 
   }
   async function client(name: string) {
     let cookie = ''
-    async function post(path: string, body: object, status = 200) {
+    async function post(path: string, body: object, status = 200, build = 'local') {
       const request = new Request('http://127.0.0.1/api/' + path, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', cookie },
+        headers: { 'Content-Type': 'application/json', 'X-BDI-Build': build, cookie },
         body: JSON.stringify(body),
       })
       const context = { request, env: { DB } } as unknown as Parameters<typeof onRequest>[0]
@@ -94,8 +95,11 @@ test('A API salva a preferência na criação e na entrada e preserva a escolha 
   }
   const host = await client('Ana')
   const guest = await client('Bia')
+  await host('create', options, 412, 'anterior')
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM rooms').get()?.n, 0)
   await host('create', { ...options, avatar: 6 }, 400)
   const { code } = await host('create', { ...options, avatar: 2 })
+  await host('room', { code }, 404, '')
   await guest('join', { code, avatar: '3' }, 400)
   const joined = await guest('join', { code, avatar: 4 })
   assert.equal(joined.version, 2)
@@ -106,6 +110,8 @@ test('A API salva a preferência na criação e na entrada e preserva a escolha 
     requestId: crypto.randomUUID(),
     action: { type: 'avatar', avatar: 0, target: joined.players[0].id },
   }
+  await guest('act', change, 412, 'anterior')
+  assert.equal((await host('room', { code })).version, joined.version)
   const changed = await guest('act', change)
   assert.equal(changed.version, joined.version + 1)
   assert.deepEqual(changed.players.map(avatarOf), [2, 0])
@@ -133,10 +139,10 @@ test('O treino só usa a preferência ao criar ou reiniciar a partida', async (t
   const initial = await practice(false, undefined, 1)
   assert.deepEqual(initial.players.map(avatarOf), [1, 0, 2])
   assert.deepEqual(initial.players.map((p) => p.color), [0, 1, 2])
-  const saved = values.get('bdi:treino:v3')
+  const saved = values.get('bdi:jogo:local:treino:v3')
   assert.deepEqual(await practice(false, initial.version, 5), initial)
   await assert.rejects(practice(true, initial.version, -1), RuleError)
-  assert.equal(values.get('bdi:treino:v3'), saved)
+  assert.equal(values.get('bdi:jogo:local:treino:v3'), saved)
   const fresh = await practice(true, initial.version, 5)
   assert.equal(fresh.version, initial.version + 1)
   assert.deepEqual((await practice()).players.map(avatarOf), [5, 1, 2])
@@ -146,5 +152,5 @@ test('O treino só usa a preferência ao criar ou reiniciar a partida', async (t
     assert.equal(new Set(next.players.map(avatarOf)).size, 3)
     assert.deepEqual(next.players.map((p) => p.color), [0, 1, 2])
   }
-  assert.deepEqual([...values.keys()], ['bdi:treino:v3'])
+  assert.deepEqual([...values.keys()], ['bdi:jogo:local:treino:v3'])
 })

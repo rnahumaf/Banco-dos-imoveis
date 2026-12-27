@@ -1,4 +1,5 @@
 import type { Action, Person, Game, Rules } from './game'
+export const buildHeader = 'X-BDI-Build'
 export type ActionRequest = { code: string; version: number; action: Action; requestId?: string }
 export type Summary = Pick<
   Game,

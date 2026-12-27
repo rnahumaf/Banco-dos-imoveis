@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
 // O treino isolado permite repetir a mesma visita após uma rotação e uma recarga.
-const key = 'bdi:treino:v3'
+const key = 'bdi:jogo:local:treino:v3'
 const visits = [
   { tile: 2, from: 0, tiles: [1, 2], title: 'Luzes do palco', picks: [1, 3, 5], cash: 40 },
   { tile: 33, from: 18, tiles: [33, 34], title: 'Pedido no balcão', picks: [0, 0, 1, 1, 2], cash: 30 },

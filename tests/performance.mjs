@@ -98,7 +98,7 @@ try {
     await page.reload()
     const warm = await ready()
     await page.evaluate(() => {
-      const key = 'bdi:treino:v3'
+      const key = 'bdi:jogo:local:treino:v3'
       const g = JSON.parse(localStorage.getItem(key))
       g.stage = 'explore'
       g.walk = { tiles: [1, 2, 3, 4, 5, 6], index: 0 }

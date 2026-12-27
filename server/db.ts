@@ -158,10 +158,12 @@ export async function home(db: D1Database, user: Account, now: number): Promise<
       WHERE i.user=? ORDER BY i.created DESC`,
       )
       .bind(user.id),
-    db.prepare('SELECT other FROM friends WHERE user=?').bind(user.id),
+    db.prepare('SELECT u.id,u.name FROM friends f JOIN users u ON u.id=f.other WHERE f.user=?').bind(user.id),
   ])
   const contacts = new Map<string, Home['contacts'][number]>()
-  const saved = new Set(friends.results.map((f) => (f as { other: string }).other))
+  // Uma estrela pertence à conta, mesmo depois de apagar o histórico das salas.
+  for (const friend of friends.results as unknown as Person[])
+    contacts.set(friend.id, { ...friend, games: 0, friend: true })
   const rooms: Summary[] = []
   for (const row of rows.results as unknown as Row[]) {
     const { game: g, updated } = await resume(db, row, now)
@@ -192,10 +194,11 @@ export async function home(db: D1Database, user: Account, now: number): Promise<
     if (status !== 'lobby')
       for (const p of g.players) {
         if (p.id === user.id) continue
+        const contact = contacts.get(p.id)
         contacts.set(p.id, {
           ...person(p),
-          games: (contacts.get(p.id)?.games ?? 0) + 1,
-          friend: saved.has(p.id),
+          games: (contact?.games ?? 0) + 1,
+          friend: contact?.friend ?? false,
         })
       }
   }
@@ -206,11 +209,13 @@ export async function home(db: D1Database, user: Account, now: number): Promise<
   )
   return { user, rooms, contacts: [...contacts.values()], invites: invitations }
 }
-export async function sharedGame(db: D1Database, user: string, other: string) {
+export async function requireContact(db: D1Database, user: string, other: string) {
   const match = await db
     .prepare(
-      `SELECT 1 FROM members a JOIN members b ON b.code=a.code
-      JOIN rooms r ON r.code=a.code WHERE a.user=? AND b.user=?
+      `SELECT 1 FROM friends WHERE user=?1 AND other=?2
+      UNION ALL
+      SELECT 1 FROM members a JOIN members b ON b.code=a.code
+      JOIN rooms r ON r.code=a.code WHERE a.user=?1 AND b.user=?2
       AND json_extract(r.state,'$.status') <> 'lobby' LIMIT 1`,
     )
     .bind(user, other)

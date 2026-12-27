@@ -4,6 +4,7 @@ import { routeOf, type CircuitMove } from '../../shared/circuit'
 import { clockHour, events, night, powers, prizeChange, type EventKey, type Power } from '../../shared/circuit-events'
 import type { Room } from '../../shared/game'
 import { chime } from '../audio'
+import { gameKey } from '../release'
 import { Scene, type Landscape } from './scene'
 import { powerIcon, signed } from './city'
 import { Fold, Reopen } from './compact'
@@ -67,7 +68,7 @@ function storyKey(room: Room) {
 export function useStory(room: Room, id: string, moving: boolean) {
   const [story, setStory] = useState<Room>()
   const seen = useRef<string>('')
-  const key = 'bdi:historia:' + room.code + ':' + id
+  const key = gameKey('historia:' + room.code + ':' + id)
   useLayoutEffect(() => {
     const last = room.circuit?.last
     if (moving || story || !last || !(last.result.event || last.power || last.target || last.granted)) return

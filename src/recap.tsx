@@ -14,6 +14,7 @@ import {
   type Room,
 } from '../shared/game'
 import { training } from './client'
+import { gameKey } from './release'
 import type { Panel, Show } from './common'
 import { signedMoney } from './market'
 import { cityEvent } from '../shared/manaus/business'
@@ -33,7 +34,7 @@ async function journal(code: string, id: string): Promise<Journal> {
   try {
     const data = new TextEncoder().encode(id + '/' + code)
     const digest = await crypto.subtle.digest('SHA-256', data)
-    key = 'bdi:leitura:' + btoa(String.fromCharCode(...new Uint8Array(digest)))
+    key = gameKey('leitura:' + btoa(String.fromCharCode(...new Uint8Array(digest))))
     const saved = localStorage.getItem(key)
     if (saved) return { key, seen: JSON.parse(saved), opening: true }
   } catch {

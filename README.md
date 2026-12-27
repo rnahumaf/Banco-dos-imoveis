@@ -47,8 +47,6 @@ Para ganhar uma carta, pare em uma destas casas com espaço na mão.
 | Escudo | Quiosque de sucos ou Horta comunitária |
 | Lancha | Torre de observação ou Banca de lembranças |
 
-Se a sua partida tem 36 casas, há mais cinco paradas com cartas. O Café regional e o Laboratório do INPA dão Remo, a Sorveteria dá Trânsito, o Viveiro de araras dá Escudo e o Cais das lanchas dá Lancha.
-
 Se usar o **Remo**, você não recebe outro na mesma jogada. Com as outras cartas, é possível gastar uma e ganhar outra igual na chegada. No **Aeroporto** e na **Arena**, você pode enviar Trânsito mesmo sem ter a carta. Isso conta como a ação extra do turno e preserva as cartas que você guardou.
 
 Quem já está no trânsito não recebe outro. O Escudo também impede que os outros movam seu peão com o Remo.
@@ -67,11 +65,13 @@ No treino, escolha o personagem antes de começar ou reiniciar. Ao retomar uma p
 
 Cada link contém o código de acesso de uma sala privada. Compartilhe-o apenas com os convidados. As partidas não têm valor monetário real.
 
-## Partidas anteriores
+## Atualizações durante a alpha
 
-As salas e os treinos novos usam o quadrado de 24 casas, o dado e o Remo. As partidas já salvas mantêm o próprio percurso, inclusive as de 36 casas da versão 16.0. As versões 13 e 14 mantêm a escolha de 1 a 5 casas. Para substituir o treino salvo, abra **Opções da partida** e escolha **Reiniciar treino**.
+**Cada versão nova apaga as partidas, inclusive as que estão em andamento.** As salas, os resultados e os convites saem do servidor. Cada navegador limpa os treinos ao abrir a versão nova. A conta, os amigos com estrela e as preferências de som e personagem continuam disponíveis.
 
-Os treinos do circuito, do [Legado de Manaus](https://bancodosimoveis.pages.dev/treino/legado) e do [tabuleiro clássico](https://bancodosimoveis.pages.dev/treino/classico) têm salvamentos separados. A tela inicial oferece a retomada dos treinos antigos já salvos no navegador.
+A página verifica a versão ao voltar para o jogo, ao recuperar a conexão e a cada 30 segundos enquanto estiver visível. Se a versão mudar, a página recarrega e sai da sala antiga. Na mesma versão, você pode fechar a aba e continuar a partida depois.
+
+Os treinos do circuito, do [Legado de Manaus](https://bancodosimoveis.pages.dev/treino/legado) e do [tabuleiro clássico](https://bancodosimoveis.pages.dev/treino/classico) têm salvamentos separados. A tela inicial permite retomar os treinos da versão atual. Para começar de novo, abra **Opções da partida** e escolha **Reiniciar treino**.
 
 <details>
 <summary>Guia do Legado de Manaus da V12</summary>
@@ -293,7 +293,7 @@ O projeto usa o Cloudflare Pages, o D1 `bancodosimoveis-db` e o Worker agendado 
 
 O Git local usa `.githooks`. A publicação automática só roda na `master`. Tanto os ganchos quanto `npm run deploy` conferem a versão do `package.json` gravado no commit e bloqueiam versões anteriores à V10 antes de alterar a produção.
 
-O gancho `post-commit` compila a versão registrada, aplica migrações, publica o Worker e envia o site ao Pages. Quando há alterações locais fora do commit, a rotina usa uma extração temporária do Git. O gancho `pre-push` tenta publicar o commit atual se ele ainda não tiver sido enviado. O registro da última publicação fica em `.git/bdi-published`. O fluxo funciona sem repositório remoto.
+O gancho `post-commit` compila a versão registrada, aplica migrações, publica o Worker e envia o site ao Pages. Depois do envio, ativa no D1 o mesmo identificador de commit que está em `/version.json`. Durante a alpha, essa troca apaga as salas da versão anterior. Reenviar o mesmo commit preserva as salas. Quando há alterações locais fora do commit, a rotina usa uma extração temporária do Git. O gancho `pre-push` tenta publicar o commit atual se ele ainda não tiver sido enviado. O registro da última publicação fica em `.git/bdi-published`. O fluxo funciona sem repositório remoto.
 
 Para publicar uma instalação independente, crie o projeto Pages e o banco D1 em sua própria conta. Ajuste o nome, o ID do banco e o Worker nos dois arquivos de configuração do Wrangler. Atualize também o nome do projeto em `scripts/publish.mjs`, o domínio em `shared/api.ts` e o remetente em `server/mail.ts`. Faça login no Wrangler com acesso a Pages, D1 e scripts de Workers. Execute `npm run hooks` para ativar a rotina neste repositório. Se uma publicação falhar, consulte a saída do Wrangler e use `npm run deploy` para reenviar o commit atual. O comando publica no ambiente de produção.
 

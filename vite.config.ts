@@ -2,9 +2,19 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { geography } from './shared/manaus/map.ts'
 
+const build = process.env.BDI_REVISION || 'local'
+
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: 'bdi-release',
+      apply: 'build',
+      config: () => ({ define: { __BDI_BUILD__: JSON.stringify(build) } }),
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build }) })
+      },
+    },
     {
       name: 'manaus-geography',
       configureServer(server) {

@@ -58,7 +58,7 @@ try {
   await picker.getByRole('button', { name: 'Onça', exact: true, pressed: true }).waitFor()
   await tap('Iniciar treino')
   await p.locator('.street-view').waitFor()
-  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('bdi:treino:v3')).players[0].avatar), 2)
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('bdi:jogo:local:treino:v3')).players[0].avatar), 2)
   await tap('Menu da partida')
   await tap('Painel da partida')
   await ready()
@@ -76,11 +76,11 @@ try {
   await quiet()
   // Monta a bifurcação com dois passos restantes em um treino isolado.
   await p.evaluate(() => {
-    const g = JSON.parse(localStorage.getItem('bdi:treino:v3'))
+    const g = JSON.parse(localStorage.getItem('bdi:jogo:local:treino:v3'))
     g.lots[1] = { owner: 'treino', level: 0 }
     g.stage = 'route'
     g.last = { id: 'treino', dice: [2], from: 0, n: 1, path: [] }
-    localStorage.setItem('bdi:treino:v3', JSON.stringify(g))
+    localStorage.setItem('bdi:jogo:local:treino:v3', JSON.stringify(g))
   })
   await p.reload()
   await ready()
@@ -112,14 +112,14 @@ try {
   assert.match(await reveal.innerText(), /R\$ 83/)
   await reveal.getByText('Casa cheia').waitFor()
   // Supera o intervalo de decisão do robô. O relógio da animação já parou.
-  const savedTurn = () => p.evaluate(() => localStorage.getItem('bdi:treino:v3'))
+  const savedTurn = () => p.evaluate(() => localStorage.getItem('bdi:jogo:local:treino:v3'))
   const atTheater = await savedTurn()
   await p.waitForTimeout(2200)
   assert.equal(await savedTurn(), atTheater)
   assert.ok(await reveal.getByText('Casa cheia').isVisible())
   assert.deepEqual(
     await p.evaluate(() =>
-      JSON.parse(localStorage.getItem('bdi:treino:v3')).players.map((player) => player.pos),
+      JSON.parse(localStorage.getItem('bdi:jogo:local:treino:v3')).players.map((player) => player.pos),
     ),
     [2, 2, 2],
   )
@@ -127,7 +127,7 @@ try {
   // Pula apenas os turnos dos dois robôs para a próxima visita, preservando as compras e melhorias.
   for (let level = 2; level <= 4; level++) {
     await p.evaluate(() => {
-      const key = 'bdi:treino:v3'
+      const key = 'bdi:jogo:local:treino:v3'
       const g = JSON.parse(localStorage.getItem(key))
       g.turn = 0
       g.stage = 'manage'
@@ -196,7 +196,7 @@ try {
   }
   // Um gesto no piso e um giro de câmera simultâneo não trocam o cenário.
   await p.evaluate(() => {
-    const key = 'bdi:treino:v3'
+    const key = 'bdi:jogo:local:treino:v3'
     const room = JSON.parse(localStorage.getItem(key))
     room.stage = 'explore'
     room.walk = { tiles: [1, 2, 3, 4, 5, 6], index: 1 }

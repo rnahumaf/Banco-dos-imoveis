@@ -29,6 +29,7 @@ import { CircuitGuide } from './circuit/guide'
 import { Proposals } from './proposals'
 import { Recap, useReturn } from './recap'
 import { keepViewport, topOfApp } from './viewport'
+import { watchRelease } from './release'
 import './styles.css'
 import './guide.css'
 
@@ -734,4 +735,5 @@ function App() {
     </div>
   )
 }
+watchRelease()
 createRoot(document.getElementById('root')!).render(<App />)

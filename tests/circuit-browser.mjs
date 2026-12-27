@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { chromium, devices, webkit } from 'playwright'
 
 const base = 'http://127.0.0.1:8788'
-const key = 'bdi:treino:circuit:v1'
+const key = 'bdi:jogo:local:treino:circuit:v1'
 const phone = devices['iPhone 13']
 const desktop = { viewport: { width: 1280, height: 800 } }
 const mobile = { viewport: phone.screen, isMobile: true, hasTouch: true }
