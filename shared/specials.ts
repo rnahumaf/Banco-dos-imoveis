@@ -13,8 +13,42 @@ export const cards = {
 }
 export type Card = keyof typeof cards
 export const cardKeys = Object.keys(cards) as Card[]
-export const specialStops = [1, 4, 7, 10, 13, 16, 19, 22]
 export const symbols = ['card', 'back', 'forward', 'gain', 'loss', 'nothing'] as const
+export const specialReasons: Record<number, Record<typeof symbols[number], string>> = {
+  1: {
+    card: 'Brinde do feirante', back: 'Uma sacola ficou na banca', forward: 'Carona no caminhão da feira',
+    gain: 'Venda de frutas', loss: 'Compra de uma cesta', nothing: 'Passeio pelos corredores',
+  },
+  4: {
+    card: 'Presente da artesã', back: 'Uma peça ficou para trás', forward: 'Atalho entre as barracas',
+    gain: 'Venda de pulseiras', loss: 'Compra de uma lembrança', nothing: 'Visita à exposição',
+  },
+  7: {
+    card: 'Brinde da companhia', back: 'Volta ao balcão de bagagens', forward: 'Embarque no expresso',
+    gain: 'Serviço de guia', loss: 'Diária do estacionamento', nothing: 'Espera pelo voo',
+  },
+  10: {
+    card: 'Sorteio da torcida', back: 'Volta à bilheteria', forward: 'Carona no ônibus do time',
+    gain: 'Prêmio do torneio', loss: 'Ingresso para o jogo', nothing: 'Treino aberto',
+  },
+  13: {
+    card: 'Brinde do observatório', back: 'Trilha interditada', forward: 'Descida de tirolesa',
+    gain: 'Venda de fotografias', loss: 'Aluguel de binóculos', nothing: 'Pausa para ver a paisagem',
+  },
+  16: {
+    card: 'Agradecimento dos vizinhos', back: 'Volta para buscar o regador', forward: 'Carona na entrega da colheita',
+    gain: 'Venda de cheiro-verde', loss: 'Compra de sementes', nothing: 'Visita aos canteiros',
+  },
+  19: {
+    card: 'Brinde da regata', back: 'Correnteza contrária', forward: 'Correnteza a favor',
+    gain: 'Prêmio da corrida', loss: 'Aluguel de um remo', nothing: 'Pausa no remanso',
+  },
+  22: {
+    card: 'Sorteio do arraial', back: 'Volta para buscar a fantasia', forward: 'Cortejo pela praça',
+    gain: 'Cachê pela apresentação', loss: 'Conserto da fantasia', nothing: 'Ensaio na praça',
+  },
+}
+export const specialStops = Object.keys(specialReasons).map(Number)
 export const instructions = {
   move: 'Dado comum', special: 'Dado especial', paddle: 'Remo',
   extra4: cards.extra4.name, extra6: cards.extra6.name,

@@ -2,9 +2,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { act, create, expire, HOUR, join, RuleError, view, type Action, type Game } from '../shared/game'
 import { circuitWinners, routeOf } from '../shared/circuit'
-import { destinations, stops } from '../shared/special-journey'
+import { arrivalOffers, destinations, risky, stops } from '../shared/special-journey'
+import { ridesOf } from '../shared/special-links'
+import { connections } from '../src/circuit/connections'
 import { freeFlight, geometry, isGesture, simulate, upper, type Frame, type Sides } from '../shared/die'
-import { available, deck, specialStops, sides, simulatedGesture, type Card } from '../shared/specials'
+import { available, deck, specialReasons, specialStops, sides, simulatedGesture, symbols, type Card } from '../shared/specials'
 
 function start(pick: (count: number) => number) {
   const g = create('SIM', { id: 'a', name: 'Ana' }, { world: 'circuit', name: 'Manaus', rounds: 0, hours: 1 })
@@ -356,6 +358,155 @@ test('A Cobra Grande só resolve a Ponte. A chegada no Igarapé não sorteia out
   assert.equal(g.circuit!.last!.result.extra, 1)
   assert.equal(g.circuit!.city!.players.a.omen, undefined)
   assert.equal(s.notes.some(note => note.includes('Matinta')), false)
+  assert.deepEqual(connections(g, g.circuit!.last).map(l => [l.from, l.to, l.shortcut]), [[2,3,true]])
+  assert.deepEqual(connections(g), [])
+})
+
+test('As 24 casas explicam seus valores em cada horário. Consultar não antecipa sorteios nem viagens', () => {
+  for (const round of [1, 2, 3, 4]) {
+    const { g, a, c } = table(round)
+    a.pos = 2
+    c.pos = 3
+    const saved = structuredClone(g)
+    for (let at = 0; at < 24; at++) {
+      const options = stops(g, at)
+      if (specialStops.includes(at)) {
+        assert.deepEqual(options, [])
+        for (const symbol of symbols) assert.ok(specialReasons[at][symbol])
+      } else {
+        assert.ok(options.length)
+        for (const o of options) assert.ok(o.label && o.text && Number.isInteger(o.coins))
+      }
+    }
+    assert.deepEqual(connections(g), [])
+    assert.deepEqual(g, saved)
+  }
+})
+
+test('A Vazante remunera o passeio, reduz a conta e expira com a ligação antes da próxima vez do guia', () => {
+  const { g, a, b, s } = table(2)
+  assert.equal(stops(g, 20)[0].coins, -2)
+  roll(g, 3, 1)
+  assert.deepEqual([a.cash, s.event], [23, 'low'])
+  assert.match(g.circuit!.last!.result.text, /passeio.*1 moeda/)
+  assert.deepEqual(stops(g, 3).map(o => o.coins), [-2])
+  assert.deepEqual(stops(g, 17).map(o => o.coins), [-1])
+  assert.deepEqual(connections(g).map(l => [l.from, l.to, l.shortcut]), [[3,20,false]])
+  b.pos = 18
+  s.hands.b = ['boat']
+  cast(g, 2)
+  assert.ok(s.mayDiscard)
+  assert.equal(arrivalOffers(g, 20, 2)[0].coins, -1)
+  const restored = JSON.parse(JSON.stringify(g)) as Game
+  act(restored, b.id, { type: 'destination', delta: 0, discard: 'boat' }, 2)
+  assert.equal(restored.players[1].cash, 20)
+  act(g, b.id, { type: 'destination', delta: 0 }, 2)
+  assert.deepEqual([b.cash, s.event, g.circuit!.last!.result.coins], [19, 'beach', -1])
+  assert.deepEqual(s.payments, [{ id: 'b', at: 20, coins: -1 }])
+  assert.ok(g.log[0].includes(g.circuit!.last!.result.text))
+  assert.match(g.log[0], /Prato do dia -1/)
+  act(g, b.id, { type: 'endTurn' }, 3)
+  roll(g, 5)
+  assert.equal(g.turn, 0)
+  assert.deepEqual(connections(g), [])
+  assert.equal(stops(g, 20)[0].coins, -2)
+})
+
+test('A conta respeita o urutau e o saldo disponível. A prévia e o histórico conferem com a cobrança', () => {
+  for (const [cash, guarded, price] of [[20,true,0],[1,false,-1],[0,false,0]] as const) {
+    const { g, a } = table()
+    a.pos = 18
+    a.cash = cash
+    if (guarded) g.circuit!.city!.players.a.omen = 'urutau'
+    const [meal] = arrivalOffers(g, 20, 2)
+    assert.equal(meal.coins, price)
+    assert.equal(risky(g, 20, 2), price < 0)
+    roll(g, 2)
+    assert.equal(a.cash, cash + price)
+    assert.equal(g.circuit!.last!.result.text, meal.text)
+    assert.ok(g.log[0].includes(meal.text))
+  }
+})
+
+test('O boto só mostra a carona realizada e não recalcula o último colocado após a chegada', () => {
+  const { g, a, b, c } = table(2)
+  a.pos = 14
+  c.pos = 2
+  assert.deepEqual(connections(g), [])
+  roll(g, 1, 1)
+  assert.deepEqual([a.pos, b.pos, c.pos], [15,3,2])
+  const last = g.circuit!.last!
+  assert.deepEqual(ridesOf(last), [{ id: 'b', from: 0, to: 3 }])
+  assert.ok(g.log.includes(b.name + ' · Teatro Amazonas → Igarapé'))
+  assert.deepEqual(connections(g, last).map(l => [l.from,l.to]), [[0,3]])
+  assert.deepEqual(connections(g), [])
+  const alone = table(2)
+  alone.a.pos = 14
+  alone.b.pos = 4
+  alone.c.pos = 5
+  assert.match(stops(alone.g, 15)[1].text, /não consegue/)
+  roll(alone.g, 1, 0)
+  assert.match(alone.g.circuit!.last!.result.text, /Não há outro peão/)
+  assert.deepEqual(ridesOf(alone.g.circuit!.last!), [])
+})
+
+test('A Matinta conserva a origem do pedido. O café só vira trajeto quando é servido', () => {
+  for (const [from, cafe] of [[3,5],[11,14]]) {
+    const { g, a } = table(4)
+    a.pos = from - 1
+    roll(g, 1, 1)
+    assert.deepEqual(connections(g).map(l => [l.from, l.to, l.shortcut]), [[from,cafe,false]])
+    roll(g, 5)
+    roll(g, 5)
+    roll(g, cafe - from)
+    assert.equal(g.circuit!.specials!.event, 'coffee')
+    assert.deepEqual(connections(g), [])
+    assert.deepEqual(ridesOf(g.circuit!.last!), [{ id: 'a', from: cafe, to: cafe + 3 }])
+  }
+})
+
+test('O INPA só liga o Jardim quando falta a coleta de lá, até a segunda participação', () => {
+  for (const choice of [0,1]) {
+    const { g, a, b } = table()
+    a.pos = 10
+    roll(g, 1, choice)
+    assert.deepEqual(connections(g).map(l => [l.from, l.to]), choice ? [] : [[11,12]])
+    b.pos = choice ? 10 : 11
+    roll(g, 1)
+    assert.deepEqual([a.cash, b.cash], [27, 24])
+    assert.deepEqual(connections(g), [])
+  }
+})
+
+test('A revoada indica o pouso sorteado. O lanche é pago e a viagem ao Jardim é gratuita', () => {
+  const { g, a, b } = table()
+  a.pos = 8
+  roll(g, 1, 1, 0)
+  assert.deepEqual(connections(g).map(l => [l.from, l.to, l.shortcut]), [[9,8,false]])
+  assert.match(g.circuit!.last!.result.text, /Lanchonete/)
+  b.pos = 6
+  roll(g, 2)
+  assert.deepEqual([b.pos,b.cash], [12,18])
+  assert.deepEqual(connections(g), [])
+  assert.deepEqual(ridesOf(g.circuit!.last!), [{ id: 'b', from: 8, to: 12 }])
+})
+
+test('Piracema e reflexos respeitam o dado roxo. O Porto só recebe por um serviço', () => {
+  for (const round of [2,3]) {
+    const { g, a } = table(round)
+    a.pos = 17
+    roll(g, 1)
+    assert.deepEqual(stops(g, 19), [])
+    assert.ok(connections(g).every(l => l.from !== 19 && l.to !== 19 && !l.shortcut))
+    if (round === 2) {
+      assert.doesNotMatch(g.circuit!.last!.result.text, /Canoa/)
+      assert.deepEqual(connections(g).map(l => l.to), [3,15])
+    } else {
+      assert.equal(stops(g, 20)[0].coins, -2)
+      assert.equal(stops(g, 17)[0].coins, 2)
+      assert.match(stops(g, 17)[0].text, /descarregar/)
+    }
+  }
 })
 
 test('Dado especial, seis efeitos, D6 para moedas, D4 para casas, sem dívida', () => {

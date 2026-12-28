@@ -130,7 +130,7 @@ function Match({ room, id, busy, act, exit, show, rematch, setReading, rolling }
   const visible = story ?? (moving ? arrived : room)
   const specials = visible.circuit?.specials
   const dice = !!specials || visible.circuit?.city?.die !== undefined
-  const round = story && !specials ? storyRound(story) : visible.round
+  const round = story ? storyRound(story) : visible.round
   const current = visible.status === 'playing' ? visible.players[visible.turn] : undefined
   const reading = !!story || inspected !== undefined || !!rolling
   const canMove = current?.id === id && !moving && !busy && !menu && !reading
@@ -204,7 +204,8 @@ function Match({ room, id, busy, act, exit, show, rematch, setReading, rolling }
         current={moving || story ? undefined : current}
         full={dice}
         specials={!!specials}
-        links={specials ? visible : undefined}
+        links={specials && (current || story || moving) ? (moving ? room : visible) : undefined}
+        journey={specials ? moving ?? story?.circuit?.last : undefined}
         blackout={!!specials?.blackout}
         inspect={!moving && !busy && !menu ? inspect : undefined}
         inspected={inspected}

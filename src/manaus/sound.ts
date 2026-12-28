@@ -5,11 +5,11 @@ import { places } from '../../shared/manaus/map'
 import type { Journey } from '../../shared/manaus/model'
 import { legacyRank } from '../../shared/manaus/projects'
 import { audioContext, chime, footstep, levels, onMix } from '../audio'
-import { decode } from '../music'
+import { decode, musicGain } from '../music'
 import { travel } from './trajectory'
 import type { Visit } from './visits'
 
-export const manausTrack = { title: 'Correnteza', url: '/audio/manaus-correnteza.mp3' } as const
+export const manausTrack = { title: 'Correnteza', url: '/audio/manaus-correnteza.mp3', maxGain: 1.3 } as const
 type Loop = 'correnteza' | 'cidade' | 'mata' | 'chuva' | 'baia'
 type Effect = 'aves' | 'barco' | 'porta' | 'cidade'
 
@@ -119,7 +119,7 @@ function landscape(ctx: AudioContext) {
   function sync(pos: number, raining: boolean, indoors: boolean) {
     const { muted, music: score, effects: fx } = levels()
     const quiet = muted || document.hidden
-    music.gain.setTargetAtTime(quiet ? 0 : score * 0.004, ctx.currentTime, 0.01)
+    music.gain.setTargetAtTime(quiet ? 0 : musicGain(score, manausTrack.maxGain), ctx.currentTime, 0.01)
     effects.gain.setTargetAtTime(quiet ? 0 : fx * 0.0082, ctx.currentTime, 0.01)
     if (!quiet && score) void track(1)
     if (!audible()) return

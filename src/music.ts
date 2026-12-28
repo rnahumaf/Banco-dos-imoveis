@@ -1,4 +1,12 @@
-export const track = { title: 'Calçada', url: '/audio/calcada.mp3' } as const
+// Calçada passa pelo ganho geral de 0,82. Correnteza vai direto à saída.
+// Os dois máximos deixam a música perto de −20 LUFS, com espaço para os efeitos.
+export const track = { title: 'Calçada', url: '/audio/calcada.mp3', maxGain: 1.8 } as const
+
+export function musicGain(percent: number, maxGain: number) {
+  // A metade inferior mantém o ajuste fino. Acima dela, o ganho cresce gradualmente.
+  const x = percent / 100
+  return maxGain * (x / 2 + 2 * Math.max(0, x - 0.5) ** 2)
+}
 
 export async function decode(ctx: AudioContext, bytes: ArrayBuffer) {
   // A trilha de Manaus (160 s) ocupa 39 MiB a 32 kHz e 59 MiB a 48 kHz.
@@ -59,7 +67,7 @@ export function music(ctx: AudioContext, output: AudioNode) {
   }
 
   function sync(active: boolean, muted: boolean, percent: number) {
-    const level = active && !muted ? 0.55 * (percent / 100) : 0
+    const level = active && !muted ? musicGain(percent, track.maxGain) : 0
     if (level !== target) {
       target = level
       if (source) adjust()

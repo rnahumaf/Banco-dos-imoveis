@@ -316,8 +316,37 @@ async function specials(browser, options) {
     assert.equal(await page.locator('[data-space][data-special]').count(), 8)
     assert.equal(await page.locator('[data-card]').count(), 1)
     assert.equal(await page.locator('[data-seat] .hand-count i').count(), 3)
-    assert.equal(await page.locator('[data-connection="2-3"]').count(), 1)
-    assert.equal(await page.locator('[data-connection="11-12"]').count(), 1)
+    assert.equal(await page.locator('[data-connection]').count(), 0)
+    const noon = structuredClone(state)
+    noon.round = 2
+    noon.players[0].pos = 2
+    noon.players[2].pos = 3
+    await resume(page, noon)
+    await press(page.locator('[data-space="3"]'), options.hasTouch)
+    const stop = page.getByRole('region', { name: 'Consultar casa' })
+    assert.match(await stop.innerText(), /Vitória-régia.*Ponta Negra.*Vazante.*1 moeda/s)
+    assert.equal(await page.locator('[data-connection]').count(), 0)
+    await press(button(page, 'Fechar casa'), options.hasTouch)
+    await press(page.locator('[data-space="20"]'), options.hasTouch)
+    assert.match(await stop.innerText(), /Tambaqui assado.*-2/s)
+    assert.equal(await page.locator('[data-connection]').count(), 0)
+    assert.deepEqual(await practice(page), noon)
+    noon.circuit.city.active = { event: 'low', from: 3, owner: 'bot2', until: 5 }
+    await resume(page, noon)
+    assert.equal(await page.locator('[data-connection]').count(), 1)
+    assert.equal(await page.locator('[data-connection="3-20"]:not([data-route])').count(), 1)
+    for (const at of [20, 3]) {
+      await press(page.locator('[data-space="' + at + '"]'), options.hasTouch)
+      assert.match(await stop.innerText(), /Vazante no Igarapé.*Caio/s)
+      if (at === 20) assert.match(await stop.innerText(), /Prato do dia.*-1/s)
+      else assert.doesNotMatch(await stop.innerText(), /Cheia/)
+      await layout(page)
+      await press(button(page, 'Fechar casa'), options.hasTouch)
+    }
+    await page.reload()
+    await page.locator('[data-connection="3-20"]').waitFor()
+    assert.deepEqual(await practice(page), noon)
+    await resume(page, state)
     assert.equal(await page.locator('.shake-control').getAttribute('data-theme'), 'brick')
     for (const [width, height] of options.hasTouch ? [[320, 568], [568, 320], [390, 844]] : [[859, 940], [860, 940], [1280, 800]]) {
       await page.setViewportSize({ width, height })
@@ -475,6 +504,12 @@ async function specials(browser, options) {
     assert.equal((await practice(page)).players[0].cash, 21)
     assert.equal(await page.locator('[data-connection="2-3"][data-lit]').count(), 1)
     assert.equal(await page.locator('[data-flying=coins]').count(), 0)
+    await press(button(page, 'Continuar'), options.hasTouch)
+    await page.locator('.tale-card').waitFor({ state: 'hidden' })
+    assert.equal(await page.locator('[data-connection]').count(), 0)
+    await page.reload()
+    await turn(page, 0)
+    assert.equal(await page.locator('[data-connection]').count(), 0)
   } finally {
     await context.close()
   }
@@ -500,9 +535,13 @@ async function online(browser) {
     await ana.getByText('Jogadores (2/6)').waitFor()
     let state = await response(ana, 'act', () => button(ana, 'Iniciar partida').click())
     await board(bia, state)
+    assert.equal(await bia.locator('[data-connection]').count(), 0)
     assert.equal(await bia.locator('.shake-die').count(), 0)
     await bia.locator('[data-space="8"]').tap()
-    assert.match(await bia.locator('.stop-value').innerText(), /-2/)
+    assert.match(await bia.locator('.stop-value').innerText(), /Sanduíche de tucumã.*-2/s)
+    await button(bia, 'Fechar casa').tap()
+    await bia.locator('[data-space="20"]').tap()
+    assert.match(await bia.locator('.stop-value').innerText(), /Tambaqui assado.*-2/s)
     await button(bia, 'Fechar casa').tap()
     for (const [i, actor, spectator] of [[0, ana, bia], [1, bia, ana]]) {
       await board(actor, state)

@@ -18,6 +18,7 @@ type Props = {
   previous: Player[]
   city?: City
   links?: Table
+  journey?: CircuitMove
   specials?: boolean
   blackout?: boolean
   focus?: Destination
@@ -440,7 +441,7 @@ function useCamera(vertical: boolean, square: boolean, move?: number) {
 }
 
 export default function CircuitBoard({ players, route, previous, city, current, selected, choose, moving, onArrive,
-  full, focus, options, inspect, inspected, links, specials, blackout }: Props) {
+  full, focus, options, inspect, inspected, links, journey, specials, blackout }: Props) {
   const { gestures, board, layout } = useCamera(!!full, route.length === 24, moving?.n)
   const tiles = route.ids.map((id, index) => {
     const distance = current && (index - current.pos + route.length) % route.length
@@ -469,7 +470,7 @@ export default function CircuitBoard({ players, route, previous, city, current, 
         {layout && <rect x={layout.width / 2 - 3 * layout.column} y={layout.top + layout.row / 2}
           width={layout.column * 6} height={layout.row * (layout.rows - 1)} rx={layout.scale * 12}
           fill="none" stroke="#083d44" strokeWidth={layout.scale * 100} pointerEvents="none" />}
-        {links && <Connections table={links} layout={layout} inspected={inspected} />}
+        {links && <Connections table={links} layout={layout} inspected={inspected} journey={journey} />}
         {tiles.map(({ index, id, steps, occupants }) => (
           <Tile key={index} index={index} count={occupants.length} {...{ id, layout, steps, choose, selected, full, inspect, inspected, specials, blackout }}/>
         ))}

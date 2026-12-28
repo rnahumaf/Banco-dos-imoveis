@@ -25,10 +25,23 @@
 .special-result { border-radius: 14px; background: #e7f6ef; padding: 7px 10px; font-size: 15px }
 .special-result div { max-height: 13dvh; overflow: auto }
 
-.stop-value { background: #f3efe2; border-radius: 14px; padding: 10px }
-.stop-value strong { font: 22px/1 var(--display); color: #184c45 }
+.stop-card .special-heading { position: sticky; top: 0; background: var(--paper) }
+.stop-card p.stop-link, .special-panel p.stop-condition {
+  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 900;
+  color: #076354;
+}
+.stop-card .stop-link { background: #e2f4ef; border-radius: 10px; padding: 7px 10px }
+.stop-value { background: #f3efe2; border-radius: 14px; padding: 10px; gap: 10px; line-height: 1.27; font-weight: 780 }
+.stop-value span { flex: 1; min-width: 0 }
+.stop-value b { display: block; margin-bottom: 2px; font-weight: 950 }
+.stop-value strong { flex: none; gap: 5px; font: 22px/1 var(--display); color: #076354; white-space: nowrap }
+.stop-value strong[data-loss], .tale-title > span[data-loss] { color: #95391d }
+.tale-title > span[data-loss] { background: #ffeadb }
 .symbol-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px }
-.symbol-list > span { display: flex; align-items: center; font-size: 14px; gap: 5px }
+.symbol-list > span { display: flex; align-items: center; font-size: 13px; gap: 5px; line-height: 1.18; padding-block: 3px }
+.symbol-list b { display: block; font-weight: 950 }
 .shake-control {
   display: flex;
   align-items: center;
@@ -160,6 +173,8 @@
   .shake-control button.shake-die { width: 57px; height: 57px }
   .shake-control strong { font-size: 17px }
   .shake-control span, .special-result { font-size: 13px }
+  .stop-value { font-size: 13px; padding: 8px }
+  .stop-value strong { font-size: 19px }
   .special-hand button { font-size: 15px; min-height: 44px }
   .special-hand[data-paged] button { font-size: 14px; gap: 3px }
   .hand-count i { width: 10px; height: 13px }

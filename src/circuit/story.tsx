@@ -40,8 +40,8 @@ const tales: Record<EventKey, [Landscape, string]> = {
   crossing: ['snake', 'A ponte está fechada. A Cobra Grande dá uma carona até o Igarapé.'],
   submerged: ['river', 'Luzes brilham no fundo do rio. Até as 6h, seis casas mudam de prêmio. O Porto agora dá 2 moedas e o Encontro das Águas dá 3.'],
   echo: ['river', 'A cidade submersa mudou o prêmio desta parada até as 6h.'],
-  low: ['lily', 'O rio baixou e apareceu uma praia. O Restaurante flutuante agora dá 4 moedas em vez de cobrar 2.'],
-  beach: ['lily', 'O rio baixou e o restaurante virou uma praia. O passeio rendeu 4 moedas em vez da conta do almoço.'],
+  low: ['lily', 'O rio baixou e uma praia apareceu perto do restaurante. Os visitantes contratam guias por 4 moedas.'],
+  beach: ['lily', 'Um grupo aguardava perto do restaurante. A visita guiada à nova praia rendeu 4 moedas.'],
   warning: ['flood', 'Os bichos subiram nos galhos mais altos. Na próxima rodada, quem parar no Porto avança mais 4 casas no barco de resgate.'],
   flood: ['flood', 'O rio subiu e a água cobriu o cais. O barco de resgate leva quem chegou mais 4 casas.'],
   storm: ['storm', 'A ventania arrancou o telhado da Feira! As bancas foram para o Quiosque, que agora paga 3 moedas.'],
@@ -58,6 +58,7 @@ export const landscape = (key: EventKey) => tales[key][0]
 const actions: Record<Power, Landscape> = { shield: 'shield', jam: 'traffic', boat: 'ship', paddle: 'paddle' }
 
 export function storyRound(room: Room) {
+  if (room.circuit?.specials) return room.circuit.last?.round ?? room.round
   return room.round - Number(room.turn === 0 && room.status === 'playing')
 }
 

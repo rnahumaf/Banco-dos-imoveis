@@ -2,7 +2,7 @@ import { isGesture, simulate } from './die'
 import { nextTurn } from './circuit'
 import { check, HOUR, type Action, type Game } from './game'
 import { announce, award, credit, destinations, risky, signed, startSeat, travel } from './special-journey'
-import { autoAction, available, canRoll, cards, instructions, opponents, optionalDie, sides, symbols, targeted, type Card } from './specials'
+import { autoAction, available, canRoll, cards, instructions, opponents, optionalDie, sides, specialReasons, symbols, targeted, type Card } from './specials'
 
 function next(g: Game, now: number) {
   const s = g.circuit!.specials!
@@ -83,17 +83,18 @@ export function specialTurn(g: Game, action: Action, now: number, pick: (count: 
       s.rides.push({ id: actor.id, steps: face, activate: true })
     } else if (kind === 'special') {
       const outcome = symbols[face - 1]
+      const reason = specialReasons[subject.pos][outcome]
+      announce(g, subject.name + ' · ' + reason + ' · ' + instructions[outcome])
       if (outcome === 'card') {
         award(g, subject, pick)
-      } else {
-        if (outcome !== 'nothing') s.pending = { kind: outcome, id: subject.id }
-        announce(g, subject.name + ' · ' + instructions[outcome])
-      }
+      } else if (outcome !== 'nothing') s.pending = { kind: outcome, id: subject.id }
     } else if (kind === 'gain' || kind === 'loss') {
       const coins = credit(g, subject, kind === 'gain' ? face : -face)
-      announce(g, subject.name + ' · ' + signed(coins) + (Math.abs(coins) === 1 ? ' moeda' : ' moedas'))
+      announce(g, subject.name + ' · ' + specialReasons[subject.pos][kind] + ' · ' +
+        signed(coins) + (Math.abs(coins) === 1 ? ' moeda' : ' moedas'))
     } else {
       const steps = kind === 'paddle' || kind === 'back' ? -face : face
+      if (kind === 'forward' || kind === 'back') announce(g, subject.name + ' · ' + specialReasons[subject.pos][kind])
       s.rides.unshift({ id: subject.id, steps })
     }
   } else if (action.type === 'playCard') {

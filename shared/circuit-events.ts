@@ -1,5 +1,6 @@
 import { circuitProgress, circuitSteps, circuitTiles, routeOf, lapBonus, previewCircuit, previewDistance, type Circuit, type Outcome } from './circuit'
 import { check, type Game, type Player } from './game'
+import { specialOffers } from './special-events'
 
 export const powers = {
   paddle: { name: 'Remo', help: 'Avance ou recue 2 casas com um peão. Se mover o seu, vale o prêmio ou o custo do novo destino.' },
@@ -17,6 +18,7 @@ export type CityPlayer = {
   omen?: 'urutau' | 'matinta' | 'owl' | 'curupira' | 'rush'
   prediction?: 0 | 1
   coffee?: number
+  coffeeFrom?: number
 }
 export const events = {
   urutau: 'Urutau', matinta: 'Matinta Pereira', owl: 'Rasga-mortalha', ghost: 'Visagem no Teatro',
@@ -36,6 +38,7 @@ export type Active = {
     | 'storm' | 'cuts' | 'spawn' | 'low'
   owner: string
   until: number
+  from?: number
   at?: number
   round?: number
 }
@@ -65,7 +68,7 @@ export function activeText(g: Table) {
     case 'song': return 'O uirapuru canta. Os binóculos da Torre saem de graça.'
     case 'flock': return 'Pare em ' + routeOf(g).tiles[active.at!].name + ' para ganhar 2 moedas e uma carona.'
     case 'warning': return g.round === active.round ? 'Quem parar no Porto avança mais 4 casas.' : 'Na próxima rodada, o resgate no Porto leva você mais 4 casas.'
-    case 'low': return 'A praia apareceu. O restaurante agora dá 4 moedas.'
+    case 'low': return g.circuit?.specials ? 'Na vazante, o prato do dia custa 1 moeda.' : 'Guie uma visita à praia ao lado do restaurante por 4 moedas.'
     case 'spawn': return 'No Igarapé, no Mirante dos botos, no Encontro das Águas ou na Canoa, ganhe 2 moedas e avance mais 2 casas.'
     case 'monkeys': return 'O Mercado agora paga 1 moeda e a Feira paga 2.'
   }
@@ -172,7 +175,6 @@ function affected(g: Table, at: number, active: Active): Offer | undefined {
       return offer(copy.short, ...copy.outcomes.map((o) => event(key, prizeChange(key, pos), o.coins)))
     }
     case 'song':
-      if (g.circuit?.specials && isForest(pos)) return single('calm', 'O canto do Uirapuru rende 3 moedas.', 3)
       if (isForest(pos) && base.kind === 'cost') return single('calm', 'O Uirapuru protege você do custo.')
       break
     case 'flock':
@@ -185,7 +187,7 @@ function affected(g: Table, at: number, active: Active): Offer | undefined {
       if (pos === 17 && g.round === active.round) return single('flood', 'O resgate leva você mais 4 casas.', 0, 4)
       break
     case 'low':
-      if (pos === 20) return single('beach', 'Na vazante, o almoço vira um passeio grátis.', 4)
+      if (pos === 20) return single('beach', 'Os turistas pagam pela visita guiada à praia.', 4)
       break
     case 'spawn':
       if ([3, 15, 18, 19].includes(pos)) return single('swim', 'Os peixes dão carona de 2 casas.', 2, 2)
@@ -196,9 +198,9 @@ function affected(g: Table, at: number, active: Active): Offer | undefined {
 }
 
 export function cityOffer(g: Table, pos: number, steps?: number, normal = true): Offer | undefined {
+  if (g.circuit?.specials) return { title: circuitTiles[pos].short, outcomes: specialOffers(g, pos, steps, normal) }
   const p = g.players[g.turn]
   const state = statusOf(g, p.id)
-  const modern = !!g.circuit?.specials
   const active = g.circuit?.city?.active
   const hour = clockHour(g.round)
   const dark = night(g.round)
@@ -212,12 +214,6 @@ export function cityOffer(g: Table, pos: number, steps?: number, normal = true):
   const base = route.tiles[pos].outcomes[0]
   switch (route.ids[pos]) {
     case 0:
-      if (modern) {
-        if (!dark) return offer('Teatro', event('festival', 'Todos no Centro ganham 3 moedas.', 3), base)
-        const ghost = event('ghost', 'Repita o movimento para a frente.', 1, steps)
-        if (g.circuit?.specials?.blackout) return offer('Teatro', ghost, base)
-        return offer('Teatro', ghost, event('blackout', 'As oito casas especiais ficam sem energia.', 3), base)
-      }
       if (dark) return offer('Visagem', event('ghost', steps === undefined
         ? 'A visagem repete o número de passos do dado.'
         : 'A visagem repete seus ' + steps + (steps === 1 ? ' passo.' : ' passos.'), 1, steps), base)
@@ -229,7 +225,7 @@ export function cityOffer(g: Table, pos: number, steps?: number, normal = true):
     case 3:
       if (hour === 18) return single('mother', 'A correnteza leva você à Ponta Negra.', 1, 3)
       if (hour === 12 && !active) return offer('Vazante', event('lily', 'Vá até a Ponta Negra.', 1, 3),
-        event('low', 'O restaurante vira uma praia grátis.', 3))
+        event('low', 'Os primeiros visitantes pagam pelo passeio na praia que surgiu ao lado do restaurante.', 3))
       if (!dark) break
       return chant()
     case 4:

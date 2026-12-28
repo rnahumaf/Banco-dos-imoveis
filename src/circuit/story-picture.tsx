@@ -46,16 +46,17 @@ function Leaves() {
   </g>
 }
 
-export function StoryPicture({ scene, event }: { scene: Landscape; event: EventKey }) {
+export function StoryPicture({ scene, event, hour }: { scene: Landscape; event: EventKey; hour: number }) {
   const river = ['ship','fish','dolphin','lily','snake','river','flood'].includes(scene)
   const city = ['ship','traffic','festival','lights','ghost','river','flood'].includes(scene)
-  const twilight = scene === 'festival' || ['macaws','tracks','lab','coffee'].includes(scene)
-  return <div className="tale-art" data-scene={scene} aria-hidden="true">
+  const twilight = hour === 6 || hour === 18
+  const noon = hour === 12
+  return <div className="tale-art" data-scene={scene} data-hour={hour} aria-hidden="true">
     <svg viewBox="0 0 520 160" preserveAspectRatio="xMidYMid slice">
       <defs>
         <linearGradient id="tale-sky" x2="0" y2="1">
-          <stop stopColor={twilight ? '#763766' : '#141e54'} />
-          <stop offset=".64" stopColor={twilight ? '#ff9b57' : '#1889a0'}/>
+          <stop stopColor={noon ? '#39bce2' : twilight ? '#763766' : '#141e54'} />
+          <stop offset=".64" stopColor={noon ? '#bbf3ed' : twilight ? '#ff9b57' : '#1889a0'}/>
           <stop offset="1" stopColor="#90e1d0"/>
         </linearGradient>
         <linearGradient id="snake-skin" x2=".2" y2="1">
@@ -68,8 +69,8 @@ export function StoryPicture({ scene, event }: { scene: Landscape; event: EventK
       <rect width="520" height="160" fill="url(#tale-sky)"/>
       <circle cx="409" cy="46" r="46" fill="#fff3c4" opacity=".12"/>
       <circle cx="409" cy="46" r="33" fill="#fff6cd"/>
-      <g className="firefly" fill="#fff9ab">{Array.from({length: 27}, (_,i) =>
-        <circle key={i} cx={(i*133+27)%512} cy={(i*29+8)%68} r={i%4 === 0 ? 2 : 1} />)}</g>
+      {!noon && <g className="firefly" fill="#fff9ab">{Array.from({length: 27}, (_,i) =>
+        <circle key={i} cx={(i*133+27)%512} cy={(i*29+8)%68} r={i%4 === 0 ? 2 : 1} />)}</g>}
       <path d="M0 76Q31 40 55 62Q103 44 136 75Q165 61 210 81Q224 53 278 66Q322 42 362 75Q420 44 460 67L520 43V160H0Z" fill="#0a4959"/>
       {city && <path d="M10 86V60H507V86" stroke="#142e53" strokeWidth="38" strokeDasharray="20 6 40 4" fill="none"/>}
       <path d="M0 84L77 73L113 86L163 77L214 92L287 85L343 101L423 71L492 83L520 70V160H0Z" fill={river ? 'url(#tale-water)' : '#056459'}/>

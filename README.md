@@ -10,7 +10,7 @@
 2. Jogue o dado comum de 6 faces e use até uma carta especial, em qualquer ordem. Você pode usar uma carta que acabou de receber se ainda tiver essa ação disponível. Para deixá-la na mão, toque em **Guardar**. As cartas com dado só são gastas quando você arremessa.
 3. A casa do dado comum dá o prêmio ou aplica o efeito. Para desviar uma casa para a frente ou para trás, pague **1 moeda**. Desvios, caronas, cartas e movimentos do dado especial só movem o peão.
 4. Se a casa tiver risco, você pode **descartar uma carta** antes de descobrir o resultado. O peão fica na casa do dado, sem receber o prêmio ou a penalidade. Todos veem a carta descartada. Isso não gasta sua ação especial.
-5. As setas mostram caminhos possíveis. As linhas pontilhadas ligam casas que dependem uma da outra. Toque em uma casa para ver os efeitos.
+5. As setas mostram o caminho de uma carona ou de outro movimento extra da história. Somem ao tocar em **Continuar**. As linhas pontilhadas ligam casas enquanto uma afeta a outra. Toque em uma delas para consultar a causa e o prazo.
 6. Quando aparecer uma história, toque em **Continuar** depois de ler. No treino, Bia e Caio esperam. Online, os demais jogadores podem seguir.
 
 Cada volta vale **8 moedas e uma carta especial aleatória**, mesmo em desvios e caronas. Se voltar à volta anterior, você perde até 8 moedas e mantém a carta. O saldo mínimo é zero. Quem recua além do início para no Teatro. A terceira volta encerra a partida assim que o bônus é entregue.
@@ -43,6 +43,8 @@ Guarde quantas quiser, inclusive repetidas. As cartas ao lado do personagem indi
 O relógio avança 6 horas por rodada. Trânsito só sai e pode ser usado de dia, às 6h e às 12h. Roubo só à noite, às 18h e à meia-noite. As outras cartas valem a qualquer hora.
 
 De dia, o Festival no Teatro dá 3 moedas a cada jogador no Centro. À noite, o Apagão pode deixar as oito casas especiais piscando e sem efeito até a próxima vez de quem o causou.
+
+Ao meio-dia, a **Vazante** no Igarapé rende 3 moedas ao guia do passeio. A praia atrai visitantes e o Restaurante flutuante reduz o preço da refeição de 2 para 1 moeda para todos. A promoção e o pontilhado terminam no início do próximo turno do guia. A carona das araras na Lanchonete é gratuita, mas o sanduíche custa 2 moedas.
 
 ## Jogar com amigos
 
@@ -256,6 +258,8 @@ Os comandos a seguir verificam a compatibilidade com as partidas anteriores.
 - `node tests/performance.mjs` mede os comandos de desenho da cena WebGL, o tempo até o primeiro quadro e o uso do heap JavaScript no Chrome. Compara 1280 × 800 e 390 × 844 com CPU desacelerada quatro vezes. A GPU continua sendo a do computador.
 
 ## Simulação de estratégias
+
+No circuito atual, use `npx tsx scripts/simulate-specials.ts 200 10000` para simular 2.000 partidas de duas a seis pessoas. Os perfis alternam os assentos com as mesmas sementes. Ambos usam as cartas como os colegas do treino. O perfil direto aceita a casa do dado. Diante de uma despesa certa, o cauteloso descarta uma carta disponível ou avança uma casa a mais quando o desvio custa menos. A simulação compara saldos, ganhos, despesas, descartes, desvios e vitórias, dividindo os empates entre os vencedores.
 
 Para reproduzir a versão 16, use `npx tsx scripts/simulate-dice.ts 1000 10000` para simular 15.000 partidas de 2 a 6 pessoas. O perfil rápido dá mais peso à distância. O perfil de ganho prioriza moedas. O terceiro perfil usa só o dado. Os perfis alternam os assentos com os mesmos sorteios. Na amostra com 24 casas, quem fechou a terceira volta venceu ou empatou em 7.824 partidas.
 

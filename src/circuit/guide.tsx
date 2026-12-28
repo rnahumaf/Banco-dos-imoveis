@@ -15,7 +15,9 @@ export function CircuitGuide({ close, city, dice, extended, specials }: { specia
     <p>Depois do dado comum, escolha onde parar. Por 1 moeda, você pode andar uma casa a mais ou a menos.</p>
     <p>Uma carta com dado só sai da mão no arremesso. Para usá-la mais tarde, toque em Guardar.</p>
     <p>Só a casa do dado comum tem efeito. Em uma casa de risco, descarte uma carta para ignorar o efeito. Você mantém a ação especial.</p>
-    <p>Setas indicam atalhos. Linhas pontilhadas ligam casas que dependem uma da outra.</p>
+    <p>As setas mostram os movimentos extras da história e somem ao tocar em Continuar. A carona não ativa a segunda casa.</p>
+    <p>Uma linha pontilhada liga duas casas enquanto uma afeta a outra. Toque em uma delas para ver o motivo e o prazo.</p>
+    <p>Na Vazante, o guia recebe 3 moedas pelo passeio no Igarapé. O prato do dia no Restaurante flutuante cai de 2 para 1 moeda até o guia voltar a jogar.</p>
     <p>Nas casas roxas, lance o dado especial. O dado verde vale moedas. O de tijolos vale casas.</p>
     <p>Cada volta dá {lapBonus} moedas e uma carta aleatória. Se voltar à anterior, perde até {lapBonus} moedas e mantém a carta.</p>
     <h3>Cartas especiais</h3>

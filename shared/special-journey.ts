@@ -1,43 +1,9 @@
-import { circuitLaps, circuitProgress, circuitTiles, finishCircuit, lapBonus, type CircuitMove } from './circuit'
-import { cityOffer, clockHour, events, inCenter, isForest, riverRide, statusOf, trailing, type EventKey, type Table } from './circuit-events'
+import { circuitLaps, circuitProgress, circuitTiles, finishCircuit, lapBonus, type CircuitMove, type Outcome } from './circuit'
+import { clockHour, inCenter, isForest, riverRide, statusOf, trailing, type CityPlayer, type EventKey, type Table } from './circuit-events'
 import { log, type Game, type Player } from './game'
-import { drawCard, specialStops } from './specials'
-
-export const tales: Partial<Record<EventKey, string>> = {
-  festival: 'Quem está no Centro ganha 3 moedas.',
-  blackout: 'As casas roxas ficam sem energia por uma rodada.',
-  ghost: 'A sombra repete seus passos.',
-  snake: 'Até amanhecer, a cobra leva quem parar na ponte ao Igarapé.',
-  crossing: 'A cobra leva você ao Igarapé.',
-  rush: 'No próximo dado comum, 4 ou mais custa 2 moedas.',
-  mother: 'A correnteza leva você à Ponta Negra.',
-  lily: 'As folhas abrem caminho até a Ponta Negra.',
-  low: 'O rio baixou! O Restaurante agora paga 4 moedas.',
-  beach: 'Hoje o almoço é na praia.',
-  tropical: 'Viu o vulto? Quem está só avança 2 casas.',
-  curupira: 'Tire 1 ou 5 no próximo dado comum e ganhe 2 moedas.',
-  urutau: 'Na próxima jogada comum, a casa não cobra moedas.',
-  matinta: 'Pare para o café na próxima jogada e avance 3 casas.',
-  coffee: 'O café rendeu uma carona de 3 casas.',
-  owl: 'Na próxima jogada comum, vale o maior prêmio da casa.',
-  flock: 'As araras oferecem uma carona até o Jardim.',
-  taxi: 'As araras levam você ao Jardim.',
-  beast: 'O chão tremeu! Quem está na floresta avança 2 casas.',
-  song: 'As casas comuns da floresta agora pagam 3 moedas.',
-  calm: 'O canto do Uirapuru ecoa na mata.',
-  cuts: 'Ajude no Jardim. Os dois pesquisadores ganham 4 moedas cada.',
-  research: 'Ajude no Bosque. Os dois pesquisadores ganham 4 moedas cada.',
-  help: 'Pesquisa concluída! Cada um ganha 4 moedas.',
-  pink: 'O boto leva você até o próximo peão da mesma volta.',
-  dolphin: 'O último peão pega carona se estiver a até 5 casas do rio.',
-  ship: 'Quem está no Porto embarca para o Encontro das Águas.',
-  warning: 'Na próxima rodada, o resgate no Porto avança 4 casas.',
-  flood: 'O resgate leva você mais 4 casas.',
-  submerged: 'Até amanhecer, o rio copia os valores das casas opostas.',
-  echo: 'Vale o mesmo que na margem oposta.',
-  spawn: 'No Igarapé, no Mirante e no Encontro, ganhe 2 moedas e avance 2 casas.',
-  swim: 'Os peixes puxam a canoa por 2 casas.',
-}
+import { drawCard } from './specials'
+import { coffeePlace, specialOffers } from './special-events'
+import { effectDeadline } from './special-links'
 
 export function credit(g: Game, p: Player, amount: number, at = p.pos) {
   const old = p.cash
@@ -57,12 +23,36 @@ export function announce(g: Game, text: string) {
   log(g, text)
 }
 export function stops(g: Table, pos: number, seat = g.turn, steps?: number, normal = true) {
-  if (specialStops.includes(pos)) return []
-  const options = cityOffer({ ...g, turn: seat }, pos, steps, normal)?.outcomes ?? circuitTiles[pos].outcomes
+  const options = specialOffers(seat === g.turn ? g : { ...g, turn: seat }, pos, steps, normal)
   const omen = normal && statusOf(g, g.players[seat].id).omen
-  if (omen === 'owl' && options.length > 1) return [options.reduce((a, b) => a.coins >= b.coins ? a : b)]
-  if (omen === 'urutau') return options.map(o => o.coins < 0 ? { ...o, coins: 0 } : o)
+  if (omen === 'owl' && options.length > 1) {
+    const best = options.reduce((a, b) => a.coins >= b.coins ? a : b)
+    return [{ ...best, text: 'A coruja escolheu o melhor valor. ' + best.text }]
+  }
+  if (omen === 'urutau') return options.map(o => o.coins < 0
+    ? { ...o, coins: 0, text: o.text + ' O urutau cobriu a despesa.' } : o)
   return options
+}
+
+function withinBalance(o: Outcome, available: number): Outcome {
+  if (o.coins >= -available) return o
+  const text = available ? 'A cobrança se limita ao saldo disponível.' : 'Sem saldo, não há cobrança.'
+  return { ...o, coins: available ? -available : 0, text: o.text + ' ' + text }
+}
+
+// O bônus e o presságio são liquidados antes da casa, inclusive com pouco saldo.
+export function omenCoins(omen: CityPlayer['omen'], face: number) {
+  if (omen === 'rush' && face >= 4) return -2
+  if (omen === 'curupira' && (face === 1 || face === 5)) return 2
+  return 0
+}
+
+export function arrivalOffers(g: Table, to: number, steps: number) {
+  const p = g.players[g.turn]
+  const omen = statusOf(g, p.id).omen
+  const bonus = to < p.pos ? lapBonus : 0
+  const change = omenCoins(omen, steps)
+  return stops(g, to, g.turn, steps).map(o => withinBalance(o, Math.max(0, p.cash + bonus + change)))
 }
 
 // A prévia mostra o destino e o custo. Só a chegada resolve sorteios e caronas.
@@ -81,7 +71,7 @@ export function destinations(g: Table) {
 
 // A escolha acontece antes do sorteio. Uma casa incerta pode dar prêmio ou prejuízo.
 export function risky(g: Table, at: number, steps: number) {
-  const options = stops(g, at, g.turn, steps)
+  const options = arrivalOffers(g, at, steps)
   if (!options.length) return !g.circuit!.specials!.blackout
   return options.some(o => o.coins < 0 || o.event === 'rush' || o.event === 'blackout')
 }
@@ -93,6 +83,7 @@ function consequence(g: Game, p: Player, event: EventKey, pick: (n: number) => n
   const turn = (g.round - 1) * count + g.turn
   const until = turn + count
   const owner = p.id
+  const from = p.pos
   const state = city.players[owner]
   const ride = (q: Player, steps: number) => { if (steps) s.rides.push({ id: q.id, steps }) }
   switch (event) {
@@ -111,8 +102,8 @@ function consequence(g: Game, p: Player, event: EventKey, pick: (n: number) => n
       break
     }
     case 'matinta':
-      state.coffee = [1, 2, 3, 4, 5, 6].map(n => (p.pos + n) % circuitTiles.length)
-        .find(at => [5, 8, 11, 14, 20, 21].includes(at))
+      state.coffeeFrom = from
+      state.coffee = coffeePlace(from)
       state.omen = event
       break
     case 'owl': case 'urutau': case 'rush': case 'curupira':
@@ -126,18 +117,38 @@ function consequence(g: Game, p: Player, event: EventKey, pick: (n: number) => n
     }
     case 'taxi': delete city.active; break
     case 'flock':
-      city.active = { event, owner, until, at: [8, 9, 11][pick(3)] }
+      city.active = { event, owner, from, until, at: [8, 9, 11][pick(3)] }
       break
     case 'snake': case 'submerged':
-      city.active = { event, owner, until: (g.round + Number(clockHour(g.round) === 18)) * count }
+      city.active = { event, owner, from, until: (g.round + Number(clockHour(g.round) === 18)) * count }
       break
     case 'warning':
-      city.active = { event, owner, round: g.round + 1, until: (g.round + 1) * count }
+      city.active = { event, owner, from, round: g.round + 1, until: (g.round + 1) * count }
       break
     case 'song': case 'research': case 'cuts': case 'spawn': case 'low':
-      city.active = { event, owner, until }
+      city.active = { event, owner, from, until }
       break
   }
+}
+
+function storyText(g: Game, result: Outcome) {
+  const { event, text } = result
+  const { city, specials } = g.circuit!
+  const active = city!.active
+  if (event === 'flock' && active?.at !== undefined) {
+    const perch = active.at === 8 ? 'na Lanchonete' : active.at === 9 ? 'no Parque do Mindu' : 'no Bosque da Ciência'
+    return 'A reserva comprou a foto da revoada. As araras pousaram ' + perch +
+      '. ' + effectDeadline(g, active) + ', a primeira pessoa a parar lá ganha carona até o Jardim.'
+  }
+  if (event === 'festival' || event === 'help') {
+    const names = g.players.filter(p => p !== g.players[g.turn] && specials!.payments?.some(pay => pay.id === p.id))
+      .map(p => p.name)
+    if (names.length) return text + ' ' + new Intl.ListFormat('pt-BR').format(names) +
+      (names.length === 1 ? ' também recebeu.' : ' também receberam.')
+  }
+  if (event === 'dolphin' && specials!.rides.length)
+    return 'A foto do salto do boto rendeu uma venda. O último peão ganhou carona no passeio.'
+  return text
 }
 
 export function startSeat(g: Game) {
@@ -168,7 +179,7 @@ export function travel(g: Game, pick: (n: number) => number, automatic: boolean)
     const first = !animation
     if (!animation) {
       animation = circuit.last = {
-        n: (circuit.last?.n ?? 0) + 1, id, name: p.name, from, steps: distance, to: p.pos, laps, bonus,
+        n: (circuit.last?.n ?? 0) + 1, round: g.round, id, name: p.name, from, steps: distance, to: p.pos, laps, bonus,
         result: { text: '', coins: 0 }, automatic,
       }
     } else if (animation.id === id) {
@@ -194,12 +205,14 @@ export function travel(g: Game, pick: (n: number) => number, automatic: boolean)
     if (normal) {
       delete state.omen
       delete state.coffee
-      if (omen === 'rush' && rolled >= 4) announce(g, p.name + ' · Djalma Batista ' + signed(credit(g, p, -2)))
-      if (omen === 'curupira' && (rolled === 1 || rolled === 5)) announce(g, p.name + ' · Curupira +' + credit(g, p, 2))
+      delete state.coffeeFrom
+      const change = omenCoins(omen, rolled)
+      if (change) announce(g, p.name + (change < 0 ? ' · Mototáxi na Djalma Batista ' : ' · Bônus do Curupira ') + signed(credit(g, p, change)))
     }
     const place = circuitTiles[p.pos].name
     if (!activate) {
-      announce(g, p.name + ' → ' + place)
+      const origin = first ? '' : ' · ' + circuitTiles[from].name
+      announce(g, p.name + origin + ' → ' + place)
       continue
     }
     if (!options.length) {
@@ -207,18 +220,18 @@ export function travel(g: Game, pick: (n: number) => number, automatic: boolean)
       announce(g, p.name + ' · ' + place + (s.blackout ? ' · Sem energia' : ''))
       continue
     }
-    const result = options[options.length === 1 ? 0 : pick(options.length)]
+    const result = withinBalance(options[options.length === 1 ? 0 : pick(options.length)], p.cash)
     const coins = credit(g, p, result.coins)
-    if (first) animation.result = { text: '', coins }
-    announce(g, p.name + ' · ' + place + ' ' + signed(coins))
     if (result.extra) s.rides.unshift({ id, steps: result.extra })
     if (result.event) {
       s.event ??= result.event
       consequence(g, p, result.event, pick)
-      const detail = result.event === 'matinta' && state.coffee !== undefined ? ' Café em ' + circuitTiles[state.coffee].name + '.'
-        : result.event === 'flock' ? ' Pare em ' + circuitTiles[circuit.city!.active!.at!].name + '.' : ''
-      const text = events[result.event] + ' · ' + tales[result.event] + detail
-      announce(g, text)
     }
+    const text = storyText(g, result)
+    if (first) animation.result = { text, label: result.label, coins }
+    const summary = p.name + ' · ' + place + ' · ' + result.label + ' ' + signed(coins)
+    const entry = summary + ' · ' + text
+    s.notes.push(result.event ? summary : entry)
+    log(g, entry)
   }
 }

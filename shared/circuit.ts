@@ -19,6 +19,7 @@ export type CircuitTile = {
 }
 export type CircuitMove = {
   n: number
+  round?: number
   id: string
   name: string
   from: number
@@ -84,7 +85,7 @@ export const circuitTiles: CircuitTile[] = [
   luck('Passeio de canoa', 'Canoa', 'Corra de canoa',
     ['Vitória', 8, 'Você venceu a corrida de canoas!'],
     ['remo quebrado', -2, 'Seu remo quebrou e você alugou outro.']),
-  stop('Restaurante flutuante', 'Almoço', 'Almoce no rio', -2, 'Você almoçou tambaqui assado.'),
+  stop('Restaurante flutuante', 'Refeição', 'Coma no flutuante', -2, 'Você pagou pelo tambaqui assado.'),
   stop('Feira da Banana', 'Banana', 'Venda bananas', 2, 'Você vendeu um cacho de bananas.'),
   luck('Largo de São Sebastião', 'Largo', 'Dance na festa',
     ['Show', 6, 'Sua dança animou a festa!'],
